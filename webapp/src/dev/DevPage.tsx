@@ -103,6 +103,22 @@ export function DevPage({ onClose }: { onClose: () => void }) {
         return { status: last?.icsUrl ? 200 : 0, ok: Boolean(last?.icsUrl), body: { icsUrl: last?.icsUrl ?? null } };
       },
     ],
+    [
+      "Share my contact",
+      async () => {
+        if (!tg?.requestContact || !tg.isVersionAtLeast("6.9")) return { status: 0, ok: false, body: { error: "requestContact unavailable" } };
+        const shared = await new Promise<boolean>((resolve) => tg?.requestContact?.(resolve));
+        if (!shared) return { status: 0, ok: false, body: { shared } };
+        // The contact goes to the bot, not to us: wait until the bot has saved it (up to 5 tries, 06-architecture §7.2).
+        let me: ApiReply = { status: 0, ok: false, body: null };
+        for (let i = 0; i < 5; i++) {
+          await new Promise((r) => setTimeout(r, 1000));
+          me = await api("GET", "/api/me");
+          if ((me.body as { me?: { hasPhone?: boolean } })?.me?.hasPhone) break;
+        }
+        return me;
+      },
+    ],
     ["Unknown route (404)", () => api("GET", "/api/nope")],
   ];
 

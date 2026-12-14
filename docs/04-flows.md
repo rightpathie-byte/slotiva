@@ -52,6 +52,20 @@
 | `inv_m_{token}` | Прив'язка майстра |
 | `inv_a_{token}` | Додавання адміна |
 
+Бот на `?start=book` / `my` / `admin` відповідає так само, як на `/book` / `/my` / `/admin`. На `rebook_…`, `resch_…` (MSG-BOOK) і `bk_…` (MSG-MY) кнопка відкриває Mini App на маршруті `#/go/{payload}`. Невідомий параметр → MSG-START.
+
+### Повідомлення команд (`/book`, `/my`, `/help`, `/admin`, контакт)
+
+| ID | UA | EN | Кнопки |
+|---|---|---|---|
+| MSG-BOOK | Оберіть послугу та вільний час — це займе пів хвилини. | Pick a service and a free time — it takes half a minute. | `[📅 Записатися]↗` (S-SERVICES) |
+| MSG-MY | Ваші записи — у застосунку. Перенести чи скасувати можна в один тап. | Your bookings are in the app. Reschedule or cancel in one tap. | `[Мої записи]↗` |
+| MSG-HELP | Я записую до **{salon_name}**.<br>/book — записатися<br>/my — мої записи<br>/lang — змінити мову<br>Питання до салону — у «Про салон». | I book appointments at **{salon_name}**.<br>/book — book now<br>/my — my bookings<br>/lang — change language<br>Questions for the salon — see "About". | `[📅 Записатися]↗` `[ℹ️ Про салон]` |
+| MSG-ADMIN (demo) | Ваш демо-салон: розклад, послуги, статистика. Змінюйте сміливо — ці дані бачите лише ви. | Your demo salon: schedule, services, stats. Change anything — only you see this data. | `[⚙️ Увійти як адмін (демо)]↗` |
+| MSG-CONTACT-OK | Дякуємо, телефон збережено. | Thanks, your phone number is saved. | — |
+
+`/admin` у production немає в меню; якщо набрати вручну — E19. Контакт зберігається лише якщо `contact.user_id == from.id`; чужий контакт → E19.
+
 ## 2. Клієнт
 
 ### F-C1. Перший запуск (C-01)
@@ -311,7 +325,7 @@
 
 ### F-C7. Мова (C-12)
 
-`/lang` → **MSG-LANG**: «Оберіть мову / Choose language» `[🇺🇦 Українська]` `[🇬🇧 English]` → «Готово, тепер українською.» / «Done, switched to English.». У Mini App — Профіль → Мова, перемикання без перезапуску.
+`/lang` → **MSG-LANG**: «Оберіть мову / Choose language» `[🇺🇦 Українська]` `[🇬🇧 English]` → «Готово, тепер Українською.» / «Done, switched to English.». У Mini App — Профіль → Мова, перемикання без перезапуску.
 
 ### F-C8. Обмеження (C-13)
 

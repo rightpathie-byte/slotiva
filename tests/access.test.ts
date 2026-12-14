@@ -18,7 +18,7 @@ const TENANT_RESOLVERS = new Set([
 ]);
 
 /** users.ts: the GLOBAL users table (one row per Telegram user, no tenant_id) — keyed by tgId instead. */
-const GLOBAL_FNS = new Set(["getUser", "syncUser", "setUserLang"]);
+const GLOBAL_FNS = new Set(["getUser", "syncUser", "setUserLang", "setBotBlocked", "setUserPhone"]);
 
 /** Tables without tenant_id, reached only through a parent of the tenant (06-architecture §6.1). */
 const TENANT_TABLES = [

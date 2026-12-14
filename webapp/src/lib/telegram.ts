@@ -20,6 +20,8 @@ interface WebApp {
   setBottomBarColor?(color: string): void;
   onEvent(event: "themeChanged", handler: () => void): void;
   openLink(url: string): void;
+  /** Bot API 6.9+: asks the user to share their phone; Telegram sends the contact to the bot. */
+  requestContact?(callback: (shared: boolean) => void): void;
   MainButton: MainButton;
 }
 

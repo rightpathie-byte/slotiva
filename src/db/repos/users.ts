@@ -56,3 +56,13 @@ function fallback(profile: TgProfile, now: number): User {
 export async function setUserLang(db: Db, tgId: number, lang: Lang): Promise<void> {
   await db.update(users).set({ lang }).where(eq(users.tgId, tgId));
 }
+
+/** E11: Telegram answered 403 (bot blocked) → true; the person wrote to the bot again → false. */
+export async function setBotBlocked(db: Db, tgId: number, blocked: boolean): Promise<void> {
+  await db.update(users).set({ botBlocked: blocked }).where(eq(users.tgId, tgId));
+}
+
+/** The phone from the person's OWN shared contact (the caller checks contact.user_id == from.id). */
+export async function setUserPhone(db: Db, tgId: number, phone: string): Promise<void> {
+  await db.update(users).set({ phone }).where(eq(users.tgId, tgId));
+}

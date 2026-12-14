@@ -1,16 +1,12 @@
 // Auth middleware for /api/*: initData → user → tenant → roles (06-architecture §7.1, 08-quality §3.1).
 import type { MiddlewareHandler } from "hono";
 import { parseSettings } from "../../shared/types";
-import { newId } from "../core/ids";
-import { localDate } from "../core/time";
 import { dataSourceFor } from "../data/source";
-import { getDb, type Db } from "../db/client";
-import type { Tenant, User } from "../db/schema";
-import { addMembership, createTenant, findDemoTenantByOwner, findProductionTenant, rolesOf, touchTenant, TOUCH_INTERVAL_MS } from "../db/repos/tenants";
+import { tenantForUser } from "../data/tenant";
+import { getDb } from "../db/client";
+import { findDemoTenantByOwner, rolesOf, touchTenant, TOUCH_INTERVAL_MS } from "../db/repos/tenants";
 import { getUser, syncUser } from "../db/repos/users";
 import type { Env } from "../env";
-import { DEFAULT_PRESET, getPreset } from "../presets";
-import { presetItemId } from "../core/ids";
 import { langFromTelegram } from "../texts/i18n";
 import { clock, type AppEnv, type Roles } from "./context";
 import { fail } from "./errors";
@@ -31,25 +27,6 @@ async function verifiedTgUser(header: string | undefined, botToken: string, now:
   if (!res.ok) fail(res.reason === "expired" ? "INIT_DATA_EXPIRED" : "UNAUTHORIZED");
   if (!Number.isSafeInteger(res.user.id) || typeof res.user.first_name !== "string") fail("UNAUTHORIZED");
   return res.user;
-}
-
-/** A new demo sandbox: tenant of the default preset + the visitor as admin and as the preset's demo master (F-D1). */
-async function createSandbox(db: Db, env: Env, user: User, now: number): Promise<Tenant> {
-  const tenant = await createTenant(db, newId(), {
-    mode: "demo",
-    ownerTgId: user.tgId,
-    preset: DEFAULT_PRESET,
-    timezone: env.DEFAULT_TIMEZONE,
-    defaultLang: user.lang,
-    now,
-    seed: 1 + Math.floor(Math.random() * 2_147_483_646),
-    demoDay: localDate(now, env.DEFAULT_TIMEZONE),
-  });
-  // createTenant returns the existing sandbox if a parallel first request made one; memberships are upserts.
-  const masterId = presetItemId(tenant.id, "m", getPreset(tenant.preset).demoMasterKey);
-  await addMembership(db, tenant.id, user.tgId, "admin");
-  await addMembership(db, tenant.id, user.tgId, "master", masterId);
-  return tenant;
 }
 
 function initialAdmins(env: Env): Set<number> {
@@ -84,10 +61,7 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
     now,
   );
 
-  let tenant: Tenant | null;
-  if (env.MODE === "demo") tenant = demoTenant ?? (await createSandbox(db, env, user, now));
-  else tenant = await findProductionTenant(db);
-  if (!tenant) throw new Error("No production tenant: run init-tenant");
+  const tenant = await tenantForUser(db, env, user, now, env.MODE === "demo" ? demoTenant : undefined);
 
   const memberRows = await rolesOf(db, tenant.id, user.tgId);
   const roles: Roles = {

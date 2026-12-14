@@ -7,11 +7,20 @@ export interface ApiCall {
   body: Record<string, unknown>;
 }
 
+export interface FakeFailure {
+  code: number;
+  description: string;
+  retryAfter?: number;
+  times?: number;
+}
+
 export interface FakeTelegram {
   apiRoot: string;
   calls: ApiCall[];
-  /** When set, every call except getMe answers with this Bot API error. */
+  /** When set, every call except getMe answers with this Bot API error (code 400). */
   failWith: string | null;
+  /** A specific error for the next `times` calls (default: until cleared), e.g. 403 or 429 with retry_after. */
+  fail: FakeFailure | null;
   close(): Promise<void>;
 }
 
@@ -27,7 +36,7 @@ const BOT_INFO = {
 
 export async function startFakeTelegram(): Promise<FakeTelegram> {
   const calls: ApiCall[] = [];
-  const state = { failWith: null as string | null };
+  const state = { failWith: null as string | null, fail: null as FakeFailure | null };
   const server: Server = createServer((req, res) => {
     let raw = "";
     req.on("data", (c: Buffer) => (raw += c.toString()));
@@ -36,6 +45,13 @@ export async function startFakeTelegram(): Promise<FakeTelegram> {
       const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
       calls.push({ method, body });
       res.setHeader("Content-Type", "application/json");
+      const f = state.fail;
+      if (f && method !== "getMe") {
+        if (f.times !== undefined && --f.times <= 0) state.fail = null;
+        const parameters = f.retryAfter !== undefined ? { retry_after: f.retryAfter } : undefined;
+        res.end(JSON.stringify({ ok: false, error_code: f.code, description: f.description, parameters }));
+        return;
+      }
       if (state.failWith && method !== "getMe") {
         res.end(JSON.stringify({ ok: false, error_code: 400, description: state.failWith }));
         return;
@@ -54,6 +70,12 @@ export async function startFakeTelegram(): Promise<FakeTelegram> {
     },
     set failWith(v) {
       state.failWith = v;
+    },
+    get fail() {
+      return state.fail;
+    },
+    set fail(v) {
+      state.fail = v ? { ...v } : null;
     },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };

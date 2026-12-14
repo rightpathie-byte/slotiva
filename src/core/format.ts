@@ -1,0 +1,67 @@
+// Date, time and hours formats for bot messages (docs/04-flows.md §0 "Формати"). Pure functions.
+// Own tables (src/texts/formats.ts) instead of Intl: Intl's uk-UA short month is "груд." (with a dot), the docs want "груд".
+import type { Lang } from "../../shared/types";
+import { CLOSED, MONTH_SHORT, WEEKDAY_CAP, WEEKDAY_SHORT } from "../texts/formats";
+import { utcToLocal } from "./time";
+
+/** `{date}`: «пт, 19 груд» / «Fri, Dec 19». */
+export function formatDateShort(ms: number, tz: string, lang: Lang): string {
+  const l = utcToLocal(ms, tz);
+  const month = Number(l.date.slice(5, 7)) - 1;
+  const day = Number(l.date.slice(8, 10));
+  const wd = WEEKDAY_SHORT[lang][l.weekday];
+  const mon = MONTH_SHORT[lang][month];
+  return lang === "uk" ? `${wd}, ${day} ${mon}` : `${wd}, ${mon} ${day}`;
+}
+
+/** Minutes from midnight → «14:30» / «2:30 PM». `compact` (en only): «9 AM» for whole hours (hours summary). */
+export function formatMinute(minute: number, lang: Lang, compact = false): string {
+  const m = minute % 60;
+  if (lang === "uk") return `${Math.floor(minute / 60)}:${String(m).padStart(2, "0")}`; // 1440 → «24:00»
+  const h = Math.floor(minute / 60) % 24;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const suffix = h < 12 ? "AM" : "PM";
+  return compact && m === 0 ? `${h12} ${suffix}` : `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+/** `{time}` of a moment: «14:30» / «2:30 PM». */
+export function formatTime(ms: number, tz: string, lang: Lang): string {
+  return formatMinute(utcToLocal(ms, tz).minute, lang);
+}
+
+export interface DayRange {
+  weekday: number;
+  startMin: number;
+  endMin: number;
+}
+
+/**
+ * `{hours_summary}`: salon hours per weekday (earliest start – latest end over all masters), equal neighbouring days
+ * grouped: «Пн–Пт 9:00–20:00, Сб 10:00–18:00, Нд — вихідний» / «Mon–Fri 9 AM–8 PM, Sat 10 AM–6 PM, Sun closed».
+ */
+export function hoursSummary(ranges: readonly DayRange[], lang: Lang): string {
+  const days: (string | null)[] = [];
+  for (let wd = 0; wd < 7; wd++) {
+    const day = ranges.filter((r) => r.weekday === wd);
+    if (day.length === 0) {
+      days.push(null);
+      continue;
+    }
+    const start = Math.min(...day.map((r) => r.startMin));
+    const end = Math.max(...day.map((r) => r.endMin));
+    days.push(`${formatMinute(start, lang, true)}–${formatMinute(end, lang, true)}`);
+  }
+  const parts: string[] = [];
+  let i = 0;
+  while (i < 7) {
+    let j = i;
+    while (j + 1 < 7 && days[j + 1] === days[i]) j++;
+    const names = WEEKDAY_CAP[lang];
+    const label = i === j ? names[i] : `${names[i]}–${names[j]}`;
+    const value = days[i];
+    if (value === null) parts.push(`${label}${CLOSED[lang]}`);
+    else parts.push(`${label} ${value}`);
+    i = j + 1;
+  }
+  return parts.join(", ");
+}
