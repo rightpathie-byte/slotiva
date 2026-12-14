@@ -1,0 +1,37 @@
+// Worker bindings and settings (docs/06-architecture.md §12) + small helpers built on them.
+
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  /** Soft per-key limit, 60 requests / 60 s (wrangler.jsonc "ratelimits"). */
+  API_RATE_LIMIT: RateLimit;
+
+  // vars (wrangler.jsonc)
+  MODE: "demo" | "production";
+  PUBLIC_URL: string;
+  BOT_USERNAME: string;
+  DEFAULT_TIMEZONE: string;
+  CONTACT_LINKS: string;
+  INITIAL_ADMIN_IDS: string;
+  PAYMENT_PROVIDER: string;
+  DEV_TELEGRAM_ID: string;
+  /** Tests only: fake Telegram server. Empty = https://api.telegram.org. */
+  TELEGRAM_API_ROOT: string;
+
+  // secrets (.dev.vars / `wrangler secret put`)
+  BOT_TOKEN: string;
+  WEBHOOK_SECRET: string;
+  LINK_SECRET?: string;
+}
+
+/** Mini App address; `path` is a hash route such as "/my". */
+export function webAppUrl(env: Pick<Env, "PUBLIC_URL">, path = "/"): string {
+  const base = env.PUBLIC_URL.replace(/\/+$/, "");
+  return path === "/" ? `${base}/` : `${base}/#${path}`;
+}
+
+/** t.me link that opens the bot with a /start payload. */
+export function botStartLink(env: Pick<Env, "BOT_USERNAME">, payload?: string): string {
+  const base = `https://t.me/${env.BOT_USERNAME}`;
+  return payload ? `${base}?start=${encodeURIComponent(payload)}` : base;
+}

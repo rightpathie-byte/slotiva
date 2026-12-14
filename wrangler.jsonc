@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "slotiva",
+  // Slotiva's OWN Cloudflare account (not RPath's). Check `npx wrangler whoami` before every deploy.
+  "account_id": "b4bf9c898712f8fd7e36c51818bbe365",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Mini App build, served by the same Worker. These paths hit the Worker code first;
+  // everything else is static, with SPA fallback to index.html.
+  "assets": {
+    "directory": "./webapp/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/bot/*", "/pay/*", "/ics/*", "/media/tg/*"]
+  },
+
+  // One cron for everything (free plan: 5 cron triggers per account).
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "slotiva-db",
+      "database_id": "d4634e29-05d3-4f69-8942-8c6ca3ae33de",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Soft anti-flood limit for /api (approximate, per Cloudflare location). Used from stage 3.
+  "ratelimits": [
+    {
+      "name": "API_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
+
+  // Non-secret settings (docs/06-architecture.md §12). Secrets: `wrangler secret put` / .dev.vars.
+  "vars": {
+    "MODE": "demo",
+    "PUBLIC_URL": "https://slotiva.slotiva.workers.dev",
+    "BOT_USERNAME": "slotiva_bot",
+    "DEFAULT_TIMEZONE": "Europe/Kyiv",
+    "CONTACT_LINKS": "[]",
+    "INITIAL_ADMIN_IDS": "",
+    "PAYMENT_PROVIDER": "mono",
+    "DEV_TELEGRAM_ID": "",
+    // Tests only: fake Telegram server. Empty = https://api.telegram.org.
+    "TELEGRAM_API_ROOT": ""
+  },
+
+  // Workers Logs: console.error from src/core/log.ts and invocations, kept 3 days on the free plan.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": true }
+  }
+}

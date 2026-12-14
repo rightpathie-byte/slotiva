@@ -1,0 +1,6 @@
+# Copy to .dev.vars and fill in. Never commit .dev.vars.
+BOT_TOKEN=
+WEBHOOK_SECRET=
+LINK_SECRET=
+# For `npm run setup:bot`: the deployed Worker address, e.g. https://slotiva.<subdomain>.workers.dev
+PUBLIC_URL=

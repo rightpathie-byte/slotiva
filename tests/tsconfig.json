@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "@cloudflare/workers-types"]
+  },
+  "include": [".", "../src", "../shared", "../vitest.config.ts", "../drizzle.config.ts"]
+}

@@ -1,0 +1,46 @@
+// Worker entry: Hono routes for /bot (and later /api, /pay, /ics) + the cron handler.
+// Everything else (the Mini App) is served from static assets — see "assets" in wrangler.jsonc.
+import { Hono } from "hono";
+import { BotError, webhookCallback } from "grammy";
+import { createBot } from "./bot";
+import { safeEqual } from "./core/crypto";
+import { logError } from "./core/log";
+import type { Env } from "./env";
+
+export const app = new Hono<{ Bindings: Env }>();
+
+app.post("/bot/webhook", async (c) => {
+  // Telegram sends the secret we gave it in setWebhook. Anything else is not Telegram.
+  const secret = c.req.header("X-Telegram-Bot-Api-Secret-Token") ?? "";
+  if (!c.env.WEBHOOK_SECRET || !safeEqual(secret, c.env.WEBHOOK_SECRET)) {
+    return c.text("unauthorized", 401);
+  }
+  const bot = createBot(c.env);
+  try {
+    return await webhookCallback(bot, "std/http")(c.req.raw);
+  } catch (e) {
+    // In webhook mode errors land here. Logged, then 200: with an error status Telegram would resend
+    // the same update again and again and hold back every update after it.
+    if (e instanceof BotError) {
+      const kind = Object.keys(e.ctx.update).find((k) => k !== "update_id");
+      logError("bot", e.error, { kind, userId: e.ctx.from?.id });
+    } else {
+      logError("bot", e);
+    }
+    return c.text("ok");
+  }
+});
+
+// Anything else that reached the Worker code (e.g. GET /bot/webhook) — not found.
+app.all("*", (c) => c.text("not found", 404));
+
+app.onError((err, c) => {
+  logError("worker", err, { kind: `${c.req.method} ${new URL(c.req.url).pathname}` });
+  return c.json({ error: { code: "INTERNAL" } }, 500);
+});
+
+export default {
+  fetch: app.fetch,
+  // One cron `* * * * *` (docs/06-architecture.md §8.3). Stage 1: nothing to do yet; the queue arrives in stage 9.
+  scheduled: async () => {},
+} satisfies ExportedHandler<Env>;

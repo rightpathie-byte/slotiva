@@ -1,0 +1,12 @@
+node_modules/
+webapp/dist/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+*.log
+# Raw photos: only optimized copies in webapp/public/media/ go to the repo.
+assets/
+.DS_Store
+Thumbs.db

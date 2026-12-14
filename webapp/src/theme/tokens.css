@@ -1,0 +1,48 @@
+/* Design tokens (docs/05-design.md §2). The ONLY place with raw colors in the Mini App.
+   Mode comes from Telegram (data-mode), theme from the salon (data-theme). Stage 1: Powder only;
+   Sage and Sand are added together with the theme switch. */
+
+:root[data-theme="powder"][data-mode="light"] {
+  --bg: #fbf5f5;
+  --surface: #ffffff;
+  --surface-soft: #f6e1e6;
+  --text: #2b1a20;
+  --text-muted: #7d6870;
+  --border: #f0e1e5;
+  --border-dashed: #f0e1e5;
+  --accent: #a3344e;
+  --accent-strong: #872840;
+  --on-accent: #ffffff;
+  --cta-bg: var(--text);
+  --cta-text: #ffffff;
+  --cover: #f2d7de;
+  --cover-text: #8c4f60;
+  --soft-text: var(--accent-strong);
+  --star: #d99a2b;
+  --shadow: 0 4px 16px rgba(110, 30, 55, 0.1);
+}
+
+:root[data-theme="powder"][data-mode="dark"] {
+  --bg: #161013;
+  --surface: #221a1e;
+  --surface-soft: #3a2730;
+  --text: #f6eef1;
+  --text-muted: #b8a7ae;
+  --border: #34292e;
+  --border-dashed: #57424a;
+  --accent: #f08aa4;
+  --accent-strong: #f5a9bc;
+  --on-accent: var(--bg);
+  --cta-bg: var(--accent);
+  --cta-text: var(--bg);
+  --cover: #3a2730;
+  --cover-text: #f9c6d3;
+  --soft-text: #f9c6d3;
+  --star: #d99a2b;
+  --shadow: none;
+}
+
+:root[data-theme="powder"] {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+}
