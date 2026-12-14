@@ -1,0 +1,13 @@
+# Cloudflare Workers Static Assets headers. Telegram's webview must never keep an old index.html:
+# its hashed /assets/* files disappear on the next deploy.
+/
+  Cache-Control: no-store
+
+/index.html
+  Cache-Control: no-store
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/media/*
+  Cache-Control: public, max-age=86400

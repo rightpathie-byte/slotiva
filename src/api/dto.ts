@@ -1,4 +1,5 @@
 // DB rows → API DTOs (shared/types.ts).
+import { parseContactLinks } from "../bot/keyboards";
 import type { BookingDto, MeDto, SalonDto } from "../../shared/types";
 import { icsToken } from "../core/ics";
 import { mustPrepay } from "../core/rules";
@@ -34,18 +35,21 @@ export function bookingDto(b: Booking, items: readonly BookingItem[], catalog: C
   };
 }
 
-export function meDto(ctx: ApiCtx, client: Client | null): MeDto {
+export function meDto(ctx: ApiCtx, client: Client | null, contactLinks = "[]"): MeDto {
   const { user, tenant, roles, settings } = ctx;
   return {
     tgId: user.tgId,
     firstName: user.firstName,
     lang: user.lang,
     hasPhone: Boolean(user.phone),
+    phone: user.phone ?? null,
+    blocked: client?.blocked ?? false,
     clientName: client?.name ?? null,
     mustPrepay: client ? mustPrepay(client, settings.prepayThreshold) : false,
     roles: { client: true, admin: roles.admin, masterId: roles.masterId },
     mode: tenant.mode,
     salon: { name: tenant.name, preset: tenant.preset, theme: tenant.theme },
+    devLinks: tenant.mode === "demo" ? parseContactLinks(contactLinks) : [],
   };
 }
 

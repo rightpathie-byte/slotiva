@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "./theme/tokens.css";
 
-/* Tailwind reads the tokens: bg-bg, text-text, bg-surface, text-accent… */
+/* Tailwind reads the tokens: bg-bg, text-text, bg-surface, text-accent, rounded-lg… (docs/05-design.md §2–4) */
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -9,16 +9,86 @@
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-border: var(--border);
+  --color-border-dashed: var(--border-dashed);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-on-accent: var(--on-accent);
+  --color-soft-text: var(--soft-text);
   --color-cta-bg: var(--cta-bg);
   --color-cta-text: var(--cta-text);
+  --color-cover: var(--cover);
+  --color-cover-text: var(--cover-text);
+  --color-cover-chip: var(--cover-chip);
+  --color-star: var(--star);
+  --color-overlay: var(--overlay);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-text: var(--ok-text);
+  --color-wait-bg: var(--wait-bg);
+  --color-wait-text: var(--wait-text);
+  --color-err-bg: var(--err-bg);
+  --color-err-text: var(--err-text);
+  --color-ticket-bg: var(--ticket-bg);
+  --color-ticket-text: var(--ticket-text);
+  --color-ticket-muted: var(--ticket-muted);
+  --color-ticket-action: var(--ticket-action);
+  --color-ticket-dash: var(--ticket-dash);
   --font-serif: var(--font-serif);
   --font-sans: var(--font-sans);
-  --shadow-card: var(--shadow);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --shadow-card: 0 12px 32px var(--shadow-color);
+  --shadow-glow: 0 6px 16px var(--accent-glow);
 }
 
+/* Type scale (§3). */
+@utility t-display {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: var(--display-size);
+  line-height: var(--display-line);
+}
+@utility t-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: var(--title-size);
+  line-height: var(--title-line);
+}
+@utility t-headline {
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 22px;
+}
+@utility t-body {
+  font-size: 15px;
+  line-height: 20px;
+}
+@utility t-callout {
+  font-size: 14px;
+  line-height: 19px;
+}
+@utility t-footnote {
+  font-size: 13px;
+  line-height: 18px;
+}
+@utility t-caption {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+@utility t-micro {
+  font-size: 11px;
+  line-height: 14px;
+}
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Base rules live in the base layer, so Tailwind utilities (text-*, bg-*) always win over them. */
+@layer base {
 html,
 body {
   background: var(--bg);
@@ -26,12 +96,72 @@ body {
   font-family: var(--font-sans);
   margin: 0;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+}
+
+/* Safe areas: device cut-outs + Telegram's own header (§2.6). */
+:root {
+  --safe-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px));
 }
 
 #root {
   min-height: 100vh;
-  padding-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
-  padding-bottom: calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px));
+  min-height: var(--tg-viewport-stable-height, 100vh);
   padding-left: var(--tg-safe-area-inset-left, 0px);
   padding-right: var(--tg-safe-area-inset-right, 0px);
+}
+
+.pt-safe {
+  padding-top: var(--safe-top);
+}
+.pb-safe {
+  padding-bottom: var(--safe-bottom);
+}
+
+/* Press feedback (§9): scale .97, 80 ms. */
+.pressable {
+  transition: transform 80ms ease-out;
+}
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Skeleton shimmer (§8): 1.2 s linear. */
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-soft) 0%, var(--surface) 50%, var(--surface-soft) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  .pressable:active:not(:disabled) {
+    transform: none;
+  }
 }

@@ -1,17 +1,22 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "./theme/fonts";
 import "./index.css";
 import { App } from "./App";
-import { lang } from "./texts";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { getLang } from "./texts";
+import { routeFromHash } from "./lib/launch";
 import { initTelegram } from "./lib/telegram";
 import { applyTheme } from "./theme/applyTelegramTheme";
 
-document.documentElement.lang = lang;
-initTelegram(() => applyTheme("powder"));
+// telegram-web-app.js has already read its launch params from the hash; leave only our route there.
+history.replaceState(null, "", `${location.pathname}${location.search}#${routeFromHash(location.hash)}`);
+document.documentElement.lang = getLang();
+initTelegram(applyTheme);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

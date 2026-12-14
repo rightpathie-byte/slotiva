@@ -14,18 +14,27 @@
     "db:migrate:local": "wrangler d1 migrations apply slotiva-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply slotiva-db --remote",
     "deploy": "npm run build:webapp && wrangler deploy",
-    "setup:bot": "tsx scripts/setup-bot.ts"
+    "setup:bot": "tsx scripts/setup-bot.ts",
+    "media": "tsx scripts/optimize-media.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
     "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/literata": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
     "@fontsource/manrope": "^5.3.2",
+    "@tanstack/react-query": "^5.108.7",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.4",
     "grammy": "^1.48.0",
     "hono": "^5.0.3",
+    "lucide-react": "^1.91.0",
+    "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "wouter": "^3.13.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -36,6 +45,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "drizzle-kit": "^0.31.11",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",

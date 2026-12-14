@@ -1,7 +1,168 @@
-// Mini App texts, Ukrainian. Stage 1 placeholder uses the BotFather Name/About from docs/03-brand.md §2.
+// Mini App texts, Ukrainian. Word for word from docs/04-flows.md (keys = screen IDs), the rest from docs/05-design.md.
+// Plurals: key.one / key.few / key.many (English uses one / many).
 export const uk = {
-  "app.name": "Slotiva — онлайн-запис",
-  "app.about": "Запис до майстра за 30 секунд: вільний час, оплата, нагадування. Демо: спробуйте як клієнт і як адмін.",
+  // Tab bar, home (S-HOME)
+  "tab.home": "Головна",
+  "tab.my": "Мої записи",
+  "tab.profile": "Профіль",
+  "s.home.cta": "Записатися",
+  "s.home.section": "Популярні послуги",
+  "s.home.repeat": "Повторити минулий візит · {services_short}",
+  "s.home.continue": "Продовжити запис · {services_short}",
+  "s.home.ticket": "Ваш запис",
+  "s.home.reschedule": "Перенести",
+  "s.home.directions": "Маршрут",
+  "s.home.footer": "Працює на Slotiva",
+  "s.home.reviews.one": "{n} відгук",
+  "s.home.reviews.few": "{n} відгуки",
+  "s.home.reviews.many": "{n} відгуків",
+  "s.home.from": "від {price}",
+  "s.home.style": "Стиль: {theme}",
+  "s.home.style_title": "Стиль",
+  "theme.powder": "Пудра",
+  "theme.sage": "Шавлія",
+  "theme.sand": "Пісок",
+
+  // Booking steps (F-C2)
+  "s.step": "Крок {n} з 4",
+  "s.services.title": "Оберіть послуги",
+  "s.services.subtitle": "До 3 послуг за один візит",
+  "s.services.deposit": "Передоплата",
+  "s.services.next": "Далі",
+  "s.services.count.one": "{n} послуга",
+  "s.services.count.few": "{n} послуги",
+  "s.services.count.many": "{n} послуг",
+  "t.limit3": "Можна обрати до 3 послуг за візит",
+
+  "s.master.title": "Оберіть майстра",
+  "s.master.any": "Будь-який вільний",
+  "s.master.any.text": "Покажемо найбільше вільного часу",
+  "s.master.empty": "Немає майстра, який виконує всі обрані послуги разом. Приберіть одну з послуг.",
+  "s.master.empty.cta": "Змінити послуги",
+
+  "s.time.title": "Оберіть дату й час",
+  "s.time.title.resch": "Перенесення запису",
+  "s.time.nearest": "Найближчі вільні",
+  "s.time.month": "Увесь місяць",
+  "s.time.morning": "Ранок",
+  "s.time.afternoon": "День",
+  "s.time.evening": "Вечір",
+  "s.time.tz": "Час указано за {city}. У вас зараз {local_time}.",
+  "s.time.day_empty": "На цей день вільного часу немає. Найближчий — {date}.",
+  "s.time.show": "Показати {date}",
+  "s.time.full": "Найближчі 30 днів усе зайнято. Напишіть салону — спробуємо знайти час.",
+  "s.time.next": "Далі · {time}",
+  "rel.today": "Сьогодні",
+  "rel.tomorrow": "Завтра",
+
+  // Limits (F-C8)
+  "t.limit_active": "У вас уже {n} майбутні записи. Щоб додати новий, скасуйте один або дочекайтеся візиту.",
+  "s.blocked": "На жаль, онлайн-запис для вас недоступний. Зв'яжіться із салоном — ми все вирішимо.",
+  "t.prepay_required": "Для вашого запису потрібна передоплата. Вона зараховується у вартість послуги.",
+
+  // States and errors (E16–E18, 05-design §8)
+  "e.session": "Сесія застаріла. Закрийте й відкрийте застосунок ще раз.",
+  "e.network": "Не вдалося з'єднатися. Перевірте інтернет і спробуйте ще раз.",
+  "e.server": "Щось пішло не так з нашого боку. Спробуйте за хвилину.",
+  "e.retry": "Спробувати ще раз",
+  "e.refresh": "Оновити",
+  "e.offline": "Немає з'єднання",
+
+  // Onboarding (S-ONB-1…3)
+  "s.onb.next": "Далі",
+  "s.onb.try": "Спробувати",
+  "s.onb.skip": "Пропустити",
+  "s.onb.1.title": "Запис за 30 секунд",
+  "s.onb.1.text": "Послуга, майстер, вільний час — і готово.",
+  "s.onb.2.title": "Нагадаємо й збережемо час",
+  "s.onb.2.text": "Нагадування за добу й за 2 години, перенесення в один тап.",
+  "s.onb.3.title.demo": "Спробуйте і як власник",
+  "s.onb.3.text.demo": "У меню є адмінка вашого демо-салону: розклад, послуги, статистика.",
+  "s.onb.3.title.prod": "Оплата і відгуки",
+  "s.onb.3.text.prod": "Передоплата онлайн, а після візиту — оцінка майстру.",
+
+  // S-CONTACT
+  "s.contact.title": "Як з вами зв'язатися?",
+  "s.contact.text": "Телефон потрібен, щоб майстер міг попередити вас, якщо щось зміниться. Реклами не надсилаємо.",
+  "s.contact.cta": "Поділитися контактом",
+  "s.contact.refused": "Без телефону записатися не вийде. Натисніть кнопку ще раз, коли будете готові.",
+  "s.contact.name": "Ім'я",
+
+  // S-CONFIRM (+ E1, E9)
+  "s.confirm.title": "Перевірте запис",
+  "s.confirm.services": "Послуги",
+  "s.confirm.master": "Майстер",
+  "s.confirm.date": "Дата",
+  "s.confirm.time": "Час",
+  "s.confirm.duration": "Тривалість",
+  "s.confirm.price": "Вартість",
+  "s.confirm.edit": "Змінити",
+  "s.confirm.prepay": "Зараз: {prepay} · на місці: {rest}",
+  "s.confirm.rule": "Безкоштовне скасування й перенесення — до {deadline_date} {deadline_time}.",
+  "s.confirm.cta": "Записатися на {time}",
+  "s.confirm.cta.prepay": "Оплатити {prepay} і записатися",
+  "s.confirm.cta.full": "Оплатити {price} і записатися",
+  "e1.title": "Цей час щойно зайняли. Ось найближчі вільні:",
+  "e1.other": "Інша дата",
+  "t.price_updated": "Ціну оновлено: {price}",
+
+  // S-SUCCESS
+  "s.success.title": "Готово!",
+  "s.success.text": "Чекаємо вас {date_full} о {time}.",
+  "s.success.calendar": "Додати в календар",
+  "s.success.my": "Мої записи",
+  "s.success.home": "На головну",
+
+  // S-MY, D-RESCH, D-CANCEL
+  "s.my.upcoming": "Майбутні",
+  "s.my.past": "Минулі",
+  "status.confirmed": "Підтверджено",
+  "status.pending_payment": "Очікує оплати",
+  "status.pending_approval": "Очікує підтвердження",
+  "status.cancelled": "Скасовано",
+  "status.completed": "Відбувся",
+  "status.no_show": "Неявка",
+  "s.my.reschedule": "Перенести",
+  "s.my.cancel": "Скасувати",
+  "s.my.again": "Записатися знову",
+  "s.my.rate": "Оцінити",
+  "s.my.empty": "Записів поки немає. Оберіть зручний час — це пів хвилини.",
+  "s.my.empty.cta": "Записатися",
+  "s.my.empty.past": "Тут з'являться ваші візити.",
+  "d.resch.text": "Перенести з {old_date} {old_time} на {new_date} {new_time}?",
+  "d.resch.cta": "Перенести на {new_time}",
+  "d.resch.keep": "Залишити як було",
+  "t.rescheduled": "Перенесли ваш запис: {date} · {time_range}, {master}.",
+  "d.cancel.text": "Скасувати запис на {date} о {time}?",
+  "d.cancel.refund": "Передоплату {prepay} повернемо на картку.",
+  "d.cancel.late": "До візиту менше {N} год, тому передоплата {prepay} не повертається. Скасувати запис?",
+  "d.cancel.late.free": "До візиту менше {N} год. Скасувати запис? Будь ласка, наступного разу скасовуйте раніше.",
+  "d.cancel.cta": "Скасувати запис",
+  "d.cancel.keep": "Залишити",
+  "t.cancelled": "Скасували запис. Будемо раді бачити вас іншим разом.",
+  "t.cancelled.refund": "Скасували запис. Передоплату {prepay} повернемо на картку протягом кількох хвилин.",
+  "t.not_found": "Цей запис був у демо до оновлення даних. Створіть новий — це швидко.",
+
+  // S-REVIEW
+  "s.review.title": "Як вам візит до {master}? Оцініть від 1 до 5 — це допоможе нам ставати кращими.",
+  "s.review.comment": "Пару слів для майстра (необов'язково)",
+  "s.review.send": "Надіслати",
+  "t.review.thanks": "Дякуємо, передали!",
+
+  // Profile (C-12, D-05)
+  "s.profile.phone": "Телефон",
+  "s.profile.lang": "Мова",
+  "lang.uk": "Українська",
+  "lang.en": "English",
+  "s.profile.dev": "Хочу такого бота",
+  "s.profile.dev.text": "Хочете такого бота для свого бізнесу? Налаштую під вас за кілька днів: ваші послуги, майстри, оплата й нагадування. Код і дані — ваші, без абонплати.",
+  "s.profile.dev.telegram": "Написати в Telegram",
+
+
+  // Units (04-flows §0)
+  "u.uah": "грн",
+  "u.h": "год",
+  "u.min": "хв",
 } as const;
 
 export type TextKey = keyof typeof uk;

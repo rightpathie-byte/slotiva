@@ -58,7 +58,7 @@
 
 | ID | UA | EN | Кнопки |
 |---|---|---|---|
-| MSG-BOOK | Оберіть послугу та вільний час — це займе пів хвилини. | Pick a service and a free time — it takes half a minute. | `[📅 Записатися]↗` (S-SERVICES) |
+| MSG-BOOK | Оберіть послугу та вільний час — це займе пів хвилини. | Pick a service and a free time — it takes half a minute. | `[📅 Записатися]↗` (S-HOME, як усі кнопки «Записатися» в боті) |
 | MSG-MY | Ваші записи — у застосунку. Перенести чи скасувати можна в один тап. | Your bookings are in the app. Reschedule or cancel in one tap. | `[Мої записи]↗` |
 | MSG-HELP | Я записую до **{salon_name}**.<br>/book — записатися<br>/my — мої записи<br>/lang — змінити мову<br>Питання до салону — у «Про салон». | I book appointments at **{salon_name}**.<br>/book — book now<br>/my — my bookings<br>/lang — change language<br>Questions for the salon — see "About". | `[📅 Записатися]↗` `[ℹ️ Про салон]` |
 | MSG-ADMIN (demo) | Ваш демо-салон: розклад, послуги, статистика. Змінюйте сміливо — ці дані бачите лише ви. | Your demo salon: schedule, services, stats. Change anything — only you see this data. | `[⚙️ Увійти як адмін (демо)]↗` |
@@ -116,6 +116,7 @@
 | Картка найближчого запису | Ваш запис · {date}, {time} · {services_short} · {master} | Your booking · … |
 | CTA | Записатися | Book now |
 | Секція | Популярні послуги | Popular services |
+| Продовжити (є чернетка, E8) | Продовжити запис · {services_short} | Continue booking · {services_short} |
 | Повторити | Повторити минулий візит · {services_short} | Repeat last visit · {services_short} |
 | Таб-бар | Головна · Мої записи · Профіль | Home · Bookings · Profile |
 | Футер | Працює на Slotiva | Powered by Slotiva |
@@ -508,7 +509,7 @@
 | E5 | **Оплата прийшла після 15 хв** | Якщо слот ще вільний — запис підтверджено (MSG-BOOKED). Якщо зайнятий — «Оплата надійшла, але час уже зайняли. Гроші повертаємо автоматично. Оберіть інший час.» / «Your payment arrived, but the slot was taken. We're refunding you automatically. Please choose another time.» | MSG-ADM-PAID або MSG-ADM-REFUND | Ідемпотентна обробка вебхука; автоповернення |
 | E6 | **Клієнт в іншому часовому поясі** | Плашка на S-TIME, усі повідомлення з часом салону і назвою міста: «14:30 (за Києвом)» / «2:30 PM (Kyiv time)» | Нічого | Слоти рахуються в TZ салону; TZ пристрою береться з браузера Mini App лише для плашки |
 | E7 | Подвійне натискання CTA | Один запис | Одне сповіщення | Ключ ідемпотентності на запит створення |
-| E8 | Клієнт закрив Mini App посеред запису | Після повернення — той самий крок із вибраним (якщо ≤ 30 хв) | — | Чернетка в `localStorage`/`CloudStorage` |
+| E8 | Клієнт закрив Mini App посеред запису | Після повернення — Головна з карткою «Продовжити запис», тап веде на той самий крок із вибраним (якщо ≤ 30 хв і вибрано хоч одну послугу) | — | Чернетка в `localStorage`/`CloudStorage` |
 | E9 | Ціна змінилась під час запису | На S-CONFIRM — нова ціна й T «Ціну оновлено: {price}» / «Price updated: {price}» | — | Ціна фіксується в записі на момент створення |
 | E10 | Послугу приховали / майстра видалили з майбутніми записами | Записи лишаються в силі | Попередження перед дією: «{n} майбутніх записів залишаться. Перенесіть їх, якщо потрібно.» | Soft-delete |
 | E11 | Клієнт заблокував бота | — | У картці клієнта: «Не отримує повідомлень (бот заблоковано)» / «Not receiving messages (bot blocked)» | Telegram 403 → прапорець `bot_blocked`, нагадування не повторюються |

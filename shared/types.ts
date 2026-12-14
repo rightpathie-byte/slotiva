@@ -253,6 +253,10 @@ export interface MeDto {
   firstName: string;
   lang: Lang;
   hasPhone: boolean;
+  /** The user's own phone (shown on S-CONFIRM), null until shared via requestContact. */
+  phone: string | null;
+  /** Blocked by the salon: S-BLOCKED instead of the services list (C-13). */
+  blocked: boolean;
   /** Name the client gave on S-CONFIRM (null before the first booking). */
   clientName: string | null;
   /** Over the no-show threshold: "pay on site" is not offered (C-13). */
@@ -260,6 +264,8 @@ export interface MeDto {
   roles: { client: true; admin: boolean; masterId: string | null };
   mode: TenantMode;
   salon: { name: string; preset: PresetId; theme: ThemeId };
+  /** Demo only: developer contacts for Profile → «Хочу такого бота» (D-05). Empty in production. */
+  devLinks: { label: string; url: string }[];
 }
 
 export interface SalonDto {

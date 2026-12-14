@@ -1,0 +1,74 @@
+// TanStack Query hooks over the client API (06-architecture §7.2).
+import { QueryClient, useQuery } from "@tanstack/react-query";
+import type { AvailabilityDayDto, BookingDto, DaySlotsDto, MeDto, SalonDto, SlotDto } from "../../../shared/types";
+import { ApiError, get } from "./client";
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    // Offline, TanStack Query would PAUSE an action and send it when the network is back — after the screen
+    // already changed. "always": it runs now, fails with NETWORK, rolls back and offers a retry (E17).
+    mutations: { networkMode: "always" },
+    queries: {
+      networkMode: "always",
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      // Only network trouble and 5xx are worth retrying; 4xx is an answer.
+      retry: (count, err) => count < 2 && err instanceof ApiError && (err.code === "NETWORK" || err.status >= 500),
+    },
+  },
+});
+
+export const keys = {
+  me: ["me"] as const,
+  salon: ["salon"] as const,
+  my: (tab: "upcoming" | "past") => ["bookings", tab] as const,
+  bookings: ["bookings"] as const,
+  availability: (services: string, master: string, from: string, days: number) => ["availability", services, master, from, days] as const,
+  slots: (services: string, master: string, date: string) => ["slots", services, master, date] as const,
+  nearest: (services: string, master: string) => ["nearest", services, master] as const,
+};
+
+export function useMe() {
+  return useQuery({ queryKey: keys.me, queryFn: () => get<{ me: MeDto }>("/me").then((r) => r.me) });
+}
+
+export function useSalon() {
+  return useQuery({ queryKey: keys.salon, queryFn: () => get<{ salon: SalonDto }>("/salon").then((r) => r.salon), staleTime: 5 * 60_000 });
+}
+
+export function useMyBookings(tab: "upcoming" | "past", enabled = true) {
+  return useQuery({
+    queryKey: keys.my(tab),
+    queryFn: () => get<{ bookings: BookingDto[] }>(`/bookings/my?tab=${tab}`).then((r) => r.bookings),
+    enabled,
+  });
+}
+
+const qs = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
+
+export function useAvailability(services: string[], master: string, from: string | null, days: number) {
+  const s = services.join(",");
+  return useQuery({
+    queryKey: keys.availability(s, master, from ?? "", days),
+    queryFn: () => get<{ days: AvailabilityDayDto[] }>(`/availability?${qs({ services: s, master, from: from ?? "", days })}`).then((r) => r.days),
+    enabled: services.length > 0 && !!from,
+  });
+}
+
+export function useDaySlots(services: string[], master: string, date: string | null) {
+  const s = services.join(",");
+  return useQuery({
+    queryKey: keys.slots(s, master, date ?? ""),
+    queryFn: () => get<DaySlotsDto>(`/slots?${qs({ services: s, master, date: date ?? "" })}`),
+    enabled: services.length > 0 && !!date,
+  });
+}
+
+export function useNearest(services: string[], master: string) {
+  const s = services.join(",");
+  return useQuery({
+    queryKey: keys.nearest(s, master),
+    queryFn: () => get<{ slots: SlotDto[] }>(`/slots/nearest?${qs({ services: s, master })}`).then((r) => r.slots),
+    enabled: services.length > 0,
+  });
+}

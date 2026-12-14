@@ -1,0 +1,74 @@
+// #/go/{payload} — deep links from bot buttons (04-flows §1): rebook_{id} → S-TIME with that visit's services and
+// master; resch_{id} → S-TIME in reschedule mode; bk_{id} → «Мої записи». A booking that no longer exists
+// (demo refreshed, F-D3) → toast and the home screen.
+import { useEffect } from "react";
+import { useParams } from "wouter";
+import { get } from "../../api/client";
+import { errorToast } from "../../api/mutations";
+import { keys, queryClient, useMe, useSalon } from "../../api/queries";
+import type { BookingDto } from "../../../../shared/types";
+import { Screen } from "../../components/Screen";
+import { Skeleton } from "../../components/Skeleton";
+import { toast } from "../../components/Toast";
+import { jump } from "../../lib/nav";
+import { getLang, text } from "../../texts";
+import { startRebook, startReschedule } from "./MyBookings";
+
+async function findBooking(id: string): Promise<BookingDto | undefined> {
+  for (const tab of ["upcoming", "past"] as const) {
+    const list = await queryClient.fetchQuery({ queryKey: keys.my(tab), queryFn: () => get<{ bookings: BookingDto[] }>(`/bookings/my?tab=${tab}`).then((r) => r.bookings) });
+    const hit = list.find((b) => b.id === id);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+export function Go() {
+  const { payload } = useParams<{ payload: string }>();
+  const salon = useSalon();
+  const me = useMe();
+
+  useEffect(() => {
+    const s = salon.data;
+    if (!s || !me.data) return;
+    const demo = me.data.mode === "demo";
+    const m = /^(rebook|resch|bk)_(.+)$/.exec(payload ?? "");
+    if (!m) return jump("/");
+    const [, kind, id] = m as unknown as [string, "rebook" | "resch" | "bk", string];
+    if (kind === "bk") return jump("/my");
+    findBooking(id)
+      .then((b) => {
+        if (!b) {
+          // The demo text explains a refreshed sandbox; in production the list itself is the answer.
+          if (!demo) return jump("/my");
+          toast("info", text(getLang(), "t.not_found"));
+          return jump("/");
+        }
+        // Replace this transit screen in history: «Назад» must not land here again.
+        history.replaceState(null, "", "#/");
+        if (kind === "rebook") startRebook(b, s);
+        else if (b.startAt > Date.now()) startReschedule(b, s);
+        else jump("/my");
+      })
+      .catch((err) => {
+        errorToast(err);
+        jump("/");
+      });
+  }, [salon.data, me.data, payload]);
+
+  useEffect(() => {
+    if (salon.error) {
+      errorToast(salon.error);
+      jump("/");
+    }
+  }, [salon.error]);
+
+  return (
+    <Screen>
+      <div className="flex flex-col gap-4 px-4 pt-6">
+        <Skeleton className="h-9 w-2/3" />
+        <Skeleton className="h-40 w-full rounded-lg" />
+      </div>
+    </Screen>
+  );
+}

@@ -77,7 +77,7 @@ export const clientRoutes = new Hono<AppEnv>();
 
 clientRoutes.get("/me", async (c) => {
   const ctx = c.var.ctx;
-  return c.json({ me: meDto(ctx, await findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId)) });
+  return c.json({ me: meDto(ctx, await findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId), c.env.CONTACT_LINKS) });
 });
 
 clientRoutes.patch("/me", async (c) => {
@@ -95,7 +95,7 @@ clientRoutes.patch("/me", async (c) => {
       client = { ...client, name: body.name };
     }
   }
-  return c.json({ me: meDto(ctx, client) });
+  return c.json({ me: meDto(ctx, client, c.env.CONTACT_LINKS) });
 });
 
 clientRoutes.get("/salon", async (c) => {

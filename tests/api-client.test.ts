@@ -31,6 +31,8 @@ describe("Demo: the first request creates the visitor's sandbox (F-D1)", () => {
       lang: "uk",
       mode: "demo",
       hasPhone: false,
+      phone: null,
+      blocked: false,
       mustPrepay: false,
       clientName: null,
       roles: { client: true, admin: true, masterId: OKSANA(tenantId) },
@@ -39,6 +41,13 @@ describe("Demo: the first request creates the visitor's sandbox (F-D1)", () => {
     await api.as(OLGA)("GET", "/api/me");
     expect(count(api, "tenants")).toBe(1);
     expect(count(api, "memberships")).toBe(2);
+  });
+
+  it("D-05: demo /me carries the developer's contact links for «Хочу такого бота»", async () => {
+    const api = createTestApi({ CONTACT_LINKS: '[{"label":"Telegram","url":"https://t.me/x"},{"label":"bad","url":"http://x"}]' });
+    expect((await api.as(OLGA)("GET", "/api/me")).body.me.devLinks).toEqual([{ label: "Telegram", url: "https://t.me/x" }]);
+    const { olga } = await prod();
+    expect((await olga("GET", "/api/me")).body.me.devLinks).toEqual([]);
   });
 
   it("two parallel first requests still make one sandbox", async () => {
@@ -150,6 +159,8 @@ describe("Client limits at API level (RU-01…05)", () => {
     api.t.sqlite.prepare("update clients set blocked = 1").run();
     const r = await olga("POST", "/api/bookings", bookingBody(tenantId, kyiv(TUE, "10:00")));
     expect(r).toMatchObject({ status: 422, body: { error: { code: "CLIENT_BLOCKED" } } });
+    // S-BLOCKED: the Mini App learns it from /me and shows the text instead of the services list.
+    expect((await olga("GET", "/api/me")).body.me.blocked).toBe(true);
   });
 
   it("RU-03: over the no-show threshold «pay on site» is refused; agreeing to prepay books with a hold", async () => {

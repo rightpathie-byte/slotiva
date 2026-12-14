@@ -4,6 +4,41 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Slotiva</title>
+    <!-- Stale build guard: if a /assets/ script or stylesheet fails (old page after a deploy), reload once. -->
+    <script>
+      (function () {
+        var KEY = "slotiva.reloaded";
+        function reloadOnce() {
+          try {
+            if (sessionStorage.getItem(KEY)) return;
+            sessionStorage.setItem(KEY, "1");
+          } catch (e) {}
+          location.replace(location.pathname + "?v=" + Date.now() + location.hash);
+        }
+        addEventListener(
+          "error",
+          function (e) {
+            var t = e.target;
+            var url = (t && (t.src || t.href)) || "";
+            if ((t.tagName === "SCRIPT" || t.tagName === "LINK") && url.indexOf("/assets/") > -1) reloadOnce();
+          },
+          true,
+        );
+        addEventListener("vite:preloadError", reloadOnce);
+        // Even when a stale file came back as HTML (no error event): no styles or an empty #root → reload once.
+        addEventListener("load", function () {
+          setTimeout(function () {
+            var styled = getComputedStyle(document.documentElement).getPropertyValue("--radius-sm").trim() !== "";
+            var root = document.getElementById("root");
+            var drawn = !!root && root.children.length > 0;
+            if (!styled || !drawn) return reloadOnce();
+            try {
+              sessionStorage.removeItem(KEY);
+            } catch (e) {}
+          }, 3000);
+        });
+      })();
+    </script>
     <!-- Official Telegram Mini App script: must load before the app code. -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>

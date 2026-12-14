@@ -1,31 +1,124 @@
-import { useEffect, useState } from "react";
-import { DevPage } from "./dev/DevPage";
-import { t } from "./texts";
+// App shell: providers, hash routes (deep links #/go/... from the bot), theme + language from /api/me,
+// stale session screen (E16), draft restore (E8), offline banner and toasts.
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Clock } from "lucide-react";
+import { useEffect, useSyncExternalStore } from "react";
+import { Route, Router, Switch } from "wouter";
+import { useHashLocation } from "wouter/use-hash-location";
+import { setSessionExpiredHandler } from "./api/client";
+import { queryClient, useMe } from "./api/queries";
+import { EmptyState } from "./components/EmptyState";
+import { OfflineBanner } from "./components/OfflineBanner";
+import { Toaster } from "./components/Toast";
+import { jump } from "./lib/nav";
+import { useOnboarded } from "./lib/onboarding";
+import { startParam } from "./lib/telegram";
+import { Confirm } from "./screens/client/Confirm";
+import { Contact } from "./screens/client/Contact";
+import { Go } from "./screens/client/Go";
+import { Home } from "./screens/client/Home";
+import { Master } from "./screens/client/Master";
+import { MyBookings } from "./screens/client/MyBookings";
+import { Onboarding } from "./screens/client/Onboarding";
+import { Profile } from "./screens/client/Profile";
+import { Review } from "./screens/client/Review";
+import { Services } from "./screens/client/Services";
+import { Success } from "./screens/client/Success";
+import { Time } from "./screens/client/Time";
+import { setLang, useT } from "./texts";
+import { setSalonTheme } from "./theme/applyTelegramTheme";
 
-const DEV_HASH = "#/dev";
+// ---------- E16: one flag for the whole app ----------
+let expired = false;
+const expiredListeners = new Set<() => void>();
+setSessionExpiredHandler(() => {
+  expired = true;
+  expiredListeners.forEach((l) => l());
+});
+const useExpired = () =>
+  useSyncExternalStore(
+    (cb) => {
+      expiredListeners.add(cb);
+      return () => expiredListeners.delete(cb);
+    },
+    () => expired,
+  );
 
-// Stage 1 placeholder: shows the theme (bg, surface card, serif title, accent line).
-// Stage 3: + a temporary link to the API test screen (#/dev), removed in stage 5.
-export function App() {
-  const [dev, setDev] = useState(location.hash === DEV_HASH);
+/** A deep link (?startapp=) to open instead of the home screen. */
+function deepLinkRoute(): string | null {
+  const p = startParam();
+  if (p === "book") return "/book/services";
+  if (p === "my") return "/my";
+  if (p && /^(rebook|resch|bk)_[\w:-]+$/.test(p)) return `/go/${p}`;
+  return null;
+}
+
+/**
+ * Start: the screen the bot's button named (home by default), or a ?startapp= deep link. Never an automatic jump
+ * elsewhere: an unfinished draft (E8) is offered as a «Продовжити запис» card on the home screen (decision #51).
+ */
+function useInitialRoute(): void {
   useEffect(() => {
-    const onHash = () => setDev(location.hash === DEV_HASH);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    const link = deepLinkRoute();
+    if (link) jump(link);
   }, []);
+}
 
-  if (dev) return <DevPage onClose={() => (location.hash = "")} />;
+/** Applies the salon theme and the user's language as soon as /me answers. */
+function MeSync() {
+  const me = useMe();
+  useEffect(() => {
+    if (!me.data) return;
+    setSalonTheme(me.data.salon.theme);
+    setLang(me.data.lang);
+  }, [me.data]);
+  return null;
+}
+
+/** Home, or the onboarding once (C-01) — no jump, so there is nothing to flicker. */
+function Start() {
+  return useOnboarded() ? <Home /> : <Onboarding />;
+}
+
+function Routes() {
+  return (
+    <Switch>
+      <Route path="/" component={Start} />
+      <Route path="/book/services" component={Services} />
+      <Route path="/book/master" component={Master} />
+      <Route path="/book/time" component={Time} />
+      <Route path="/book/contact" component={Contact} />
+      <Route path="/book/confirm" component={Confirm} />
+      <Route path="/book/success/:id" component={Success} />
+      <Route path="/my" component={MyBookings} />
+      <Route path="/review/:id" component={Review} />
+      <Route path="/profile" component={Profile} />
+      <Route path="/go/:payload" component={Go} />
+      {/* Unknown route (old link, admin of a later stage) → home. */}
+      <Route component={Start} />
+    </Switch>
+  );
+}
+
+export function App() {
+  const isExpired = useExpired();
+  const t = useT();
+  useInitialRoute();
 
   return (
-    <main className="flex min-h-screen flex-col justify-center px-5">
-      <div className="rounded-3xl border border-border bg-surface p-6 shadow-card">
-        <div className="mb-4 h-1.5 w-12 rounded-full bg-accent" />
-        <h1 className="font-serif text-[32px] leading-[36px] font-bold text-text">{t("app.name")}</h1>
-        <p className="mt-3 text-[15px] leading-5 text-text-muted">{t("app.about")}</p>
-      </div>
-      <button className="mt-6 self-center text-[13px] text-text-muted underline" onClick={() => (location.hash = DEV_HASH)}>
-        API test
-      </button>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <Router hook={useHashLocation}>
+        <MeSync />
+        {isExpired ? (
+          <main className="pt-safe">
+            <EmptyState icon={Clock} text={t("e.session")} />
+          </main>
+        ) : (
+          <Routes />
+        )}
+        <OfflineBanner />
+        <Toaster />
+      </Router>
+    </QueryClientProvider>
   );
 }

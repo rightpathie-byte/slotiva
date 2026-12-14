@@ -150,7 +150,8 @@ describe("POST /bot/webhook", () => {
   it("deep links: book, my, admin, rebook_/resch_/bk_", async () => {
     let calls = await send(command(OLYA, "/start book"));
     expect(lastText(calls)).toBe(t("uk", "msg.book.text"));
-    expect(buttons(sent(calls)[0])[0].web_app.url).toBe(`${URL}/#/book/services`);
+    // Every «Записатися» opens the home screen (decision #51).
+    expect(buttons(sent(calls)[0])[0].web_app.url).toBe(`${URL}/`);
 
     calls = await send(command(OLYA, "/start my"));
     expect(buttons(sent(calls)[0])[0].web_app.url).toBe(`${URL}/#/my`);

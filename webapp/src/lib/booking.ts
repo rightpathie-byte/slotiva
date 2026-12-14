@@ -1,0 +1,80 @@
+// Small pure helpers over the salon catalog for the booking screens.
+import type { BookingDto, Lang, SalonDto, ServiceDto } from "../../../shared/types";
+
+export type SalonMaster = SalonDto["masters"][number];
+
+export function pickServices(salon: SalonDto, ids: readonly string[]): ServiceDto[] {
+  return ids.map((id) => salon.services.find((s) => s.id === id)).filter((s): s is ServiceDto => !!s);
+}
+
+export function totals(services: readonly ServiceDto[]): { minutes: number; priceMinor: number } {
+  return services.reduce((a, s) => ({ minutes: a.minutes + s.durationMin, priceMinor: a.priceMinor + s.priceMinor }), { minutes: 0, priceMinor: 0 });
+}
+
+/** Masters who do ALL the selected services (C-03), in list order. */
+export function mastersFor(salon: SalonDto, serviceIds: readonly string[]): SalonMaster[] {
+  return salon.masters.filter((m) => serviceIds.every((id) => m.serviceIds.includes(id))).sort((a, b) => a.sort - b.sort);
+}
+
+/** Salon rating = average over all reviews of all masters. */
+export function salonRating(salon: SalonDto): { avg: number; count: number } | null {
+  let sum = 0;
+  let count = 0;
+  for (const m of salon.masters) {
+    if (!m.rating) continue;
+    sum += m.rating.avg * m.rating.count;
+    count += m.rating.count;
+  }
+  return count ? { avg: sum / count, count } : null;
+}
+
+/** «Манікюр класичний, Зняття покриття» — names of the booking's services. */
+export function servicesShort(names: readonly string[]): string {
+  return names.join(", ");
+}
+
+export function bookingServices(b: BookingDto, lang: Lang): string {
+  return servicesShort(b.items.map((i) => i.name[lang]));
+}
+
+/** Google Maps link for «Маршрут» (C-06). */
+export function mapsUrl(salon: Pick<SalonDto, "address" | "lat" | "lng">): string | null {
+  if (salon.lat !== null && salon.lng !== null) return `https://www.google.com/maps/dir/?api=1&destination=${salon.lat},${salon.lng}`;
+  if (salon.address) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(salon.address)}`;
+  return null;
+}
+
+/** Cheapest service per category, for «від N грн» on the home tiles. */
+export function minPriceByCategory(salon: SalonDto): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const s of salon.services) {
+    const cur = out.get(s.categoryId);
+    if (cur === undefined || s.priceMinor < cur) out.set(s.categoryId, s.priceMinor);
+  }
+  return out;
+}
+
+/**
+ * Draft for «Записатися знову» (C-11) and reschedule (C-09): the booking's services that are still offered and
+ * its master (or «any» if the master is gone). Hidden services are kept for a reschedule — the time stays the same.
+ */
+export function draftFromBooking(b: BookingDto, salon: SalonDto, mode: "rebook" | "reschedule"): { services: string[]; master: string } {
+  const ids = b.items.map((i) => i.serviceId);
+  const services = mode === "reschedule" ? ids : ids.filter((id) => salon.services.some((s) => s.id === id));
+  const master = salon.masters.some((m) => m.id === b.masterId) ? b.masterId : "any";
+  return { services, master };
+}
+
+/** Upcoming booking the client may still move or cancel for free (RU-05: not after the deadline). */
+export function beforeDeadline(b: Pick<BookingDto, "cancelDeadlineAt">, now = Date.now()): boolean {
+  return now < b.cancelDeadlineAt;
+}
+
+// ---------- Optimistic list changes (cancel, reschedule, review) ----------
+
+export const withoutBooking = (list: BookingDto[], id: string): BookingDto[] => list.filter((b) => b.id !== id);
+
+export const movedBooking = (list: BookingDto[], id: string, startAt: number, durationMs: number): BookingDto[] =>
+  list.map((b) => (b.id === id ? { ...b, startAt, endAt: startAt + durationMs } : b)).sort((a, b) => a.startAt - b.startAt);
+
+export const reviewedBooking = (list: BookingDto[], id: string): BookingDto[] => list.map((b) => (b.id === id ? { ...b, reviewed: true } : b));

@@ -26,8 +26,8 @@ export function startKeyboard(env: UrlEnv, lang: Lang): InlineKeyboard {
   return kb;
 }
 
-/** One Mini App button: «📅 Записатися» → `path`. */
-export function bookKeyboard(env: UrlEnv, lang: Lang, path = "/book/services"): InlineKeyboard {
+/** One Mini App button: «📅 Записатися» → `path` (the home screen unless a deep link names one, decision #51). */
+export function bookKeyboard(env: UrlEnv, lang: Lang, path = "/"): InlineKeyboard {
   return new InlineKeyboard().webApp(t(lang, "msg.start.book"), webAppUrl(env, path));
 }
 
