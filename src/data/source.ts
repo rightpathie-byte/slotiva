@@ -1,0 +1,164 @@
+// DataSource (06-architecture §5): the rest of the code reads catalog, busy time, schedule and stats through it
+// and does not know whether it runs in production or demo.
+// - ProductionSource: D1 only.
+// - DemoSource: D1 + preset catalog (until the first edit) + synthetic bookings + demo_overrides.
+import { and, eq } from "drizzle-orm";
+import { occupiesTime } from "../core/slots";
+import { generateDemoBookings, type SyntheticBooking } from "../core/demo/synthetic";
+import { localDate } from "../core/time";
+import type { Db } from "../db/client";
+import { busyBookings, scheduleBookings, statsRows } from "../db/repos/bookings";
+import { materializeCatalog, readCatalog } from "../db/repos/catalog";
+import { demoOverrides, type Tenant } from "../db/schema";
+import { presetCatalog } from "../presets";
+import type { BusyInterval, Catalog, ScheduleBooking, StatsInputs, TimeWindow } from "./types";
+
+export interface DataSource {
+  /** The salon's catalog (services, masters, working hours, breaks). */
+  catalog(tenant: Tenant): Promise<Catalog>;
+  /**
+   * Call before ANY catalog edit: makes sure the catalog rows exist in D1 (demo copies the preset once, DM-05).
+   * Returns true if this call copied it.
+   */
+  ensureCatalogInDb(tenant: Tenant): Promise<boolean>;
+  /** Time-holding bookings of these masters overlapping the window (+ synthetics in demo). Without buffer. */
+  busyIntervals(tenant: Tenant, masterIds: readonly string[], window: TimeWindow, now: number): Promise<BusyInterval[]>;
+  /** Bookings starting in the window, for the admin / master schedule. */
+  bookingsForSchedule(tenant: Tenant, window: TimeWindow, masterId?: string): Promise<ScheduleBooking[]>;
+  /** Raw inputs for statistics (stage 7). */
+  statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs>;
+}
+
+export class ProductionSource implements DataSource {
+  constructor(protected readonly db: Db) {}
+
+  async catalog(tenant: Tenant): Promise<Catalog> {
+    const c = await readCatalog(this.db, tenant.id);
+    if (!c) throw new Error("Tenant has no catalog in D1");
+    return c;
+  }
+
+  async ensureCatalogInDb(_tenant: Tenant): Promise<boolean> {
+    return false; // production catalog always lives in D1
+  }
+
+  async busyIntervals(tenant: Tenant, masterIds: readonly string[], window: TimeWindow, now: number): Promise<BusyInterval[]> {
+    const rows = await busyBookings(this.db, tenant.id, masterIds, window);
+    return rows.filter((r) => occupiesTime(r.status, r.holdUntil, now)).map((r) => ({ masterId: r.masterId, startAt: r.startAt, endAt: r.endAt }));
+  }
+
+  bookingsForSchedule(tenant: Tenant, window: TimeWindow, masterId?: string): Promise<ScheduleBooking[]> {
+    return scheduleBookings(this.db, tenant.id, window, masterId);
+  }
+
+  statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs> {
+    return statsRows(this.db, tenant.id, window);
+  }
+}
+
+export class DemoSource extends ProductionSource {
+  override async catalog(tenant: Tenant): Promise<Catalog> {
+    if (tenant.catalogMaterialized === 1) return super.catalog(tenant);
+    return presetCatalog(tenant.preset, tenant.id); // no D1 reads or writes
+  }
+
+  override async ensureCatalogInDb(tenant: Tenant): Promise<boolean> {
+    if (tenant.catalogMaterialized === 1) return false;
+    const copied = await materializeCatalog(this.db, tenant.id, presetCatalog(tenant.preset, tenant.id));
+    tenant.catalogMaterialized = 1; // the row in D1 is 1 now, whoever did the copy
+    return copied;
+  }
+
+  override async busyIntervals(tenant: Tenant, masterIds: readonly string[], window: TimeWindow, now: number): Promise<BusyInterval[]> {
+    const stored = await super.busyIntervals(tenant, masterIds, window, now);
+    const wanted = new Set(masterIds);
+    const synthetic = (await this.synthetics(tenant, window))
+      .filter((s) => wanted.has(s.masterId) && s.startAt < window.to && s.endAt > window.from && occupiesTime(s.status, null, now))
+      .map((s) => ({ masterId: s.masterId, startAt: s.startAt, endAt: s.endAt }));
+    return [...stored, ...synthetic];
+  }
+
+  override async bookingsForSchedule(tenant: Tenant, window: TimeWindow, masterId?: string): Promise<ScheduleBooking[]> {
+    const stored = await super.bookingsForSchedule(tenant, window, masterId);
+    const synthetic = (await this.synthetics(tenant, window))
+      .filter((s) => s.startAt >= window.from && s.startAt < window.to && (!masterId || s.masterId === masterId))
+      .map(
+        (s): ScheduleBooking => ({
+          id: s.id,
+          synthetic: true,
+          masterId: s.masterId,
+          clientId: s.clientId,
+          clientName: s.clientName,
+          clientPhone: null,
+          startAt: s.startAt,
+          endAt: s.endAt,
+          status: s.status,
+          source: s.source,
+          totalMinor: s.totalMinor,
+          prepayMinor: 0,
+          version: 1,
+          items: s.serviceIds.map((serviceId, i) => ({
+            serviceId,
+            nameUk: s.serviceNames[i]?.uk ?? "",
+            nameEn: s.serviceNames[i]?.en ?? "",
+            priceMinor: 0,
+            durationMin: 0,
+          })),
+        }),
+      );
+    return [...stored, ...synthetic].sort((a, b) => a.startAt - b.startAt);
+  }
+
+  override async statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs> {
+    const stored = await super.statsInputs(tenant, window);
+    const synthetic = (await this.synthetics(tenant, window)).filter((s) => s.startAt >= window.from && s.startAt < window.to);
+    return {
+      bookings: [
+        ...stored.bookings,
+        ...synthetic.map((s) => ({
+          id: s.id,
+          synthetic: true,
+          masterId: s.masterId,
+          clientId: s.clientId,
+          startAt: s.startAt,
+          status: s.status,
+          source: s.source,
+          totalMinor: s.totalMinor,
+          serviceIds: s.serviceIds,
+        })),
+      ],
+      reviews: [
+        ...stored.reviews,
+        ...synthetic.flatMap((s) => (s.review ? [{ masterId: s.masterId, rating: s.review.rating, createdAt: s.review.createdAt }] : [])),
+      ],
+    };
+  }
+
+  /** Synthetic bookings of the window's local days with the admin's overrides ("no-show", "cancel") applied. */
+  private async synthetics(tenant: Tenant, window: TimeWindow): Promise<SyntheticBooking[]> {
+    const list = generateDemoBookings({
+      preset: tenant.preset,
+      tenantId: tenant.id,
+      seed: tenant.seed,
+      tz: tenant.timezone,
+      fromDate: localDate(window.from, tenant.timezone),
+      toDate: localDate(window.to - 1, tenant.timezone),
+    });
+    if (list.length === 0) return list; // nothing to override: skip the D1 read
+    const overrides = await this.db
+      .select({ syntheticId: demoOverrides.syntheticId, status: demoOverrides.status })
+      .from(demoOverrides)
+      .where(and(eq(demoOverrides.tenantId, tenant.id)))
+      .all();
+    const statusOf = new Map(overrides.map((o) => [o.syntheticId, o.status]));
+    return list.map((s) => {
+      const status = statusOf.get(s.id);
+      return status ? { ...s, status } : s;
+    });
+  }
+}
+
+/** The source for the tenant's mode. */
+export function dataSourceFor(db: Db, tenant: Pick<Tenant, "mode">): DataSource {
+  return tenant.mode === "demo" ? new DemoSource(db) : new ProductionSource(db);
+}

@@ -1,0 +1,75 @@
+// Car service preset — Garage 47 (03-brand §3, §6). Prices: Kyiv market 2026, work only (parts extra).
+import { MON_FRI, on, plan } from "./plan";
+import type { Preset } from "./types";
+
+export const sto: Preset = {
+  id: "sto",
+  theme: "sand",
+  name: "Garage 47",
+  short: "Garage 47",
+  tagline: { uk: "Сервіс і діагностика авто", en: "Car service and diagnostics" },
+  description: {
+    uk: "СТО на Куренівці: діагностика, ТО, ходова, шиномонтаж і автоелектрика. Ціни — за роботу, запчастини окремо або ваші. Показуємо старі деталі після заміни.",
+    en: "A car service in Kurenivka: diagnostics, maintenance, suspension, tyres and auto electrics. Prices are for labour; parts are extra or bring your own. We show you the old parts after replacement.",
+  },
+  address: "вул. Кирилівська, 104, Київ",
+  lat: 50.4862,
+  lng: 30.4746,
+  cover: "/media/sto/cover.webp",
+  demoMasterKey: "vasyl",
+  categories: [
+    { key: "diagnostics", name: { uk: "Діагностика", en: "Diagnostics" }, icon: "gauge" },
+    { key: "maintenance", name: { uk: "ТО і двигун", en: "Maintenance and engine" }, icon: "wrench" },
+    { key: "tyres", name: { uk: "Шини", en: "Tyres" }, icon: "circle-dot" },
+    { key: "electrics", name: { uk: "Електрика", en: "Electrics" }, icon: "zap" },
+  ],
+  services: [
+    { key: "computer-diag", category: "diagnostics", name: { uk: "Комп'ютерна діагностика", en: "Computer diagnostics" }, priceUah: 800, durationMin: 60, icon: "gauge" },
+    { key: "suspension-diag", category: "diagnostics", name: { uk: "Діагностика ходової", en: "Suspension check" }, priceUah: 600, durationMin: 45, icon: "search" },
+    { key: "oil-change", category: "maintenance", name: { uk: "Заміна масла й фільтра", en: "Oil and filter change" }, priceUah: 600, durationMin: 45, icon: "droplet" },
+    { key: "service-1", category: "maintenance", name: { uk: "ТО: масло, фільтри, огляд", en: "Service: oil, filters, inspection" }, priceUah: 1800, durationMin: 120, icon: "wrench" },
+    { key: "brake-pads", category: "maintenance", name: { uk: "Заміна гальмівних колодок (вісь)", en: "Brake pad replacement (one axle)" }, priceUah: 900, durationMin: 60, icon: "disc" },
+    { key: "timing-belt", category: "maintenance", name: { uk: "Заміна ременя ГРМ", en: "Timing belt replacement" }, priceUah: 3500, durationMin: 240, paymentMode: "deposit", icon: "cog" },
+    { key: "tyres-small", category: "tyres", name: { uk: "Шиномонтаж 4 коліс, R13–R16", en: "Tyre fitting, 4 wheels, R13–R16" }, priceUah: 1000, durationMin: 60, icon: "circle-dot" },
+    { key: "tyres-large", category: "tyres", name: { uk: "Шиномонтаж 4 коліс, R17–R20", en: "Tyre fitting, 4 wheels, R17–R20" }, priceUah: 1400, durationMin: 75, icon: "circle-dot" },
+    { key: "balancing", category: "tyres", name: { uk: "Балансування 4 коліс", en: "Wheel balancing, 4 wheels" }, priceUah: 500, durationMin: 30, icon: "circle-dot" },
+    { key: "puncture", category: "tyres", name: { uk: "Ремонт проколу", en: "Puncture repair" }, priceUah: 300, durationMin: 30, icon: "circle-dot" },
+    { key: "electrics-diag", category: "electrics", name: { uk: "Діагностика електрики", en: "Electrical diagnostics" }, priceUah: 700, durationMin: 60, icon: "zap" },
+    { key: "battery", category: "electrics", name: { uk: "Заміна акумулятора", en: "Battery replacement" }, priceUah: 300, durationMin: 30, icon: "battery" },
+    { key: "ac-refill", category: "electrics", name: { uk: "Заправка кондиціонера", en: "A/C refill" }, priceUah: 1200, durationMin: 60, icon: "snowflake" },
+  ],
+  masters: [
+    {
+      key: "vasyl",
+      name: "Василь",
+      title: { uk: "Моторист", en: "Engine mechanic" },
+      services: ["oil-change", "service-1", "brake-pads", "timing-belt"],
+      hours: on(MON_FRI, ["08:00", "18:00"]),
+      breaks: on(MON_FRI, ["13:00", "14:00"]),
+    },
+    {
+      key: "oleh",
+      name: "Олег",
+      title: { uk: "Діагност", en: "Diagnostics technician" },
+      services: ["computer-diag", "suspension-diag", "electrics-diag", "brake-pads"],
+      hours: plan(on(MON_FRI, ["09:00", "19:00"]), on([5], ["09:00", "15:00"])),
+      breaks: on(MON_FRI, ["13:00", "14:00"]),
+    },
+    {
+      key: "serhii",
+      name: "Сергій",
+      title: { uk: "Шиномонтаж", en: "Tyre technician" },
+      services: ["tyres-small", "tyres-large", "balancing", "puncture"],
+      hours: plan(on([1, 2, 3, 4, 5], ["08:00", "19:00"]), on([6], ["09:00", "15:00"])),
+      breaks: on([1, 2, 3, 4, 5], ["12:30", "13:30"]),
+    },
+    {
+      key: "andrii",
+      name: "Андрій",
+      title: { uk: "Автоелектрик", en: "Auto electrician" },
+      services: ["electrics-diag", "battery", "ac-refill", "computer-diag"],
+      hours: on([0, 1, 2, 3, 5], ["09:00", "18:00"]),
+      breaks: on([0, 1, 2, 3, 5], ["13:00", "13:45"]),
+    },
+  ],
+};

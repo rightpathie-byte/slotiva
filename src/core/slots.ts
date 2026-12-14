@@ -1,0 +1,177 @@
+// Free slots for one local day — docs/06-architecture.md §9.2, step by step. Pure function, no I/O.
+import { TIME_HOLDING_STATUSES, type BookingStatus } from "../../shared/types";
+import { addDays, diffDays, localDate, localToUtc, MINUTE_MS, utcToLocal } from "./time";
+
+export interface MinuteRange {
+  startMin: number;
+  endMin: number;
+}
+
+export interface TimeRange {
+  startAt: number;
+  endAt: number;
+}
+
+export interface SlotRules {
+  stepMin: number;
+  bufferMin: number;
+  minLeadMin: number;
+  horizonDays: number;
+}
+
+export interface SlotMaster {
+  id: string;
+  /** Working intervals of this weekday, minutes from local midnight (several per day allowed). */
+  hours: MinuteRange[];
+  breaks: MinuteRange[];
+  /** UTC. */
+  timeOff: TimeRange[];
+  /** Bookings that hold time (see occupiesTime) + demo synthetics. UTC, WITHOUT buffer. */
+  busy: TimeRange[];
+  /** For "any master": fewer bookings today goes first. */
+  bookingsToday: number;
+  sort: number;
+}
+
+export interface SlotInput {
+  /** Local salon date "YYYY-MM-DD". */
+  date: string;
+  tz: string;
+  now: number;
+  /** Sum of the chosen services' durations. */
+  durationMin: number;
+  rules: SlotRules;
+  masters: SlotMaster[];
+}
+
+export interface Slot {
+  startAt: number;
+  masterIds: string[];
+}
+
+type Span = [number, number];
+
+/** `ranges` minus `cuts`; both lists of [start, end). Result sorted, empty pieces dropped. */
+export function subtractRanges(ranges: readonly Span[], cuts: readonly Span[]): Span[] {
+  let out: Span[] = ranges.filter(([s, e]) => e > s).map(([s, e]) => [s, e]);
+  for (const [cs, ce] of cuts) {
+    if (ce <= cs) continue;
+    const next: Span[] = [];
+    for (const [s, e] of out) {
+      if (ce <= s || cs >= e) {
+        next.push([s, e]);
+        continue;
+      }
+      if (cs > s) next.push([s, cs]);
+      if (ce < e) next.push([ce, e]);
+    }
+    out = next;
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+/** Does a booking with this status hold the master's time at `now`? (§9.1; SL-10) */
+export function occupiesTime(status: BookingStatus, holdUntil: number | null, now: number): boolean {
+  if (!(TIME_HOLDING_STATUSES as readonly string[]).includes(status)) return false;
+  if (status === "pending_payment") return holdUntil !== null && holdUntil > now;
+  return true;
+}
+
+/** Bookings → busy ranges for computeSlots (only those that hold time). */
+export function busyFromBookings(
+  rows: readonly { startAt: number; endAt: number; status: BookingStatus; holdUntil: number | null }[],
+  now: number,
+): TimeRange[] {
+  return rows.filter((b) => occupiesTime(b.status, b.holdUntil, now)).map((b) => ({ startAt: b.startAt, endAt: b.endAt }));
+}
+
+export function computeSlots(input: SlotInput): Slot[] {
+  const { date, tz, now, rules } = input;
+
+  // 1. Bounds: not in the past, not past the horizon.
+  const ahead = diffDays(localDate(now, tz), date);
+  if (ahead < 0 || ahead > rules.horizonDays) return [];
+
+  const dayStart = localToUtc(date, 0, tz);
+  const dayEnd = localToUtc(addDays(date, 1), 0, tz);
+  // An ordinary day is exactly 24 h: local minute = minutes since local midnight. DST days (23/25 h) ask the zone.
+  const regularDay = dayEnd - dayStart === 24 * 60 * MINUTE_MS;
+  const localMinute = (t: number): number => (regularDay ? Math.floor((t - dayStart) / MINUTE_MS) : utcToLocal(t, tz).minute);
+  const toUtc = (minute: number): number => (regularDay ? dayStart + minute * MINUTE_MS : localToUtc(date, minute, tz));
+
+  const durationMs = input.durationMin * MINUTE_MS;
+  const bufferMs = rules.bufferMin * MINUTE_MS;
+  const stepMs = rules.stepMin * MINUTE_MS;
+  const earliest = now + rules.minLeadMin * MINUTE_MS;
+
+  const byStart = new Map<number, string[]>();
+
+  for (const master of input.masters) {
+    // 2.1 Working intervals of the day = hours − breaks (minutes of the day).
+    const local = subtractRanges(
+      master.hours.map((h) => [h.startMin, h.endMin]),
+      master.breaks.map((b) => [b.startMin, b.endMin]),
+    );
+    // 2.2 To UTC (DST-safe, E15).
+    const utc: Span[] = local.map(([s, e]) => [toUtc(s), toUtc(e)]);
+    // 2.3 Minus time off.
+    const work = subtractRanges(
+      utc,
+      master.timeOff.map((o) => [o.startAt, o.endAt]),
+    );
+    // 2.4 Each booking takes [startAt, endAt + buffer).
+    const busy: Span[] = master.busy.map((b) => [b.startAt, b.endAt + bufferMs]);
+
+    for (const [ws, we] of work) {
+      // 2.5 First candidate: not before the interval or `earliest`, rounded up to the local grid (xx:00, xx:15…).
+      let t = Math.ceil(Math.max(ws, earliest) / MINUTE_MS) * MINUTE_MS;
+      const rem = localMinute(t) % rules.stepMin;
+      if (rem !== 0) t += (rules.stepMin - rem) * MINUTE_MS;
+
+      // 2.6 [t, t + D) inside the interval; [t, t + D + buffer) free of every busy range; t ≥ earliest (by construction).
+      for (; t + durationMs <= we; t += stepMs) {
+        const end = t + durationMs + bufferMs;
+        let free = true;
+        for (const [bs, be] of busy) {
+          if (t < be && end > bs) {
+            free = false;
+            break;
+          }
+        }
+        if (!free) continue;
+        const ids = byStart.get(t);
+        if (ids) ids.push(master.id);
+        else byStart.set(t, [master.id]);
+      }
+    }
+  }
+
+  // 3. Merge, sorted by time.
+  const starts = [...byStart.keys()].sort((a, b) => a - b);
+  const out: Slot[] = [];
+  const seenLocal = new Set<number>();
+  for (const startAt of starts) {
+    if (!regularDay) {
+      // Autumn DST: 03:00–03:59 happens twice; show each wall time once (the first).
+      const minute = localMinute(startAt);
+      if (seenLocal.has(minute)) continue;
+      seenLocal.add(minute);
+    }
+    out.push({ startAt, masterIds: byStart.get(startAt) ?? [] });
+  }
+  return out;
+}
+
+/**
+ * "Any free master": the order in which to try the masters for one slot (§9.2) —
+ * fewer bookings today first, then the salon's sort order.
+ */
+export function orderMastersForAny(masterIds: readonly string[], masters: readonly Pick<SlotMaster, "id" | "bookingsToday" | "sort">[]): string[] {
+  const info = new Map(masters.map((m) => [m.id, m]));
+  return [...masterIds].sort((a, b) => {
+    const ma = info.get(a);
+    const mb = info.get(b);
+    const byLoad = (ma?.bookingsToday ?? 0) - (mb?.bookingsToday ?? 0);
+    return byLoad !== 0 ? byLoad : (ma?.sort ?? 0) - (mb?.sort ?? 0);
+  });
+}
