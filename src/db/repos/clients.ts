@@ -65,3 +65,7 @@ export function bumpClientCounters(db: Db, tenantId: string, clientId: string, d
     })
     .where(and(eq(clients.tenantId, tenantId), eq(clients.id, clientId)));
 }
+
+export async function setClientName(db: Db, tenantId: string, clientId: string, name: string): Promise<void> {
+  await db.update(clients).set({ name }).where(and(eq(clients.tenantId, tenantId), eq(clients.id, clientId)));
+}

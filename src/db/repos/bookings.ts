@@ -1,11 +1,13 @@
 // Bookings: the conditional insert against double booking (06-architecture §9.3), reads for slots, schedule and stats.
-import { and, asc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
 import { TIME_HOLDING_STATUSES, type BookingSource, type BookingStatus, type PaymentMode } from "../../../shared/types";
+import { BOOKING_TIME_JOBS } from "../../core/jobs";
+import { newId } from "../../core/ids";
 import { MINUTE_MS } from "../../core/time";
 import type { ScheduleBooking, StatsBooking, StatsReview, TimeWindow } from "../../data/types";
 import { chunk, inIds, rawBatch, rowsPerInsert, valuesList } from "../batch";
 import type { Db } from "../client";
-import { bookingItems, bookings, clients, reviews, type Booking } from "../schema";
+import { bookingItems, bookings, clients, reviews, type Booking, type BookingItem } from "../schema";
 import { guardedJobInserts, type PlannedJob } from "./jobs";
 
 const HOLDING = sql.raw(TIME_HOLDING_STATUSES.map((s) => `'${s}'`).join(", "));
@@ -246,4 +248,138 @@ export async function updateBookingStatus(
     .returning({ id: bookings.id })
     .get();
   return row !== undefined;
+}
+
+/** The booking made earlier with this idempotency key (E7), if any. */
+export async function findBookingByIdempotencyKey(db: Db, tenantId: string, key: string): Promise<Booking | null> {
+  return (await db.select().from(bookings).where(and(eq(bookings.tenantId, tenantId), eq(bookings.idempotencyKey, key))).get()) ?? null;
+}
+
+/**
+ * Tenant resolution for the signed .ics link (GET /ics/:id): the request has no initData, the HMAC of the id
+ * proves access. Returns the booking with its tenantId; everything after this is tenant-scoped again.
+ */
+export async function findBookingForIcs(db: Db, bookingId: string): Promise<Booking | null> {
+  return (await db.select().from(bookings).where(eq(bookings.id, bookingId)).get()) ?? null;
+}
+
+/** Items of these bookings (booking_items has no tenant_id: scoped through the parent booking). */
+export async function bookingItemsFor(db: Db, tenantId: string, bookingIds: readonly string[]): Promise<Map<string, BookingItem[]>> {
+  const out = new Map<string, BookingItem[]>();
+  if (bookingIds.length === 0) return out;
+  const rows = await db
+    .select({ i: bookingItems })
+    .from(bookingItems)
+    .innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
+    .where(and(eq(bookings.tenantId, tenantId), inIds(bookingItems.bookingId, bookingIds)))
+    .orderBy(asc(bookingItems.position))
+    .all();
+  for (const { i } of rows) out.set(i.bookingId, [...(out.get(i.bookingId) ?? []), i]);
+  return out;
+}
+
+/** SQL: the booking still holds time and has not ended — "upcoming" on S-MY. */
+function upcomingCondition(now: number) {
+  return sql`(${bookings.status} in (${HOLDING}) and ${bookings.endAt} > ${now} and (${bookings.status} <> 'pending_payment' or ${bookings.holdUntil} > ${now}))`;
+}
+
+/** The client's bookings for S-MY: upcoming (soonest first) or past (latest first, incl. cancelled). */
+export async function clientBookings(db: Db, tenantId: string, clientId: string, tab: "upcoming" | "past", now: number, limit = 50): Promise<Booking[]> {
+  const upcoming = upcomingCondition(now);
+  return db
+    .select()
+    .from(bookings)
+    .where(and(eq(bookings.tenantId, tenantId), eq(bookings.clientId, clientId), tab === "upcoming" ? upcoming : sql`not ${upcoming}`))
+    .orderBy(tab === "upcoming" ? asc(bookings.startAt) : desc(bookings.startAt))
+    .limit(limit)
+    .all();
+}
+
+export interface MoveTo {
+  masterId: string;
+  startAt: number;
+  endAt: number;
+  cancelDeadlineAt: number;
+}
+
+/**
+ * Moves a booking in ONE batch, like createBooking (§9.3): the row changes only if it still has `expectedVersion`
+ * and no OTHER time-holding booking of the target master overlaps the new time ± buffer (OV-04: overlapping only
+ * itself is fine). In the same batch, guarded by "the move happened": reminder/review jobs are re-planned (E14) —
+ * kinds in `jobs` are reset to pending at the new time, the other time-bound kinds are cancelled.
+ * false = nothing changed (slot taken or version conflict — the caller tells which).
+ */
+export async function rescheduleBooking(
+  db: Db,
+  tenantId: string,
+  bookingId: string,
+  expectedVersion: number,
+  to: MoveTo,
+  jobs: readonly PlannedJob[],
+  opts: { now: number; bufferMin: number },
+): Promise<boolean> {
+  const bufferMs = opts.bufferMin * MINUTE_MS;
+  const update = sql`
+    update bookings set master_id = ${to.masterId}, start_at = ${to.startAt}, end_at = ${to.endAt},
+      cancel_deadline_at = ${to.cancelDeadlineAt}, version = version + 1, updated_at = ${opts.now}
+    where tenant_id = ${tenantId} and id = ${bookingId} and version = ${expectedVersion}
+      and not exists (
+        select 1 from bookings o
+        where o.tenant_id = ${tenantId} and o.master_id = ${to.masterId} and o.id <> ${bookingId}
+          and o.status in (${HOLDING})
+          and (o.status <> 'pending_payment' or o.hold_until > ${opts.now})
+          and o.start_at < ${to.endAt + bufferMs}
+          and o.end_at + ${bufferMs} > ${to.startAt}
+      )`;
+  const moved = sql`exists (select 1 from bookings where tenant_id = ${tenantId} and id = ${bookingId}
+    and version = ${expectedVersion + 1} and start_at = ${to.startAt} and master_id = ${to.masterId} and updated_at = ${opts.now})`;
+  const keep = jobs.map((j) => j.kind);
+  const dropKinds = BOOKING_TIME_JOBS.filter((k) => !keep.includes(k));
+  const statements = [update];
+  if (dropKinds.length > 0) {
+    statements.push(sql`update scheduled_jobs set status = 'cancelled'
+      where tenant_id = ${tenantId} and ref_id = ${bookingId} and status = 'pending'
+        and kind in (select value from json_each(${JSON.stringify(dropKinds)})) and ${moved}`);
+  }
+  for (const j of jobs) {
+    statements.push(sql`insert into scheduled_jobs (id, tenant_id, kind, ref_id, run_at, status, attempts)
+      select ${newId()}, ${tenantId}, ${j.kind}, ${bookingId}, ${j.runAt}, 'pending', 0 where ${moved}
+      on conflict (kind, ref_id) do update set run_at = excluded.run_at, status = 'pending', attempts = 0`);
+  }
+  const results = await rawBatch(db, statements);
+  return (results[0]?.meta.changes ?? 0) > 0;
+}
+
+export interface CancelChange {
+  status: BookingStatus;
+  lateCancel: boolean;
+  /** +1 to the client's late_cancel_count, or 0. */
+  lateCancelDelta: 0 | 1;
+}
+
+/**
+ * Cancels in ONE batch: status (only from `expectedVersion`), the client's late-cancel counter and the pending
+ * jobs — the last two only if the status change happened. false = version conflict / already changed.
+ */
+export async function cancelBooking(
+  db: Db,
+  tenantId: string,
+  booking: Pick<Booking, "id" | "clientId" | "version">,
+  change: CancelChange,
+  now: number,
+): Promise<boolean> {
+  const update = sql`update bookings set status = ${change.status}, late_cancel = ${change.lateCancel ? 1 : 0},
+      version = version + 1, updated_at = ${now}
+    where tenant_id = ${tenantId} and id = ${booking.id} and version = ${booking.version}`;
+  const done = sql`exists (select 1 from bookings where tenant_id = ${tenantId} and id = ${booking.id}
+    and version = ${booking.version + 1} and status = ${change.status} and updated_at = ${now})`;
+  const statements = [update];
+  if (change.lateCancelDelta > 0) {
+    statements.push(sql`update clients set late_cancel_count = late_cancel_count + ${change.lateCancelDelta}
+      where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done}`);
+  }
+  statements.push(sql`update scheduled_jobs set status = 'cancelled'
+    where tenant_id = ${tenantId} and ref_id = ${booking.id} and status = 'pending' and ${done}`);
+  const results = await rawBatch(db, statements);
+  return (results[0]?.meta.changes ?? 0) > 0;
 }

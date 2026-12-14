@@ -19,6 +19,7 @@ interface WebApp {
   setBackgroundColor(color: string): void;
   setBottomBarColor?(color: string): void;
   onEvent(event: "themeChanged", handler: () => void): void;
+  openLink(url: string): void;
   MainButton: MainButton;
 }
 

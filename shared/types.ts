@@ -194,3 +194,134 @@ export interface SlotDto {
   startAt: number;
   masterIds: string[];
 }
+
+// ── API: request schemas (06-architecture §7.2, 08-quality §3.3) ────────────
+
+const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const idString = z.string().min(1).max(120);
+/** A master id or "any" (any free master). */
+const masterChoice = z.union([z.literal("any"), idString]);
+/** "a,b,c" in a query string → 1–3 distinct ids (SL-08: up to 3 services per visit). */
+const servicesCsv = z
+  .string()
+  .max(400)
+  .transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean))
+  .pipe(z.array(idString).min(1).max(3).refine((a) => new Set(a).size === a.length));
+
+export const MAX_SERVICES_PER_VISIT = 3;
+
+export const patchMeSchema = z.object({
+  lang: z.enum(LANGS).optional(),
+  name: z.string().trim().min(1).max(60).optional(),
+});
+
+export const availabilityQuerySchema = z.object({
+  services: servicesCsv,
+  master: masterChoice,
+  from: dateString,
+  days: z.coerce.number().int().min(1).max(31).default(14),
+});
+
+export const slotsQuerySchema = z.object({ services: servicesCsv, master: masterChoice, date: dateString });
+
+export const nearestQuerySchema = z.object({ services: servicesCsv, master: masterChoice });
+
+export const createBookingSchema = z.object({
+  services: z.array(idString).min(1).max(MAX_SERVICES_PER_VISIT).refine((a) => new Set(a).size === a.length),
+  master: masterChoice,
+  startAt: z.number().int().positive(),
+  name: z.string().trim().min(1).max(60),
+  /** true: the client wants to pay at the salon. Refused with PREPAY_REQUIRED over the no-show threshold (RU-03). */
+  payOnSite: z.boolean().optional(),
+  /** Made by the Mini App once per booking attempt (E7). */
+  idempotencyKey: z.string().min(8).max(64),
+});
+
+export const rescheduleSchema = z.object({ startAt: z.number().int().positive(), master: masterChoice.optional() });
+
+export const myBookingsQuerySchema = z.object({ tab: z.enum(["upcoming", "past"]).default("upcoming") });
+
+export const reviewSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(500).optional(),
+});
+
+// ── API: responses ───────────────────────────────────────────────────────────
+
+export interface MeDto {
+  tgId: number;
+  firstName: string;
+  lang: Lang;
+  hasPhone: boolean;
+  /** Name the client gave on S-CONFIRM (null before the first booking). */
+  clientName: string | null;
+  /** Over the no-show threshold: "pay on site" is not offered (C-13). */
+  mustPrepay: boolean;
+  roles: { client: true; admin: boolean; masterId: string | null };
+  mode: TenantMode;
+  salon: { name: string; preset: PresetId; theme: ThemeId };
+}
+
+export interface SalonDto {
+  name: string;
+  tagline: Localized;
+  description: Localized;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  phone: string | null;
+  instagram: string | null;
+  cover: string | null;
+  timezone: string;
+  theme: ThemeId;
+  rules: {
+    horizonDays: number;
+    cancelDeadlineH: number;
+    paymentMode: PaymentMode;
+    prepayType: PrepayType;
+    prepayValue: number;
+  };
+  categories: CategoryDto[];
+  services: ServiceDto[];
+  masters: (MasterDto & { rating: { avg: number; count: number } | null })[];
+}
+
+export interface AvailabilityDayDto {
+  date: string;
+  /** Free slots that day (0 = day off / fully booked). */
+  free: number;
+}
+
+export interface DaySlotsDto {
+  date: string;
+  /** Local time < 12:00 / 12:00–17:00 / ≥ 17:00 (04-flows S-TIME). */
+  morning: SlotDto[];
+  afternoon: SlotDto[];
+  evening: SlotDto[];
+}
+
+export interface BookingItemDto {
+  serviceId: string;
+  name: Localized;
+  priceMinor: number;
+  durationMin: number;
+}
+
+export interface BookingDto {
+  id: string;
+  status: BookingStatus;
+  masterId: string;
+  masterName: string;
+  startAt: number;
+  endAt: number;
+  items: BookingItemDto[];
+  totalMinor: number;
+  prepayMinor: number;
+  paymentMode: PaymentMode;
+  cancelDeadlineAt: number;
+  holdUntil: number | null;
+  lateCancel: boolean;
+  reviewed: boolean;
+  /** "Add to calendar" link (HMAC-signed), null if the server has no LINK_SECRET. */
+  icsUrl: string | null;
+}

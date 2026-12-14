@@ -3,8 +3,13 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
-  /** Soft per-key limit, 60 requests / 60 s (wrangler.jsonc "ratelimits"). */
-  API_RATE_LIMIT: RateLimit;
+  /** Soft per-user limits (08-quality §3.4, wrangler.jsonc "ratelimits"): approximate, per Cloudflare location. */
+  /** Bookings: create / reschedule / cancel — 10 / 60 s. */
+  RL_WRITE: RateLimit;
+  /** Slots and availability — 60 / 60 s. */
+  RL_READ: RateLimit;
+  /** /api/admin/* — 120 / 60 s. */
+  RL_ADMIN: RateLimit;
 
   // vars (wrangler.jsonc)
   MODE: "demo" | "production";
@@ -21,6 +26,7 @@ export interface Env {
   // secrets (.dev.vars / `wrangler secret put`)
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
+  /** HMAC key of the "Add to calendar" links (.ics). Without it the links are not offered. */
   LINK_SECRET?: string;
 }
 

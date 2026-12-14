@@ -1,7 +1,9 @@
-// Worker entry: Hono routes for /bot (and later /api, /pay, /ics) + the cron handler.
+// Worker entry: Hono routes for /bot, /api, /ics (later /pay) + the cron handler.
 // Everything else (the Mini App) is served from static assets — see "assets" in wrangler.jsonc.
 import { Hono } from "hono";
 import { BotError, webhookCallback } from "grammy";
+import { api, handleApiError } from "./api";
+import { icsHandler } from "./api/ics";
 import { createBot } from "./bot";
 import { safeEqual } from "./core/crypto";
 import { logError } from "./core/log";
@@ -31,10 +33,15 @@ app.post("/bot/webhook", async (c) => {
   }
 });
 
+// Mini App API (06-architecture §7) and the signed "Add to calendar" file.
+app.route("/api", api);
+app.get("/ics/:id", icsHandler);
+
 // Anything else that reached the Worker code (e.g. GET /bot/webhook) — not found.
 app.all("*", (c) => c.text("not found", 404));
 
 app.onError((err, c) => {
+  if (new URL(c.req.url).pathname.startsWith("/api/")) return handleApiError(err, c);
   logError("worker", err, { kind: `${c.req.method} ${new URL(c.req.url).pathname}` });
   return c.json({ error: { code: "INTERNAL" } }, 500);
 });

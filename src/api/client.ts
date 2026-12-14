@@ -1,0 +1,184 @@
+// Client endpoints (06-architecture §7.2), mounted under /api after authenticate.
+import { Hono, type Context } from "hono";
+import type { z } from "zod";
+import {
+  availabilityQuerySchema,
+  createBookingSchema,
+  myBookingsQuerySchema,
+  nearestQuerySchema,
+  patchMeSchema,
+  rescheduleSchema,
+  reviewSchema,
+  slotsQuerySchema,
+  type AvailabilityDayDto,
+  type DaySlotsDto,
+} from "../../shared/types";
+import { toHex } from "../core/crypto";
+import { occupiesTime } from "../core/slots";
+import { addDays, dayRangeUtc, diffDays } from "../core/time";
+import { bookingItemsFor, clientBookings } from "../db/repos/bookings";
+import { ensureClientForTg, findClientByTg, setClientName } from "../db/repos/clients";
+import { reviewedBookingIds } from "../db/repos/reviews";
+import { setUserLang } from "../db/repos/users";
+import type { Booking } from "../db/schema";
+import { bookableDays, daySlots, loadBusy, nearestSlots, partOfDay, slotRequest, toSlotDto } from "./availability";
+import { cancelClientBooking, createClientBooking, rescheduleClientBooking, reviewClientBooking } from "./bookings";
+import type { ApiCtx, AppEnv } from "./context";
+import { bookingDto, icsUrl, meDto, salonDto } from "./dto";
+import { fail, validationDetails } from "./errors";
+import { rateLimit } from "./rateLimit";
+
+/** Request body limit (08-quality §3.3). */
+export const MAX_BODY_BYTES = 32 * 1024;
+
+export async function readJson<S extends z.ZodType>(c: Context<AppEnv>, schema: S): Promise<z.infer<S>> {
+  const declared = Number(c.req.header("Content-Length") ?? "0");
+  if (declared > MAX_BODY_BYTES) fail("VALIDATION", { fields: ["(body)"] });
+  const text = await c.req.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) fail("VALIDATION", { fields: ["(body)"] });
+  let raw: unknown;
+  try {
+    raw = text ? JSON.parse(text) : {};
+  } catch {
+    fail("VALIDATION", { fields: ["(body)"] });
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) fail("VALIDATION", validationDetails(parsed.error));
+  return parsed.data;
+}
+
+export function readQuery<S extends z.ZodType>(c: Context<AppEnv>, schema: S): z.infer<S> {
+  const parsed = schema.safeParse(c.req.query());
+  if (!parsed.success) fail("VALIDATION", validationDetails(parsed.error));
+  return parsed.data;
+}
+
+/** Bookings → DTOs with items, "reviewed" flags and (for bookings still ahead and holding time) the calendar link. */
+async function bookingDtos(c: Context<AppEnv>, ctx: ApiCtx, rows: readonly Booking[]) {
+  const ids = rows.map((b) => b.id);
+  const [items, reviewed, catalog] = await Promise.all([bookingItemsFor(ctx.db, ctx.tenant.id, ids), reviewedBookingIds(ctx.db, ctx.tenant.id, ids), ctx.source.catalog(ctx.tenant)]);
+  return Promise.all(
+    rows.map(async (b) =>
+      bookingDto(b, items.get(b.id) ?? [], catalog, {
+        reviewed: reviewed.has(b.id),
+        icsUrl: b.endAt > ctx.now && occupiesTime(b.status, b.holdUntil, ctx.now) ? await icsUrl(c.env, b.id) : null,
+      }),
+    ),
+  );
+}
+
+async function oneBookingDto(c: Context<AppEnv>, ctx: ApiCtx, b: Booking) {
+  const [dto] = await bookingDtos(c, ctx, [b]);
+  if (!dto) fail("INTERNAL");
+  return dto;
+}
+
+export const clientRoutes = new Hono<AppEnv>();
+
+clientRoutes.get("/me", async (c) => {
+  const ctx = c.var.ctx;
+  return c.json({ me: meDto(ctx, await findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId)) });
+});
+
+clientRoutes.patch("/me", async (c) => {
+  const ctx = c.var.ctx;
+  const body = await readJson(c, patchMeSchema);
+  if (body.lang && body.lang !== ctx.user.lang) {
+    await setUserLang(ctx.db, ctx.user.tgId, body.lang);
+    ctx.user = { ...ctx.user, lang: body.lang };
+  }
+  let client = await findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId);
+  if (body.name) {
+    if (!client) client = await ensureClientForTg(ctx.db, ctx.tenant.id, { tgId: ctx.user.tgId, name: body.name, phone: ctx.user.phone, now: ctx.now });
+    else if (client.name !== body.name) {
+      await setClientName(ctx.db, ctx.tenant.id, client.id, body.name);
+      client = { ...client, name: body.name };
+    }
+  }
+  return c.json({ me: meDto(ctx, client) });
+});
+
+clientRoutes.get("/salon", async (c) => {
+  const ctx = c.var.ctx;
+  const [catalog, ratings] = await Promise.all([ctx.source.catalog(ctx.tenant), ctx.source.masterRatings(ctx.tenant, ctx.now)]);
+  const body = JSON.stringify({ salon: salonDto(ctx, catalog, ratings) });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
+  const etag = `W/"${toHex(digest).slice(0, 20)}"`;
+  const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
+  if (c.req.header("If-None-Match") === etag) return new Response(null, { status: 304, headers });
+  return new Response(body, { headers: { ...headers, "Content-Type": "application/json; charset=utf-8" } });
+});
+
+clientRoutes.get("/availability", rateLimit("read"), async (c) => {
+  const ctx = c.var.ctx;
+  const q = readQuery(c, availabilityQuerySchema);
+  const req = slotRequest(await ctx.source.catalog(ctx.tenant), q.services, q.master);
+  const { today, last } = bookableDays(ctx);
+  const tz = ctx.tenant.timezone;
+  const lastAsked = addDays(q.from, q.days - 1);
+  const days: AvailabilityDayDto[] = [];
+  // Busy time is loaded once, only for the part of the range clients can book.
+  const loadFrom = diffDays(today, q.from) > 0 ? q.from : today;
+  const loadTo = diffDays(lastAsked, last) > 0 ? lastAsked : last;
+  const load = diffDays(loadFrom, loadTo) >= 0 ? await loadBusy(ctx, req, dayRangeUtc(loadFrom, tz).from, dayRangeUtc(loadTo, tz).to) : null;
+  for (let i = 0; i < q.days; i++) {
+    const date = addDays(q.from, i);
+    days.push({ date, free: load ? daySlots(ctx, req, load, date).slots.length : 0 });
+  }
+  return c.json({ days });
+});
+
+clientRoutes.get("/slots/nearest", rateLimit("read"), async (c) => {
+  const ctx = c.var.ctx;
+  const q = readQuery(c, nearestQuerySchema);
+  const req = slotRequest(await ctx.source.catalog(ctx.tenant), q.services, q.master);
+  const slots = await nearestSlots(ctx, req, bookableDays(ctx).today, 3);
+  return c.json({ slots: slots.map(toSlotDto) });
+});
+
+clientRoutes.get("/slots", rateLimit("read"), async (c) => {
+  const ctx = c.var.ctx;
+  const q = readQuery(c, slotsQuerySchema);
+  const req = slotRequest(await ctx.source.catalog(ctx.tenant), q.services, q.master);
+  const day = dayRangeUtc(q.date, ctx.tenant.timezone);
+  const { slots } = daySlots(ctx, req, await loadBusy(ctx, req, day.from, day.to), q.date);
+  const out: DaySlotsDto = { date: q.date, morning: [], afternoon: [], evening: [] };
+  for (const s of slots) out[partOfDay(s.startAt, ctx.tenant.timezone)].push(toSlotDto(s));
+  return c.json(out);
+});
+
+clientRoutes.post("/bookings", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const body = await readJson(c, createBookingSchema);
+  const { booking, created } = await createClientBooking(ctx, body);
+  // Online payment (invoice) arrives in stage 8; until then `payment` is null.
+  return c.json({ booking: await oneBookingDto(c, ctx, booking), payment: null }, created ? 201 : 200);
+});
+
+clientRoutes.get("/bookings/my", async (c) => {
+  const ctx = c.var.ctx;
+  const q = readQuery(c, myBookingsQuerySchema);
+  const client = await findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId);
+  const rows = client ? await clientBookings(ctx.db, ctx.tenant.id, client.id, q.tab, ctx.now) : [];
+  return c.json({ bookings: await bookingDtos(c, ctx, rows) });
+});
+
+clientRoutes.post("/bookings/:id/reschedule", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const body = await readJson(c, rescheduleSchema);
+  const booking = await rescheduleClientBooking(ctx, c.req.param("id"), body);
+  return c.json({ booking: await oneBookingDto(c, ctx, booking) });
+});
+
+clientRoutes.post("/bookings/:id/cancel", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const res = await cancelClientBooking(ctx, c.req.param("id"));
+  return c.json({ booking: await oneBookingDto(c, ctx, res.booking), late: res.late, refundMinor: res.refundMinor });
+});
+
+clientRoutes.post("/bookings/:id/review", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const body = await readJson(c, reviewSchema);
+  const created = await reviewClientBooking(ctx, c.req.param("id"), body);
+  return c.json({ ok: true }, created ? 201 : 200);
+});

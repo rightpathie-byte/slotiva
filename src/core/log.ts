@@ -10,6 +10,8 @@ export interface ErrorContext {
   kind?: string;
   jobId?: string;
   attempt?: number;
+  /** Also returned to the client with INTERNAL, to find the log line (E18). */
+  requestId?: string;
 }
 
 export interface ErrorRecord extends ErrorContext {

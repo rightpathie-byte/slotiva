@@ -9,9 +9,13 @@ import { localDate } from "../core/time";
 import type { Db } from "../db/client";
 import { busyBookings, scheduleBookings, statsRows } from "../db/repos/bookings";
 import { materializeCatalog, readCatalog } from "../db/repos/catalog";
+import { masterRatings } from "../db/repos/reviews";
 import { demoOverrides, type Tenant } from "../db/schema";
 import { presetCatalog } from "../presets";
-import type { BusyInterval, Catalog, ScheduleBooking, StatsInputs, TimeWindow } from "./types";
+import type { BusyInterval, Catalog, MasterRating, ScheduleBooking, StatsInputs, TimeWindow } from "./types";
+
+/** Demo: synthetic reviews of this many past days count toward a master's rating. */
+const RATING_DAYS = 30;
 
 export interface DataSource {
   /** The salon's catalog (services, masters, working hours, breaks). */
@@ -27,6 +31,8 @@ export interface DataSource {
   bookingsForSchedule(tenant: Tenant, window: TimeWindow, masterId?: string): Promise<ScheduleBooking[]>;
   /** Raw inputs for statistics (stage 7). */
   statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs>;
+  /** Rating sum and count per master (salon screen). */
+  masterRatings(tenant: Tenant, now: number): Promise<MasterRating[]>;
 }
 
 export class ProductionSource implements DataSource {
@@ -53,6 +59,10 @@ export class ProductionSource implements DataSource {
 
   statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs> {
     return statsRows(this.db, tenant.id, window);
+  }
+
+  masterRatings(tenant: Tenant, _now: number): Promise<MasterRating[]> {
+    return masterRatings(this.db, tenant.id);
   }
 }
 
@@ -132,6 +142,20 @@ export class DemoSource extends ProductionSource {
         ...synthetic.flatMap((s) => (s.review ? [{ masterId: s.masterId, rating: s.review.rating, createdAt: s.review.createdAt }] : [])),
       ],
     };
+  }
+
+  override async masterRatings(tenant: Tenant, now: number): Promise<MasterRating[]> {
+    const stored = await super.masterRatings(tenant, now);
+    const byMaster = new Map(stored.map((r) => [r.masterId, { ...r }]));
+    const window = { from: now - RATING_DAYS * 24 * 3_600_000, to: now };
+    for (const s of await this.synthetics(tenant, window)) {
+      if (!s.review) continue;
+      const r = byMaster.get(s.masterId) ?? { masterId: s.masterId, sum: 0, count: 0 };
+      r.sum += s.review.rating;
+      r.count += 1;
+      byMaster.set(s.masterId, r);
+    }
+    return [...byMaster.values()];
   }
 
   /** Synthetic bookings of the window's local days with the admin's overrides ("no-show", "cancel") applied. */

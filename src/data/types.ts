@@ -144,3 +144,9 @@ export interface StatsInputs {
   bookings: StatsBooking[];
   reviews: StatsReview[];
 }
+
+export interface MasterRating {
+  masterId: string;
+  sum: number;
+  count: number;
+}

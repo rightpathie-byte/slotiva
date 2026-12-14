@@ -1,0 +1,103 @@
+// DB rows → API DTOs (shared/types.ts).
+import type { BookingDto, MeDto, SalonDto } from "../../shared/types";
+import { icsToken } from "../core/ics";
+import { mustPrepay } from "../core/rules";
+import type { Catalog, MasterRating } from "../data/types";
+import type { Booking, BookingItem, Client } from "../db/schema";
+import type { Env } from "../env";
+import { getPreset } from "../presets";
+import type { ApiCtx } from "./context";
+
+export async function icsUrl(env: Pick<Env, "LINK_SECRET" | "PUBLIC_URL">, bookingId: string): Promise<string | null> {
+  if (!env.LINK_SECRET) return null;
+  const base = env.PUBLIC_URL.replace(/\/+$/, "");
+  return `${base}/ics/${encodeURIComponent(bookingId)}?t=${await icsToken(env.LINK_SECRET, bookingId)}`;
+}
+
+export function bookingDto(b: Booking, items: readonly BookingItem[], catalog: Catalog, extra: { reviewed: boolean; icsUrl: string | null }): BookingDto {
+  return {
+    id: b.id,
+    status: b.status,
+    masterId: b.masterId,
+    masterName: catalog.masters.find((m) => m.id === b.masterId)?.name ?? "",
+    startAt: b.startAt,
+    endAt: b.endAt,
+    items: items.map((i) => ({ serviceId: i.serviceId, name: { uk: i.nameUk, en: i.nameEn }, priceMinor: i.priceMinor, durationMin: i.durationMin })),
+    totalMinor: b.totalMinor,
+    prepayMinor: b.prepayMinor,
+    paymentMode: b.paymentMode,
+    cancelDeadlineAt: b.cancelDeadlineAt,
+    holdUntil: b.holdUntil,
+    lateCancel: b.lateCancel,
+    reviewed: extra.reviewed,
+    icsUrl: extra.icsUrl,
+  };
+}
+
+export function meDto(ctx: ApiCtx, client: Client | null): MeDto {
+  const { user, tenant, roles, settings } = ctx;
+  return {
+    tgId: user.tgId,
+    firstName: user.firstName,
+    lang: user.lang,
+    hasPhone: Boolean(user.phone),
+    clientName: client?.name ?? null,
+    mustPrepay: client ? mustPrepay(client, settings.prepayThreshold) : false,
+    roles: { client: true, admin: roles.admin, masterId: roles.masterId },
+    mode: tenant.mode,
+    salon: { name: tenant.name, preset: tenant.preset, theme: tenant.theme },
+  };
+}
+
+/** Client-facing salon: visible services and masters only, categories that have at least one visible service. */
+export function salonDto(ctx: ApiCtx, catalog: Catalog, ratings: readonly MasterRating[]): SalonDto {
+  const { tenant, settings } = ctx;
+  const services = catalog.services.filter((s) => s.visible);
+  const withServices = new Set(services.map((s) => s.categoryId));
+  const rating = new Map(ratings.map((r) => [r.masterId, r]));
+  return {
+    name: tenant.name,
+    tagline: { uk: tenant.taglineUk, en: tenant.taglineEn },
+    description: { uk: tenant.descriptionUk, en: tenant.descriptionEn },
+    address: tenant.address,
+    lat: tenant.lat,
+    lng: tenant.lng,
+    phone: tenant.phone,
+    instagram: tenant.instagram,
+    cover: getPreset(tenant.preset).cover ?? null,
+    timezone: tenant.timezone,
+    theme: tenant.theme,
+    rules: {
+      horizonDays: settings.horizonDays,
+      cancelDeadlineH: settings.cancelDeadlineH,
+      paymentMode: settings.payment.mode,
+      prepayType: settings.payment.prepayType,
+      prepayValue: settings.payment.prepayValue,
+    },
+    categories: catalog.categories.filter((c) => withServices.has(c.id)).map((c) => ({ id: c.id, name: { uk: c.nameUk, en: c.nameEn }, icon: c.icon, sort: c.sort })),
+    services: services.map((s) => ({
+      id: s.id,
+      categoryId: s.categoryId,
+      name: { uk: s.nameUk, en: s.nameEn },
+      priceMinor: s.priceMinor,
+      durationMin: s.durationMin,
+      paymentMode: s.paymentMode,
+      icon: s.icon,
+      sort: s.sort,
+    })),
+    masters: catalog.masters
+      .filter((m) => m.visible)
+      .map((m) => {
+        const r = rating.get(m.id);
+        return {
+          id: m.id,
+          name: m.name,
+          title: { uk: m.titleUk, en: m.titleEn },
+          photo: m.photo,
+          serviceIds: m.serviceIds.filter((id) => services.some((s) => s.id === id)),
+          sort: m.sort,
+          rating: r && r.count > 0 ? { avg: Math.round((r.sum / r.count) * 10) / 10, count: r.count } : null,
+        };
+      }),
+  };
+}
