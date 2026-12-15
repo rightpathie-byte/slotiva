@@ -15,6 +15,13 @@
       "when": 1797343942184,
       "tag": "0001_address_en",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797363818655,
+      "tag": "0002_payment_indexes",
+      "breakpoints": true
     }
   ]
 }

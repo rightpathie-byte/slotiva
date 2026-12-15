@@ -86,7 +86,7 @@ export type TenantPatch = Partial<
 >;
 
 /** Changes the given columns and merges `rules` into the settings JSON in one statement (no read-modify-write). */
-export async function patchTenant(db: Db, tenantId: string, patch: TenantPatch, rules: Partial<Omit<SalonSettings, "payment">> = {}): Promise<void> {
+export async function patchTenant(db: Db, tenantId: string, patch: TenantPatch, rules: Partial<SalonSettings> = {}): Promise<void> {
   const set = { ...patch, ...(Object.keys(rules).length > 0 ? { settings: sql<string>`json_patch(${tenants.settings}, ${JSON.stringify(rules)})` } : {}) };
   if (Object.keys(set).length === 0) return;
   await db.update(tenants).set(set).where(eq(tenants.id, tenantId));

@@ -67,9 +67,10 @@ export interface CancelOutcome {
  * - client after the deadline → allowed, but no refund, late_cancel = 1, counter +1;
  * - salon (incl. a master's sick day) → full refund regardless of the deadline, nothing counted against the client.
  */
-export function cancellationOutcome(input: { by: "client" | "salon"; now: number; cancelDeadlineAt: number; paidMinor: number }): CancelOutcome {
+export function cancellationOutcome(input: { by: "client" | "salon"; now: number; cancelDeadlineAt: number; paidMinor: number; unpaid?: boolean }): CancelOutcome {
   if (input.by === "salon") return { status: "cancelled_salon", lateCancel: false, lateCancelDelta: 0, refundMinor: input.paidMinor };
-  const late = input.now >= input.cancelDeadlineAt;
+  // Leaving the payment screen is not a late cancellation: the booking was never confirmed (decision 78).
+  const late = input.now >= input.cancelDeadlineAt && !input.unpaid;
   return late
     ? { status: "cancelled_client", lateCancel: true, lateCancelDelta: 1, refundMinor: 0 }
     : { status: "cancelled_client", lateCancel: false, lateCancelDelta: 0, refundMinor: input.paidMinor };

@@ -24,7 +24,7 @@ import { clientCardRows, clientRow, resetClientCounters, searchClients, setClien
 import { createInvite } from "../../db/repos/invites";
 import { botStartLink } from "../../env";
 import { masterNameOf } from "../../data/types";
-import { notifyAllLater, notifyLater, syncSheetLater } from "../background";
+import { notifyAllLater, notifyLater, settlePaymentLater, syncSheetLater } from "../background";
 import { readJson, readQuery } from "../client";
 import type { ApiCtx, AppEnv } from "../context";
 import { fail } from "../errors";
@@ -154,6 +154,7 @@ adminRoutes.post("/bookings/:id/cancel", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await salonCancel(c.var.ctx, c.req.param("id"), version);
   await syncSheetLater(c, c.req.param("id"));
+  if (res.booking) await settlePaymentLater(c, res.booking.id);
   if (res.booking) await notifyLater(c, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, "admin");
   return c.json({ booking: await freshDto(c, c.req.param("id")), refundMinor: res.refundMinor });
 });
@@ -162,7 +163,8 @@ adminRoutes.post("/bookings/:id/decline", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await salonCancel(c.var.ctx, c.req.param("id"), version, { declined: true });
   await syncSheetLater(c, c.req.param("id"));
-  if (res.booking) await notifyLater(c, { kind: "declined", booking: res.booking }, "admin");
+  if (res.booking) await settlePaymentLater(c, res.booking.id);
+  if (res.booking) await notifyLater(c, { kind: "declined", booking: res.booking, refundMinor: res.refundMinor }, "admin");
   return c.json({ booking: await freshDto(c, c.req.param("id")) });
 });
 

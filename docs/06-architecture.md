@@ -282,6 +282,7 @@ idx (status, created_at) — звірка.
 | `POST /api/bookings/:id/reschedule` | `{startAt, master?}` | `409 SLOT_TAKEN` · `422 DEADLINE_PASSED` |
 | `POST /api/bookings/:id/cancel` | Скасування (пізнє — з `late:true` у відповіді) | |
 | `POST /api/bookings/:id/pay` | Створити/повторити рахунок → `{pageUrl, holdUntil}` | |
+| `POST /api/bookings/:id/pay-onsite` | «Оплачу на місці» після невдалої оплати (рішення 76) | `PREPAY_REQUIRED` |
 | `GET /api/bookings/:id/payment` | Статус оплати (полінг раз на 3 с на S-PAY-WAIT; сервер сам звіряє з провайдером, якщо вебхука ще немає) | |
 | `POST /api/bookings/:id/review` | `{rating, comment?}` | |
 | `GET /ics/:bookingId?t=<hmac>` | Файл .ics «Додати в календар» (без initData, підпис HMAC) | |
@@ -353,7 +354,7 @@ idx (status, created_at) — звірка.
 
 **Коли створюються завдання:** при записі — `reminder24` (якщо до візиту > 24 год), `reminder2` (якщо > 2 год), `review` (кінець + 2 год), `expire_payment` (якщо оплата), `sheets_sync`. При перенесенні — старі `cancelled`, нові створюються. При скасуванні — усі `cancelled`, крім `sheets_sync`: після кожної зміни запису він планується заново на «зараз» (лише якщо підключено таблицю). `digest` — щодня на `digestTime` для кожного майстра з прив'язаним Telegram.
 
-**Ідемпотентність:** завдання беруться через `UPDATE … SET status='done' WHERE id=? AND status='pending'` і надсилаються лише якщо `changes = 1`; unique(kind, ref_id) не дає дублів. Виняток — `sheets_sync`: його повтор безпечний, тому завдання «орендується» (`run_at` +5 хв, статус лишається `pending`) і стає `done` після успіху; якщо Worker обірветься, експорт не загубиться. Запізнення нагадування ≤ 1–2 хв.
+**Ідемпотентність:** завдання беруться через `UPDATE … SET status='done' WHERE id=? AND status='pending'` і надсилаються лише якщо `changes = 1`; unique(kind, ref_id) не дає дублів. `expire_payment` теж береться в оренду і завершується після обробки: його дії умовні, тож повтор безпечний. Виняток — `sheets_sync`: його повтор безпечний, тому завдання «орендується» (`run_at` +5 хв, статус лишається `pending`) і стає `done` після успіху; якщо Worker обірветься, експорт не загубиться. Запізнення нагадування ≤ 1–2 хв.
 
 ## 9. Розрахунок вільних слотів (`core/slots.ts`)
 

@@ -51,7 +51,7 @@
 - Підходить **будь-який номер картки, що проходить перевірку Луна**, будь-який термін і CVV.
 - Якщо ввести справжню картку — оплата пройде, але гроші не авторизуються.
 - Для демо-плашки: `{test_card}` = **4111 1111 1111 1111 · 12/30 · 123**.
-- Документація не каже, чи працюють у тесті повернення й вебхуки. **Перевірити на етапі збірки оплати** (`09-build-plan.md`). Якщо повернення в тесті не працює — у `MODE=demo` повернення позначається як `refunded` локально з плашкою «Демо: повернення імітовано», а в продакшні йде справжній виклик.
+- **Перевірено 16.12.2026:** у тесті працюють і вебхуки (з підписом), і повернення (`cancel` одразу відповідає `success`, потім вебхук `reversed`). Імітація повернення в демо не потрібна.
 
 ## 4. Інтерфейс провайдера (`src/pay/provider.ts`)
 
@@ -132,7 +132,7 @@ created ──► processing ──► success ──► reversed (повне п
 | Пізнє скасування клієнтом / неявка | `cancelled_client` / `no_show` | без повернення |
 | Перенесення | без змін | платіж переходить на той самий запис (запис не перестворюється) |
 
-«Оплачу на місці» після `failure` (якщо дозволено правилами): запис → `confirmed`, `payment_mode = onsite`, рахунок анулюється через `remove`.
+«Оплачу на місці» — лише після `failure`, лише в режимі передоплати і не для клієнта понад поріг неявок (рішення 76): `POST /api/bookings/:id/pay-onsite` або кнопка бота → `confirmed` (чи `pending_approval`), `payment_mode = onsite`, рахунок анулюється через `remove`.
 
 ## 6. Вебхук (`POST /pay/mono/webhook`)
 
@@ -146,9 +146,10 @@ created ──► processing ──► success ──► reversed (повне п
    - не пройшов → один раз перечитати ключ (ротація) і перевірити ще раз → знову ні → **401**, лог без тіла.
 3. **Парсинг** JSON → `ProviderState`. Платіж за `invoiceId` не знайдено → 200 + лог (не наш рахунок).
 4. **Ідемпотентність:** `INSERT OR IGNORE INTO payment_events(event_key)` з ключем `invoiceId:modifiedDate:status`. Нічого не вставилось → 200 (вже оброблено).
-5. **Застарілість:** `modifiedAt ≤ payments.provider_modified_at` → 200 без змін.
+5. **Застарілість:** `modifiedAt < payments.provider_modified_at` → 200 без змін. Однаковий час — вирішує таблиця переходів §5.1 (рішення 75).
 6. **Сума:** для `success` перевірити `amount == amount_minor` і `ccy == 980`. Не збігається → платіж `failure` з поміткою, лог-тривога, адміну повідомлення. Запис не підтверджується.
 7. **Перехід** — функція `applyPaymentState(payment, state)` (спільна з звіркою, розділ 7): умовні `UPDATE … WHERE status = :expected` в одному `batch`, завдання в `scheduled_jobs`.
+   Збій посередині → ключ події видаляється, відповідь 500: повтор від mono обробляється як новий.
 8. **Відповідь 200** одразу; повідомлення в Telegram — через `ctx.waitUntil`, щоб не затримувати відповідь.
 
 `webHookUrl` = `${PUBLIC_URL}/pay/mono/webhook`. Секрет у шляху не потрібен — захищає підпис.
@@ -159,7 +160,7 @@ created ──► processing ──► success ──► reversed (повне п
 |---|---|---|
 | `GET /api/bookings/:id/payment` (полінг з S-PAY-WAIT, раз на 3 с) | платіж не фінальний і `last_checked_at` старший за 5 с | `getStatus` → `applyPaymentState` |
 | Cron, щохвилини | `created/processing` старші за 2 хв, `last_checked_at` старший за 1 хв | ≤ 5 платежів за запуск |
-| Завдання `expire_payment` | настав `hold_until` | `getStatus`; не `success` → `cancelInvoice` + `expired` |
+| Завдання `expire_payment` | настав `hold_until` | `getStatus`; не `success` → `cancelInvoice` + `expired`. mono не відповідає → ще спроби щохвилини, через 5 хв запис звільняється |
 | Повернення в `processing` | щохвилини, ≤ 5 | `getStatus` → `reversed` або `finalAmount` зменшився |
 
 Запити до mono з 429 → пропустити до наступного запуску cron.
@@ -172,7 +173,8 @@ created ──► processing ──► success ──► reversed (повне п
 1. `payments.refund_status = 'requested'` (умовно, лише якщо `null` — захист від подвійного повернення).
 2. `refund(invoiceId, amountMinor, extRef = "rf_<paymentId>_<n>")`.
 3. `processing` → чекати вебхук `reversed` або звірку; `success` → `refund_status = 'done'`, `refunded_minor`; `failure` → `refund_status = 'failed'`, адміну: «Не вдалося автоматично повернути {amount} для {client}. Поверніть вручну в кабінеті monobank.»
-4. Клієнту — текст з `04-flows.md` (MSG-CANCELLED тощо), адміну — MSG-ADM-REFUND.
+4. Клієнту — текст з `04-flows.md` (MSG-CANCELLED тощо). Адміну — MSG-ADM-REFUND, якщо про повернення ще не сказало повідомлення про скасування.
+5. Немає відповіді → cron через 2 хв спершу питає статус і лише тоді повторює під наступним `extRef`.
 
 Поля в `payments`: додати `refund_status` (`null/requested/processing/done/failed`), `refund_ext_ref`, `provider_modified_at`.
 
@@ -189,9 +191,9 @@ created ──► processing ──► success ──► reversed (повне п
 
 ## 10. Повернення клієнта з оплати
 
-Сторінка оплати відкривається через `Telegram.WebApp.openLink(pageUrl)`. Після оплати mono веде на `redirectUrl` = `${PUBLIC_URL}/pay/return?b=<bookingId>` — проста сторінка Worker'а «Оплату отримано — поверніться в Telegram» з кнопкою `https://t.me/<BOT_USERNAME>?startapp=done_<bookingId>`. Mini App тим часом сама показує результат через полінг (S-PAY-WAIT), тож повертатися вручну не обов'язково.
+Сторінка оплати відкривається через `Telegram.WebApp.openLink(pageUrl)`. Після оплати mono веде на `redirectUrl` = `${PUBLIC_URL}/pay/return?b=<bookingId>&l=<мова>` — проста сторінка Worker'а «Перевіряємо оплату. Поверніться в Telegram» (mono веде сюди і після відмови, рішення 77) з кнопкою `https://t.me/<BOT_USERNAME>?start=bk_<bookingId>`. Mini App тим часом сама показує результат через полінг (S-PAY-WAIT), тож повертатися вручну не обов'язково.
 
-Для `startapp` у BotFather має бути налаштований Main Mini App бота (етап 10).
+Після налаштування Main Mini App у BotFather (етап 10) кнопка стане `?startapp=done_<bookingId>` і відкриватиме застосунок одразу.
 
 ## 11. Безпека платежів
 

@@ -34,6 +34,7 @@ import { Home } from "./screens/client/Home";
 import { Master } from "./screens/client/Master";
 import { MyBookings } from "./screens/client/MyBookings";
 import { Onboarding } from "./screens/client/Onboarding";
+import { PayWait } from "./screens/client/PayWait";
 import { Profile } from "./screens/client/Profile";
 import { Review } from "./screens/client/Review";
 import { Services } from "./screens/client/Services";
@@ -124,6 +125,7 @@ function Routes() {
       <Route path="/book/contact" component={Contact} />
       <Route path="/book/confirm" component={Confirm} />
       <Route path="/book/success/:id" component={Success} />
+      <Route path="/pay/:id" component={PayWait} />
       <Route path="/my" component={MyBookings} />
       <Route path="/review/:id" component={Review} />
       <Route path="/profile" component={Profile} />

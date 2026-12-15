@@ -1,0 +1,2 @@
+CREATE INDEX `payments_booking_idx` ON `payments` (`booking_id`);--> statement-breakpoint
+CREATE INDEX `payments_refund_idx` ON `payments` (`refund_status`) WHERE refund_status in ('requested', 'processing');

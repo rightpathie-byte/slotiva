@@ -28,6 +28,8 @@ export interface Env {
   // secrets (.dev.vars / `wrangler secret put`)
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
+  /** plata by mono X-Token (a test one in the demo). Without it bookings with prepayment are refused. */
+  MONO_TOKEN?: string;
   /** HMAC key of the "Add to calendar" links (.ics). Without it the links are not offered. */
   LINK_SECRET?: string;
   /** Google service account: the whole JSON key file, or only its private_key (then the e-mail goes separately). */

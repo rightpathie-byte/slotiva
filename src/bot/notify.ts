@@ -15,6 +15,7 @@ import { staffOf } from "../db/repos/tenants";
 import { getUser } from "../db/repos/users";
 import type { Booking, BookingItem, Client, Tenant } from "../db/schema";
 import { webAppUrl, type Env } from "../env";
+import { clock } from "../api/context";
 import { icsUrl } from "../api/dto";
 import { escapeHtml, t, type Lang } from "../texts/i18n";
 import { directionsUrl, masterChangedKeyboard } from "./keyboards";
@@ -30,7 +31,7 @@ export type NotifyEvent =
   /** confirmed → client + admins + master; pending_approval → admins (with Approve / Decline); pending_payment → nobody yet. */
   | { kind: "created"; booking: Booking }
   | { kind: "approved"; booking: Booking }
-  | { kind: "declined"; booking: Booking }
+  | { kind: "declined"; booking: Booking; refundMinor: number }
   | { kind: "rescheduled"; booking: Booking; before: Moment }
   /** By the client (cancelled_client) or the salon (cancelled_salon), from the booking's status. */
   | { kind: "cancelled"; booking: Booking; refundMinor: number }
@@ -38,6 +39,14 @@ export type NotifyEvent =
   | { kind: "masterChanged"; booking: Booking; oldMasterId: string }
   /** … or is cancelled with an apology. */
   | { kind: "masterAway"; booking: Booking; refundMinor: number }
+  // Online payment (F-C3, E4, E5). `amountMinor` = the sum of the invoice (payMismatch: what really came).
+  | { kind: "paid"; booking: Booking; amountMinor: number }
+  | { kind: "payFailed"; booking: Booking; pageUrl: string | null; canPayOnsite?: boolean }
+  | { kind: "payExpired"; booking: Booking }
+  /** Paid, but there is nothing to pay for any more: the time is taken or the booking cancelled. Refunded. */
+  | { kind: "paidTooLate"; booking: Booking; amountMinor: number }
+  | { kind: "refundFailed"; booking: Booking; amountMinor: number }
+  | { kind: "payMismatch"; booking: Booking; amountMinor: number }
   /** Ratings 1–3 only (F-A9 MSG-ADM-REVIEW-LOW). */
   | { kind: "reviewLow"; booking: Booking; rating: number; comment: string | null };
 
@@ -185,6 +194,11 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
     },
   });
 
+  const admMoney = (key: "msg.adm.paid" | "msg.adm.refund" | "msg.adm.refund-fail" | "msg.adm.pay-mismatch", minor: number): Outgoing => ({
+    audience: { to: "admins" },
+    build: (lang) => ({ text: t(lang, key, { amount: formatPrice(minor, lang), client: clientName(v), ...when(b.startAt, tz, lang) }), kb: adminOpen(lang) }),
+  });
+
   const masterNew = (masterId: string): Outgoing => ({
     audience: { to: "master", masterId },
     build: (lang) => ({
@@ -211,7 +225,10 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
       return [
         {
           audience: { to: "client" },
-          build: (lang) => ({ text: t(lang, "msg.declined.text", when(b.startAt, tz, lang)), kb: rebook(lang, "msg.other-time") }),
+          build: (lang) => ({
+            text: t(lang, "msg.declined.text", when(b.startAt, tz, lang)) + (event.refundMinor > 0 ? t(lang, "msg.salon-cancel.refund", { prepay: formatPrice(event.refundMinor, lang) }) : ""),
+            kb: rebook(lang, "msg.other-time"),
+          }),
         },
       ];
 
@@ -296,6 +313,51 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
         masterCancel(b.masterId, b.startAt),
       ];
     }
+
+    case "paid": {
+      const paid = admMoney("msg.adm.paid", event.amountMinor);
+      // With manual approval the client is told once the salon approves.
+      if (b.status === "pending_approval") return [paid, admNew(true)];
+      return b.status === "confirmed" ? [booked, paid, masterNew(b.masterId)] : [paid];
+    }
+
+    case "payFailed":
+      return [
+        {
+          audience: { to: "client" },
+          build(lang) {
+            const kb = new InlineKeyboard();
+            if (event.pageUrl) kb.url(t(lang, "msg.pay-fail.retry"), event.pageUrl);
+            if (event.canPayOnsite) kb.row().text(t(lang, "msg.pay-fail.onsite"), `pay:onsite:${b.id}`);
+            return { text: t(lang, "msg.pay-fail.text", { mm: Math.max(1, Math.ceil(((b.holdUntil ?? 0) - clock.now()) / 60_000)) }), kb };
+          },
+        },
+      ];
+
+    case "payExpired":
+      return [{ audience: { to: "client" }, build: (lang) => ({ text: t(lang, "msg.pay-expired.text"), kb: rebook(lang, "msg.cancelled.again") }) }];
+
+    case "paidTooLate": {
+      const refund = admMoney("msg.adm.refund", event.amountMinor);
+      // Paid twice: the booking itself is fine, only the second payment goes back.
+      if (b.status === "confirmed" || b.status === "pending_approval") return [refund];
+      return [
+        {
+          audience: { to: "client" },
+          build: (lang) => ({
+            text: b.status === "expired" ? t(lang, "msg.pay-late.text") : t(lang, "msg.cancelled.refund", { prepay: formatPrice(event.amountMinor, lang) }),
+            kb: rebook(lang, "msg.other-time"),
+          }),
+        },
+        refund,
+      ];
+    }
+
+    case "refundFailed":
+      return [admMoney("msg.adm.refund-fail", event.amountMinor)];
+
+    case "payMismatch":
+      return [admMoney("msg.adm.pay-mismatch", event.amountMinor)];
 
     case "reviewLow": {
       if (event.rating > 3) return [];

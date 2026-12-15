@@ -26,6 +26,7 @@ import { resetDraft, updateDraft, useDraft } from "../../lib/draft";
 import { dateFull, dateShort, duration, price, slotLabel, time } from "../../lib/format";
 import { back, forward, jump } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
+import { DemoCard } from "./PayWait";
 import { useT } from "../../texts";
 
 const HOUR_MS = 3_600_000;
@@ -98,14 +99,15 @@ export function Confirm() {
     create.mutate(
       { services: draft.services, master: draft.master, startAt, name: name.trim(), payOnSite: !m.mustPrepay, idempotencyKey: key },
       {
-        onSuccess: (booking) => {
+        onSuccess: ({ booking, payment }) => {
           if (booking.totalMinor !== sum.priceMinor) toast("info", t("t.price_updated", { price: price(booking.totalMinor, lang) }));
           queryClient.setQueryData(["booking", booking.id], booking);
           done.current = true;
           resetDraft();
-          // Online payment arrives in stage 8: a booking waiting for it is shown in «Мої записи» with its status.
-          if (booking.status === "pending_payment") jump("/my");
-          else forward(`/book/success/${booking.id}`, { replace: true });
+          if (booking.status === "pending_payment") {
+            forward(`/pay/${booking.id}`, { replace: true });
+            if (payment) openLink(payment.pageUrl);
+          } else forward(`/book/success/${booking.id}`, { replace: true });
         },
         onError: (err) => {
           if (!(err instanceof ApiError)) return errorToast(err);
@@ -178,6 +180,8 @@ export function Confirm() {
             <p className="t-callout font-semibold tnum">{t("s.confirm.prepay", { prepay: price(prepay, lang), rest: price(sum.priceMinor - prepay, lang) })}</p>
           </div>
         )}
+
+        {prepay > 0 && <DemoCard />}
 
         <p className="t-footnote text-text-muted">
           {t("s.confirm.rule", { deadline_date: dateShort(deadline, tz, lang), deadline_time: time(deadline, tz, lang) })}

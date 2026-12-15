@@ -51,7 +51,7 @@ export interface CreateBody {
 
 export function useCreateBooking() {
   return useMutation({
-    mutationFn: (body: CreateBody) => post<{ booking: BookingDto; payment: null }>("/bookings", body).then((r) => r.booking),
+    mutationFn: (body: CreateBody) => post<{ booking: BookingDto; payment: { pageUrl: string } | null }>("/bookings", body),
     onSuccess: () => {
       refreshBookings();
       queryClient.invalidateQueries({ queryKey: keys.me });
@@ -59,6 +59,23 @@ export function useCreateBooking() {
       queryClient.removeQueries({ queryKey: ["slots"] });
       queryClient.removeQueries({ queryKey: ["availability"] });
       queryClient.removeQueries({ queryKey: ["nearest"] });
+    },
+  });
+}
+
+// ---------- Payment (S-PAY-WAIT) ----------
+
+/** The bank page of the booking: the open invoice or a new one. */
+export function useOpenPayment() {
+  return useMutation({ mutationFn: (id: string) => post<{ pageUrl: string }>(`/bookings/${id}/pay`) });
+}
+
+export function usePayOnsite() {
+  return useMutation({
+    mutationFn: (id: string) => post<{ booking: BookingDto }>(`/bookings/${id}/pay-onsite`).then((r) => r.booking),
+    onSuccess: (b) => {
+      queryClient.setQueryData(["booking", b.id], b);
+      refreshBookings();
     },
   });
 }

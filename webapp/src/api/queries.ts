@@ -1,6 +1,6 @@
 // TanStack Query hooks over the client API (06-architecture §7.2).
 import { QueryClient, useQuery } from "@tanstack/react-query";
-import type { AvailabilityDayDto, BookingDto, DaySlotsDto, MeDto, SalonDto, SlotDto } from "../../../shared/types";
+import type { AvailabilityDayDto, BookingDto, DaySlotsDto, MeDto, PaymentStateDto, SalonDto, SlotDto } from "../../../shared/types";
 import { ApiError, get } from "./client";
 
 export const queryClient = new QueryClient({
@@ -41,6 +41,17 @@ export function useMyBookings(tab: "upcoming" | "past", enabled = true) {
     queryKey: keys.my(tab),
     queryFn: () => get<{ bookings: BookingDto[] }>(`/bookings/my?tab=${tab}`).then((r) => r.bookings),
     enabled,
+  });
+}
+
+/** S-PAY-WAIT: every 3 s while the bank has not answered, and at once when the client returns to the app. */
+export function usePayment(id: string) {
+  return useQuery({
+    queryKey: ["payment", id],
+    queryFn: () => get<PaymentStateDto>(`/bookings/${id}/payment`),
+    staleTime: 0,
+    refetchInterval: (q) => (!q.state.data || q.state.data.bookingStatus === "pending_payment" ? 3_000 : false),
+    refetchOnWindowFocus: "always",
   });
 }
 

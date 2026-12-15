@@ -18,14 +18,17 @@ import { occupiesTime } from "../core/slots";
 import { addDays, dayRangeUtc, diffDays } from "../core/time";
 import { bookingItemsFor, clientBookings } from "../db/repos/bookings";
 import { ensureClientForTg, findClientByTg, setClientName } from "../db/repos/clients";
+import { dropUnpaidBooking } from "../db/repos/payments";
 import { reviewedBookingIds } from "../db/repos/reviews";
 import { setUserLang } from "../db/repos/users";
 import type { Booking } from "../db/schema";
+import { openInvoice, payOnsite, paymentState } from "../pay/invoice";
+import { payDeps, tell } from "../pay/reconcile";
 import { bookableDays, daySlots, loadBusy, nearestSlots, partOfDay, slotRequest, toSlotDto } from "./availability";
-import { cancelClientBooking, createClientBooking, rescheduleClientBooking, reviewClientBooking } from "./bookings";
+import { cancelClientBooking, createClientBooking, ownBooking, rescheduleClientBooking, reviewClientBooking } from "./bookings";
 import type { ApiCtx, AppEnv } from "./context";
 import { bookingDto, icsUrl, meDto, salonDto } from "./dto";
-import { notifyLater, syncSheetLater } from "./background";
+import { inBackground, notifyLater, settlePaymentLater, syncSheetLater } from "./background";
 import { fail, validationDetails } from "./errors";
 import { rateLimit } from "./rateLimit";
 
@@ -152,10 +155,46 @@ clientRoutes.post("/bookings", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
   const body = await readJson(c, createBookingSchema);
   const { booking, created } = await createClientBooking(ctx, body);
+  let payment: { pageUrl: string } | null = null;
+  if (booking.status === "pending_payment" && occupiesTime(booking.status, booking.holdUntil, ctx.now)) {
+    try {
+      payment = { pageUrl: await openInvoice(payDeps(c.env, ctx.db, ctx.now), ctx.tenant, booking, ctx.user.lang) };
+    } catch (e) {
+      // R7: no bank page → no booking, its time is free again at once.
+      if (created) await dropUnpaidBooking(ctx.db, ctx.tenant.id, booking.id);
+      throw e;
+    }
+  }
   if (created) await syncSheetLater(c, booking.id);
   if (created) await notifyLater(c, { kind: "created", booking }, "client");
-  // Online payment (invoice) arrives in stage 8; until then `payment` is null.
-  return c.json({ booking: await oneBookingDto(c, ctx, booking), payment: null }, created ? 201 : 200);
+  return c.json({ booking: await oneBookingDto(c, ctx, booking), payment }, created ? 201 : 200);
+});
+
+// ── Оплата (F-C3) ───────────────────────────────────────────────────────────
+
+clientRoutes.post("/bookings/:id/pay", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const { booking } = await ownBooking(ctx, c.req.param("id"));
+  const pageUrl = await openInvoice(payDeps(c.env, ctx.db, ctx.now), ctx.tenant, booking, ctx.user.lang);
+  return c.json({ pageUrl, holdUntil: booking.holdUntil });
+});
+
+clientRoutes.get("/bookings/:id/payment", rateLimit("read"), async (c) => {
+  const ctx = c.var.ctx;
+  const { booking, client } = await ownBooking(ctx, c.req.param("id"));
+  const deps = payDeps(c.env, ctx.db, ctx.now);
+  const { dto, events } = await paymentState(deps, ctx.tenant, booking, client);
+  await inBackground(c, tell(deps, ctx.tenant.id, events));
+  return c.json(dto);
+});
+
+clientRoutes.post("/bookings/:id/pay-onsite", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const { booking, client } = await ownBooking(ctx, c.req.param("id"));
+  const fresh = await payOnsite(payDeps(c.env, ctx.db, ctx.now), ctx.tenant, booking, client);
+  await syncSheetLater(c, fresh.id);
+  await notifyLater(c, { kind: "created", booking: fresh }, "client");
+  return c.json({ booking: await oneBookingDto(c, ctx, fresh) });
 });
 
 clientRoutes.get("/bookings/my", async (c) => {
@@ -179,6 +218,7 @@ clientRoutes.post("/bookings/:id/cancel", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
   const res = await cancelClientBooking(ctx, c.req.param("id"));
   if (res.changed) await syncSheetLater(c, res.booking.id);
+  if (res.changed) await settlePaymentLater(c, res.booking.id);
   if (res.changed) await notifyLater(c, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, "client");
   return c.json({ booking: await oneBookingDto(c, ctx, res.booking), late: res.late, refundMinor: res.refundMinor });
 });

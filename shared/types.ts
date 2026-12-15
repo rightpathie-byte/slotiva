@@ -333,6 +333,21 @@ export interface BookingDto {
   icsUrl: string | null;
 }
 
+/** S-PAY-WAIT (F-C3). */
+export interface PaymentStateDto {
+  bookingStatus: BookingStatus;
+  /** How long the time is still held, ms (not a moment: the phone's clock may be wrong). */
+  holdLeftMs: number;
+  /** The newest invoice. */
+  paymentStatus: PaymentStatus | null;
+  /** Where to pay; null = nothing to pay any more. */
+  pageUrl: string | null;
+  /** «Оплачу на місці» may be offered. */
+  canPayOnsite: boolean;
+  /** The money is on its way back (or already there). */
+  refunding: boolean;
+}
+
 // ── Admin and master API (06-architecture §7.3–7.4) ─────────────────────────
 
 const versionField = z.number().int().positive();
@@ -608,7 +623,12 @@ export const salonPatchSchema = z.strictObject({
   defaultLang: z.enum(LANGS).optional(),
 });
 
-/** Payment rules join in stage 8: until then a prepaid booking could not be paid (decision 68). */
+/** Always the whole rule: a percent must not be read as a sum (or the other way round) halfway. */
+export const paymentPatchSchema = paymentSettingsSchema.refine(
+  (p) => (p.prepayType === "percent" ? p.prepayValue >= 1 && p.prepayValue <= 100 : p.prepayValue >= 100 && p.prepayValue <= 10_000_000 && p.prepayValue % 100 === 0),
+  { path: ["prepayValue"] },
+);
+
 export const rulesPatchSchema = z.strictObject({
   slotStepMin: settingsSchema.shape.slotStepMin.optional(),
   bufferMin: settingsSchema.shape.bufferMin.optional(),
@@ -616,6 +636,7 @@ export const rulesPatchSchema = z.strictObject({
   minLeadMin: settingsSchema.shape.minLeadMin.optional(),
   cancelDeadlineH: settingsSchema.shape.cancelDeadlineH.optional(),
   manualApproval: settingsSchema.shape.manualApproval.optional(),
+  payment: paymentPatchSchema.optional(),
   maxActive: settingsSchema.shape.maxActive.optional(),
   prepayThreshold: settingsSchema.shape.prepayThreshold.optional(),
 });

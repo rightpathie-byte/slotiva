@@ -9,6 +9,7 @@ import { getBooking } from "../../db/repos/bookings";
 import { redeemInvite } from "../../db/repos/invites";
 import { addMembership, getTenant } from "../../db/repos/tenants";
 import { webAppUrl } from "../../env";
+import { payDeps, settleCancelled, tell } from "../../pay/reconcile";
 import { queueSheetSync } from "../../scheduler/enqueue";
 import { t } from "../../texts/i18n";
 import { reply, tenantOf, type BotContext } from "../context";
@@ -63,7 +64,9 @@ export function registerAdmin(bot: Bot<BotContext>): void {
         } else {
           const res = await salonCancel(actx, id, booking.version, { declined: true });
           await queueSheetSync({ ...deps, tenant }, [id]);
-          if (res.booking) await notify({ ...deps, tenant, source: actx.source }, { kind: "declined", booking: res.booking }, { tgId: user.tgId, as: "admin" });
+          const pay = payDeps(deps.env, deps.db, deps.now);
+          await tell(pay, tenant.id, await settleCancelled(pay, tenant.id, id));
+          if (res.booking) await notify({ ...deps, tenant, source: actx.source }, { kind: "declined", booking: res.booking, refundMinor: res.refundMinor }, { tgId: user.tgId, as: "admin" });
           answer = t(lang, "msg.adm.declined");
         }
       } catch (e) {

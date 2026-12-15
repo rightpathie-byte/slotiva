@@ -14,11 +14,16 @@ const TENANT_RESOLVERS = new Set([
   "findDemoTenantByOwner", // demo: the visitor's sandbox is looked up by their Telegram id
   "findProductionTenant", // production: the single salon
   "redeemInvite", // the invite token itself carries the tenant
+  "findPaymentByInvoice", // signed webhook: it names only the invoice, the payment carries the tenant
+  "staleInvoices", // cron, across salons: every returned payment carries its tenant
+  "openRefunds", // the same
   "findBookingForIcs", // signed .ics link: the HMAC of the booking id proves access, the booking carries the tenant
 ]);
 
 /** users.ts: the GLOBAL users table (one row per Telegram user, no tenant_id) — keyed by tgId instead. */
-const GLOBAL_FNS = new Set(["getUser", "syncUser", "setUserLang", "setBotBlocked", "setUserPhone"]);
+const GLOBAL_FNS = new Set(["getUser", "syncUser", "setUserLang", "setBotBlocked", "setUserPhone",
+  // payment_events: ids of webhooks already handled, no tenant data in it.
+  "rememberEvent", "forgetEvent"]);
 
 /** Tables without tenant_id, reached only through a parent of the tenant (06-architecture §6.1). */
 const TENANT_TABLES = [
@@ -70,7 +75,7 @@ describe("AC-10: repositories require tenantId", () => {
 
   it("finds the repository functions", () => {
     expect(fns.length).toBeGreaterThan(20);
-    expect(new Set(exportedFunctions().map((f) => f.file))).toEqual(new Set(["bookings.ts", "catalog.ts", "catalogEdit.ts", "clients.ts", "demo.ts", "invites.ts", "jobs.ts", "reviews.ts", "tenants.ts", "users.ts"]));
+    expect(new Set(exportedFunctions().map((f) => f.file))).toEqual(new Set(["bookings.ts", "catalog.ts", "catalogEdit.ts", "clients.ts", "demo.ts", "invites.ts", "jobs.ts", "payments.ts", "reviews.ts", "tenants.ts", "users.ts"]));
   });
 
   it("every function takes (db, tenantId, …) — except the listed tenant resolvers", () => {
@@ -94,7 +99,7 @@ describe("AC-10: repositories require tenantId", () => {
     for (const f of fns) {
       for (const m of f.body.matchAll(/sql`([\s\S]*?)`/g)) {
         const text = m[1]!;
-        const touches = /\b(from|into|update)\s+(bookings|clients|services|masters|tenants|scheduled_jobs|time_off|working_hours|breaks|locations|service_categories)\b/i.test(text);
+        const touches = /\b(from|into|update)\s+(bookings|payments|clients|services|masters|tenants|scheduled_jobs|time_off|working_hours|breaks|locations|service_categories)\b/i.test(text);
         if (touches && !/tenant_id|\bid = \$\{tenantId\}/.test(text)) offenders.push(`${f.file}: ${f.name}`);
       }
     }

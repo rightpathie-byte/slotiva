@@ -1,7 +1,7 @@
 // Settings (A-11, F-A12). There is no «Зберегти»: a choice is saved by the tap, a text — when its field is left.
-// Prepayment joins with online payments (stage 8), the niche — with the demo reset (stage 10): decision 68.
+// The niche joins with the demo reset (stage 10): decision 68.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LANGS, TIMEZONES, type AdminSettingsDto, type SettingsPatch } from "../../../../shared/types";
+import { LANGS, PAYMENT_MODES, PREPAY_TYPES, TIMEZONES, type AdminSettingsDto, type SettingsPatch } from "../../../../shared/types";
 import { usePatchMe } from "../../api/mutations";
 import { useMe } from "../../api/queries";
 import { useSaveSettings, useSettings } from "../../api/settings";
@@ -17,7 +17,7 @@ import { TextArea, TextField } from "../../components/TextField";
 import { toast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
 import { minutesToHm } from "../../../../src/core/time";
-import { duration } from "../../lib/format";
+import { duration, price } from "../../lib/format";
 import { back } from "../../lib/nav";
 import { parseGeo } from "../../lib/stats";
 import { haptic } from "../../lib/telegram";
@@ -111,6 +111,30 @@ function Groups({ s }: { s: AdminSettingsDto }) {
       <Group title={t("adm.set.cancel")}>
         <Choice label={t("adm.set.deadline")} value={s.rules.cancelDeadlineH} options={[0, 1, 2, 3, 6, 12, 24, 48]} show={hours} onPick={(cancelDeadlineH) => rules({ cancelDeadlineH })} />
         <p className="t-footnote text-text-muted">{t("adm.set.deadline_hint")}</p>
+      </Group>
+
+      <Group title={t("adm.set.pay")}>
+        <Choice label={t("adm.set.pay_mode")} value={s.rules.payment.mode} options={[...PAYMENT_MODES]} show={(m) => t(`adm.pay.${m}`)} onPick={(mode) => rules({ payment: { ...s.rules.payment, mode } })} />
+        {s.rules.payment.mode !== "full" && (
+          <>
+            <Field label={t("adm.set.pay_type")}>
+              <Segmented
+                value={s.rules.payment.prepayType}
+                options={PREPAY_TYPES.map((x) => ({ value: x, label: t(`adm.set.pay_type.${x}`) }))}
+                // 30 % or 200 грн to start with: the old number means nothing in the other unit.
+                onChange={(prepayType) => rules({ payment: { ...s.rules.payment, prepayType, prepayValue: prepayType === "percent" ? 30 : 20_000 } })}
+              />
+            </Field>
+            <Choice
+              label={t("adm.set.pay_value")}
+              value={s.rules.payment.prepayValue}
+              options={s.rules.payment.prepayType === "percent" ? [10, 20, 30, 50] : [10_000, 20_000, 30_000, 50_000]}
+              show={(n) => (s.rules.payment.prepayType === "percent" ? `${n}%` : price(n, lang))}
+              onPick={(prepayValue) => rules({ payment: { ...s.rules.payment, prepayValue } })}
+            />
+          </>
+        )}
+        <p className="t-footnote text-text-muted">{t(s.rules.payment.mode === "onsite" ? "adm.set.pay_hint_onsite" : "adm.set.pay_hint")}</p>
       </Group>
 
       <Group title={t("adm.set.guard")}>

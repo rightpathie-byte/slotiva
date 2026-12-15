@@ -2,6 +2,8 @@
 BOT_TOKEN=
 WEBHOOK_SECRET=
 LINK_SECRET=
+# plata by mono: the test token from api.monobank.ua (demo) or the salon's own token (production).
+MONO_TOKEN=
 # Google Sheets export (optional locally): the service account JSON key in one line, in single quotes.
 GOOGLE_SA_KEY=
 # For `npm run setup:bot`: the deployed Worker address, e.g. https://slotiva.<subdomain>.workers.dev

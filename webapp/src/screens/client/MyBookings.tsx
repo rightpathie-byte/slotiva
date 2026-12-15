@@ -28,8 +28,8 @@ type Tab = "upcoming" | "past";
 /** The tab survives a trip to S-TIME and back. */
 let lastTab: Tab = "upcoming";
 
-/** Prepayment that was actually paid (online payments arrive in stage 8: a confirmed booking with a deposit). */
-const paidDeposit = (b: BookingDto) => (b.status === "confirmed" ? b.prepayMinor : 0);
+/** Prepayment that was actually paid: without it the booking would still wait for the payment. */
+const paidDeposit = (b: BookingDto) => (b.status === "confirmed" || b.status === "pending_approval" ? b.prepayMinor : 0);
 
 export function startReschedule(b: BookingDto, salon: SalonDto): void {
   resetDraft({ ...draftFromBooking(b, salon, "reschedule"), reschedule: b.id, step: "/book/time" });
@@ -67,9 +67,14 @@ function BookingCard({ b, salon, onCancel }: { b: BookingDto; salon: SalonDto; o
         </div>
         <StatusBadge status={b.status} />
       </div>
+      {upcoming && b.status === "pending_payment" && (
+        <Button block onClick={() => forward(`/pay/${b.id}`)}>
+          {t("s.pay.back")}
+        </Button>
+      )}
       {upcoming ? (
         <div className="flex gap-2">
-          {beforeDeadline(b) && (
+          {beforeDeadline(b) && b.status !== "pending_payment" && (
             <Button variant="soft" className="flex-1" onClick={() => startReschedule(b, salon)}>
               {t("s.my.reschedule")}
             </Button>
@@ -120,7 +125,8 @@ export function MyBookings() {
     });
   };
 
-  const late = asking ? !beforeDeadline(asking) : false;
+  // An unpaid booking is never cancelled «late» (decision 78).
+  const late = asking ? !beforeDeadline(asking) && asking.status !== "pending_payment" : false;
   const deposit = asking ? paidDeposit(asking) : 0;
   const n = s?.rules.cancelDeadlineH ?? 0;
   const cancelText = !asking || !s

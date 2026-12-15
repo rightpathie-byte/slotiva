@@ -9,6 +9,7 @@ import { chunk, inIds, rawBatch, rowsPerInsert, valuesList } from "../batch";
 import type { Db } from "../client";
 import { bookingItems, bookings, clients, payments, reviews, type Booking, type BookingItem } from "../schema";
 import { guardedJobInserts, type PlannedJob } from "./jobs";
+import { requestRefund } from "./payments";
 
 const HOLDING = sql.raw(TIME_HOLDING_STATUSES.map((s) => `'${s}'`).join(", "));
 
@@ -368,11 +369,13 @@ export interface CancelChange {
   lateCancel: boolean;
   /** +1 to the client's late_cancel_count, or 0. */
   lateCancelDelta: 0 | 1;
+  /** > 0: what was paid online goes back (07-payments §8). */
+  refundMinor: number;
 }
 
 /**
- * Cancels in ONE batch: status (only from `expectedVersion`), the client's late-cancel counter and the pending
- * jobs — the last two only if the status change happened. false = version conflict / already changed.
+ * Cancels in ONE batch: status (only from `expectedVersion`), the client's late-cancel counter, the refund request
+ * and the pending jobs — all but the first only if the status change happened. false = version conflict / already changed.
  */
 export async function cancelBooking(
   db: Db,
@@ -391,6 +394,7 @@ export async function cancelBooking(
     statements.push(sql`update clients set late_cancel_count = late_cancel_count + ${change.lateCancelDelta}
       where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done}`);
   }
+  if (change.refundMinor > 0) statements.push(requestRefund(tenantId, booking.id, done, now));
   statements.push(sql`update scheduled_jobs set status = 'cancelled'
     where tenant_id = ${tenantId} and ref_id = ${booking.id} and status = 'pending' and ${done}`);
   const results = await rawBatch(db, statements);

@@ -107,8 +107,20 @@ describe("SE-03: refused", () => {
     expect((await admin("GET", "/api/admin/settings")).body).toEqual(before);
   });
 
-  it("prepayment can't be switched on before online payments exist (decision 68)", async () => {
-    expect((await save({ rules: { payment: { mode: "deposit", prepayType: "percent", prepayValue: 30 } } })).status).toBe(422);
+  it("C-07: the prepayment rule is saved only whole and with a sensible value", async () => {
+    const pay = (payment: unknown) => save({ rules: { payment } });
+    for (const bad of [
+      { mode: "deposit" },
+      { mode: "deposit", prepayType: "percent", prepayValue: 0 },
+      { mode: "deposit", prepayType: "percent", prepayValue: 101 },
+      { mode: "deposit", prepayType: "fixed", prepayValue: 30 },
+      { mode: "deposit", prepayType: "fixed", prepayValue: 20_050 },
+      { mode: "free", prepayType: "percent", prepayValue: 30 },
+    ])
+      expect((await pay(bad)).status, JSON.stringify(bad)).toBe(422);
+    const good = { mode: "deposit", prepayType: "fixed", prepayValue: 20_000 };
+    expect((await pay(good)).status).toBe(200);
+    expect((await admin("GET", "/api/admin/settings")).body.rules.payment).toEqual(good);
   });
 
   it("clients may neither read nor change settings", async () => {

@@ -1,4 +1,4 @@
-// The job queue across all salons (06-architecture §8.3). Only `sheets_sync` so far; the other kinds join in stage 9.
+// The job queue across all salons (06-architecture §8.3). Kinds: `sheets_sync`, `expire_payment`; the rest join in stage 9.
 // A due job is LEASED: run_at moves LEASE_MS ahead while the job stays pending. If the Worker dies midway the job
 // simply comes due again; if the booking changes meanwhile, run_at no longer equals the lease and the job runs again.
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -12,14 +12,14 @@ import { scheduledJobs, type ScheduledJob } from "../db/schema";
 export const MAX_JOBS = 16;
 export const LEASE_MS = 5 * MINUTE_MS;
 
-export async function leaseJobs(db: Db, kind: JobKind, now: number): Promise<ScheduledJob[]> {
+export async function leaseJobs(db: Db, kind: JobKind, now: number, limit = MAX_JOBS): Promise<ScheduledJob[]> {
   return db
     .update(scheduledJobs)
     .set({ runAt: now + LEASE_MS })
     .where(
       and(
         eq(scheduledJobs.status, "pending"),
-        sql`${scheduledJobs.id} in (select id from scheduled_jobs where status = 'pending' and run_at <= ${now} and kind = ${kind} order by run_at limit ${MAX_JOBS})`,
+        sql`${scheduledJobs.id} in (select id from scheduled_jobs where status = 'pending' and run_at <= ${now} and kind = ${kind} order by run_at limit ${limit})`,
       ),
     )
     .returning()

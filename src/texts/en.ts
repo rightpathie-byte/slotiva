@@ -62,6 +62,19 @@ export const en: Record<TextKey, string> = {
   "msg.declined.text": "Unfortunately, the salon can't see you on {date} at {time}. Please choose another time.",
   "msg.other-time": "Choose another time",
 
+  // Online payment (F-C3, E5)
+  "msg.pay-fail.text": "The payment didn't go through — you weren't charged. Try again or use another card. Your slot is held for {mm} more min.",
+  "msg.pay-fail.retry": "💳 Try again",
+  "msg.pay-fail.onsite": "I'll pay at the salon",
+  "msg.pay-expired.text": "We didn't receive the payment, so the slot was released. Book again — it's quick.",
+  "msg.pay-late.text": "Your payment arrived, but the slot was taken. We're refunding you automatically. Please choose another time.",
+  // The bank: purpose of the payment; the page after it
+  "pay.purpose.deposit": "Deposit",
+  "pay.purpose.full": "Payment",
+  "pay.return.title": "Checking your payment",
+  "pay.return.text": "Go back to Telegram — it already shows whether everything is ready.",
+  "pay.return.button": "Open Telegram",
+
   "msg.adm.demo": "<i>Demo: this is what the admin receives.</i>",
   "msg.m.demo": "<i>Demo: this is what the pro receives.</i>",
   "msg.adm.open": "Open",
@@ -72,6 +85,10 @@ export const en: Record<TextKey, string> = {
   "msg.adm.cancel": "❌ Cancelled: {client}, {date} {time}, {master}",
   "msg.adm.cancel.late": " · late",
   "msg.adm.cancel.refund": " · {prepay} refunded",
+  "msg.adm.paid": "💳 Payment {amount}: {client}, {date} {time}",
+  "msg.adm.refund": "↩️ Refund {amount}: {client}",
+  "msg.adm.refund-fail": "Couldn't refund {amount} to {client} automatically. Please refund it manually in your monobank account.",
+  "msg.adm.pay-mismatch": "⚠️ Unexpected payment of {amount}: {client}, {date} {time}. The booking is not confirmed. Check the payment in your monobank account.",
   "msg.adm.resch": "🔄 Rescheduled: {client}, {old_date} {old_time} → {new_date} {new_time}",
   "msg.adm.review-low": "⚠️ {stars}★ review from {client} about {master}: \"{comment}\"",
   "msg.adm.review-low.short": "⚠️ {stars}★ review from {client} about {master}",

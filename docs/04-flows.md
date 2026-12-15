@@ -218,6 +218,10 @@
 | Кнопки | Повернутися до оплати · Скасувати | Back to payment · Cancel |
 | Демо-плашка | Демо: гроші не списуються. Тестова картка: {test_card} | Demo: no real money is charged. Test card: {test_card} |
 
+Після повернення з банку — сторінка: «Перевіряємо оплату» / «Checking your payment» · «Поверніться в Telegram — там уже видно, чи все готово.» / «Go back to Telegram — it already shows whether everything is ready.» · `[Відкрити Telegram]` / `[Open Telegram]`. Призначення платежу в банку: «Передоплата: …» / «Deposit: …», «Оплата: …» / «Payment: …».
+
+Рахунок не створився (mono недоступний): тост «Оплата тимчасово недоступна. Спробуйте за кілька хвилин.» / «Payment is temporarily unavailable. Please try again in a few minutes.»
+
 **MSG-PAY-FAIL** (і той самий текст на S-PAY-WAIT)
 
 | | UA | EN |
@@ -568,6 +572,8 @@
 | MSG-ADM-RESCH | 🔄 Перенесення: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Rescheduled: {client}, {old_date} {old_time} → {new_date} {new_time} |
 | MSG-ADM-PAID | 💳 Оплата {amount}: {client}, {date} {time} | 💳 Payment {amount}: {client}, {date} {time} |
 | MSG-ADM-REFUND | ↩️ Повернення {amount}: {client} | ↩️ Refund {amount}: {client} |
+| ↳ автоматичне повернення не вдалося | Не вдалося автоматично повернути {amount} для {client}. Поверніть вручну в кабінеті monobank. | Couldn't refund {amount} to {client} automatically. Please refund it manually in your monobank account. |
+| ↳ надійшла не та сума | ⚠️ Надійшла неочікувана сума {amount}: {client}, {date} {time}. Запис не підтверджено. Перевірте оплату в кабінеті monobank. | ⚠️ Unexpected payment of {amount}: {client}, {date} {time}. The booking is not confirmed. Check the payment in your monobank account. |
 | MSG-ADM-REVIEW-LOW | ⚠️ Відгук {stars}★ від {client} про {master}: «{comment}» | ⚠️ {stars}★ review from {client} about {master}: "{comment}" |
 | MSG-ADM-SHEETS-FAIL | Не вдалося оновити Google Sheets. Спробуємо ще раз автоматично. Перевірте доступ до таблиці в налаштуваннях. | Couldn't update Google Sheets. We'll retry automatically. Check table access in settings. |
 
@@ -659,7 +665,7 @@
 
 ### F-A12. Налаштування (A-11) і клієнти (A-12)
 
-Налаштування — групи: «Салон» (назва, опис, адреса, координати, телефон, Instagram, часовий пояс, мова Google-таблиці — лише production), «Мова застосунку» (особиста, для самого адміна), «Запис» (крок слотів, буфер, горизонт, мінімальний час до запису, ручне підтвердження), «Скасування» (дедлайн N год), «Оплата» (режим, сума або %; з етапу 8), «Захист від неявок» (ліміт майбутніх записів, поріг для передоплати), «Адміни» (`[Запросити адміна]`), «Ніша» (лише demo, з етапу 10). Першою йде група «Стиль». Кожна зміна зберігається одразу з тостом «Збережено» / «Saved».
+Налаштування — групи: «Салон» (назва, опис, адреса, координати, телефон, Instagram, часовий пояс, мова Google-таблиці — лише production), «Мова застосунку» (особиста, для самого адміна), «Запис» (крок слотів, буфер, горизонт, мінімальний час до запису, ручне підтвердження), «Скасування» (дедлайн N год), «Оплата» (режим, сума або %), «Захист від неявок» (ліміт майбутніх записів, поріг для передоплати), «Адміни» (`[Запросити адміна]`), «Ніша» (лише demo, з етапу 10). Першою йде група «Стиль». Кожна зміна зберігається одразу з тостом «Збережено» / «Saved».
 
 Клієнти: пошук, картка (контакт, записи, витрачено, лічильники, відгуки), дії «Заблокувати» / «Розблокувати» / «Скинути лічильник» з підтвердженням: «Заблокувати клієнта {client}? Записуватися онлайн буде не можна.» / «Block {client}? They won't be able to book online.».
 
@@ -699,6 +705,14 @@
 | `adm.set.deadline` | За скільки до візиту можна скасувати безкоштовно | Free cancellation: how long before the visit |
 | `adm.set.until_start` | Будь-коли | Any time |
 | `adm.set.deadline_hint` | Діє для нових записів. Після цього часу скасування вважається пізнім. | Applies to new bookings. A later cancellation counts as late. |
+| `adm.set.pay` | Оплата | Payment |
+| `adm.set.pay_mode` | Як платять клієнти | How clients pay |
+| `adm.set.pay_type` | Розмір передоплати | Deposit size |
+| `adm.set.pay_type.percent` | Відсоток | Percent |
+| `adm.set.pay_type.fixed` | Сума | Amount |
+| `adm.set.pay_value` | Скільки платити наперед | How much to pay in advance |
+| `adm.set.pay_hint` | Діє для нових записів. Для окремої послуги можна задати інше в її картці. | Applies to new bookings. A service can have its own rule in its card. |
+| `adm.set.pay_hint_onsite` | Передоплату платять лише клієнти з неявками й за послуги, де її ввімкнено в картці. | Only clients with no-shows pay a deposit, and services where it is switched on in the card. |
 | `adm.set.guard` | Захист від неявок | No-show protection |
 | `adm.set.max_active` | Активних записів на клієнта | Active bookings per client |
 | `adm.set.threshold` | Неявок, після яких лише передоплата | No-shows before prepayment only |

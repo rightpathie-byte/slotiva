@@ -3,8 +3,8 @@
 // (prepare → bind → all / raw / run / first, and batch). Only what drizzle-orm/d1 calls is implemented.
 //
 // + Written-rows counter (for DM-06). D1 bills every changed row AND every index entry it touches, so a
-//   statement that changes N rows of a table with K indexes (incl. the automatic ones for text PK / UNIQUE)
-//   is counted as N × (1 + K). Slightly pessimistic for UPDATEs that don't touch indexed columns — on purpose.
+//   statement that changes N rows and K indexes (incl. the automatic ones for text PK / UNIQUE) is counted as
+//   N × (1 + K). An UPDATE changes only the indexes over the columns it sets.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -71,7 +71,7 @@ class Statement {
 class Harness {
   readonly sqlite = new DatabaseSync(":memory:");
   readonly written: WriteCounter = { total: 0, byTable: {} };
-  private readonly indexCount = new Map<string, number>();
+  private readonly indexes = new Map<string, { partial: boolean; columns: string[]; where: string }[]>();
   private readonly changesStmt;
 
   constructor() {
@@ -87,15 +87,32 @@ class Harness {
     return Number((this.changesStmt.get() as { n: number }).n);
   }
 
+  /**
+   * D1 bills an index only when the write changes it: an UPDATE — the indexes over its SET columns (or, for a partial
+   * index, over the columns of its condition); an INSERT or DELETE — all but the partial ones (no new row fits ours).
+   */
+  private touchedIndexes(table: string, sql: string): number {
+    let list = this.indexes.get(table);
+    if (!list) {
+      const rows = this.sqlite.prepare(`select l.name, l.partial, m.sql from pragma_index_list('${table}') l left join sqlite_master m on m.name = l.name`).all() as { name: string; partial: number; sql: string | null }[];
+      list = rows.map((r) => ({
+        partial: r.partial === 1,
+        columns: (this.sqlite.prepare(`select name from pragma_index_info('${r.name}')`).all() as { name: string }[]).map((c) => c.name),
+        where: /\bwhere\b([\s\S]*)$/i.exec(r.sql ?? "")?.[1] ?? "",
+      }));
+      this.indexes.set(table, list);
+    }
+    const set = /^\s*update\s+\S+\s+set\s+([\s\S]*?)(?:\bwhere\b|$)/i.exec(sql)?.[1];
+    if (set === undefined) return list.filter((i) => !i.partial).length;
+    const changed = [...set.matchAll(/(?:^|,)\s*"?(\w+)"?\s*=/g)].map((m) => m[1]!);
+    return list.filter((i) => changed.some((c) => i.columns.includes(c) || new RegExp(`\\b${c}\\b`).test(i.where))).length;
+  }
+
   countWrite(sql: string, changes: number): void {
     if (changes <= 0) return;
     const table = WRITE_RE.exec(sql)?.[1];
     if (!table) return;
-    let k = this.indexCount.get(table);
-    if (k === undefined) {
-      k = Number((this.sqlite.prepare(`select count(*) as n from pragma_index_list('${table}')`).get() as { n: number }).n);
-      this.indexCount.set(table, k);
-    }
+    const k = this.touchedIndexes(table, sql);
     const rows = changes * (1 + k);
     this.written.total += rows;
     this.written.byTable[table] = (this.written.byTable[table] ?? 0) + rows;

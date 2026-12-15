@@ -10,6 +10,7 @@ import { registerContact } from "./handlers/contact";
 import { registerFallback } from "./handlers/fallback";
 import { registerHelp } from "./handlers/help";
 import { registerLang } from "./handlers/lang";
+import { registerPayments } from "./handlers/payments";
 import { registerStart } from "./handlers/start";
 
 export { startText } from "./handlers/start";
@@ -54,6 +55,7 @@ export function createBot(env: Env, over: Partial<Omit<BotDeps, "env">> = {}): B
   registerContact(bot);
   registerAdmin(bot);
   registerMasterChanged(bot);
+  registerPayments(bot);
   registerCallbacks(bot);
   registerFallback(bot); // last
 

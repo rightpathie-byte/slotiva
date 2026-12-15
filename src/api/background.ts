@@ -3,6 +3,7 @@
 import type { Context } from "hono";
 import { notify, type Actor, type NotifyEvent } from "../bot/notify";
 import { logError } from "../core/log";
+import { payDeps, settleCancelled, tell } from "../pay/reconcile";
 import { queueSheetSync } from "../scheduler/enqueue";
 import type { AppEnv } from "./context";
 
@@ -40,4 +41,14 @@ export function notifyLater(c: Context<AppEnv>, event: NotifyEvent, as: Actor["a
 export function syncSheetLater(c: Context<AppEnv>, ...bookingIds: string[]): Promise<void> {
   const { db, tenant, now } = c.var.ctx;
   return inBackground(c, queueSheetSync({ env: c.env, db, tenant, now }, bookingIds));
+}
+
+/** The booking was cancelled → its open invoice is closed and the paid money goes back (07-payments §8). */
+export function settlePaymentLater(c: Context<AppEnv>, bookingId: string): Promise<void> {
+  const { db, tenant, now } = c.var.ctx;
+  const deps = payDeps(c.env, db, now);
+  return inBackground(
+    c,
+    settleCancelled(deps, tenant.id, bookingId).then((events) => tell(deps, tenant.id, events)),
+  );
 }

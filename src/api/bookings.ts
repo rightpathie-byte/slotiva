@@ -20,6 +20,7 @@ import {
   type NewBookingItem,
 } from "../db/repos/bookings";
 import { ensureClientForTg, findClientByTg, setClientName } from "../db/repos/clients";
+import { paidMinorOf } from "../db/repos/payments";
 import { addReview } from "../db/repos/reviews";
 import type { Booking, Client } from "../db/schema";
 import type { Moment } from "../bot/notify";
@@ -59,7 +60,7 @@ async function loadDay(ctx: ApiCtx, req: SlotRequest, startAt: number): Promise<
 type OwnCtx = Pick<ApiCtx, "db" | "tenant" | "user" | "now">;
 
 /** The client's own booking, or 404 (also for another client's or another sandbox's id: AC-05). */
-async function ownBooking(ctx: OwnCtx, bookingId: string): Promise<{ booking: Booking; client: Client }> {
+export async function ownBooking(ctx: OwnCtx, bookingId: string): Promise<{ booking: Booking; client: Client }> {
   const [booking, client] = await Promise.all([getBooking(ctx.db, ctx.tenant.id, bookingId), findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId)]);
   if (!booking || !client || booking.clientId !== client.id) fail("NOT_FOUND");
   return { booking, client };
@@ -201,8 +202,13 @@ export async function cancelClientBooking(
   if (booking.status === "cancelled_client") return { booking, late: booking.lateCancel, refundMinor: 0, changed: false };
   if (!isActive(booking, now)) fail("VALIDATION", { fields: ["status"] });
 
-  // Online payments arrive in stage 8; until then nothing was paid, so nothing is refunded.
-  const outcome = cancellationOutcome({ by: "client", now, cancelDeadlineAt: booking.cancelDeadlineAt, paidMinor: 0 });
+  const outcome = cancellationOutcome({
+    by: "client",
+    now,
+    cancelDeadlineAt: booking.cancelDeadlineAt,
+    paidMinor: await paidMinorOf(db, tenant.id, booking.id),
+    unpaid: booking.status === "pending_payment",
+  });
   const ok = await cancelBooking(db, tenant.id, booking, outcome, now);
   const fresh = await getBooking(db, tenant.id, booking.id);
   if (!fresh) fail("NOT_FOUND");

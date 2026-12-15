@@ -272,14 +272,19 @@ export const payments = sqliteTable(
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
-  (t) => [index("payments_status_created_idx").on(t.status, t.createdAt)],
+  (t) => [
+    index("payments_status_created_idx").on(t.status, t.createdAt),
+    index("payments_booking_idx").on(t.bookingId),
+    // Partial: only refunds in progress are in it, so it costs nothing for ordinary payments.
+    index("payments_refund_idx").on(t.refundStatus).where(sql`refund_status in ('requested', 'processing')`),
+  ],
 );
 
 /** Webhook idempotency (07-payments.md). Global: provider events are not per tenant. */
 export const paymentEvents = sqliteTable("payment_events", {
   id: text("id").primaryKey(),
   provider: text("provider").notNull(),
-  /** invoiceId + modifiedDate. */
+  /** invoiceId:modifiedDate:status. */
   eventKey: text("event_key").notNull().unique(),
   receivedAt: integer("received_at").notNull(),
 });
@@ -346,6 +351,7 @@ export type NewTenant = typeof tenants.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type Client = typeof clients.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
+export type Payment = typeof payments.$inferSelect;
 export type NewBooking = typeof bookings.$inferInsert;
 export type BookingItem = typeof bookingItems.$inferSelect;
 export type ScheduledJob = typeof scheduledJobs.$inferSelect;

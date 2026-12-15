@@ -106,7 +106,7 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
   if (mode === "cancel") {
     return (
       <div className="flex flex-col gap-4">
-        <p className="t-body">{t(b.source === "phone" ? "d.adm_cancel.phone" : b.prepayMinor > 0 && b.status === "confirmed" ? "d.adm_cancel.refund" : "d.adm_cancel", { client: b.clientName, ...when })}</p>
+        <p className="t-body">{t(b.source === "phone" ? "d.adm_cancel.phone" : b.prepayMinor > 0 && (b.status === "confirmed" || b.status === "pending_approval") ? "d.adm_cancel.refund" : "d.adm_cancel", { client: b.clientName, ...when })}</p>
         <Button size="lg" variant="danger" block loading={busy === "cancel"} onClick={() => run("cancel", {}, true)}>
           {t("d.cancel.cta")}
         </Button>

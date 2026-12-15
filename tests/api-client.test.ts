@@ -1,21 +1,26 @@
 // Client API end to end (06-architecture §7.2): demo sandbox, salon, slots, limits RU-01…05 at API level,
 // cancel, review, errors and rate limits.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ERROR_CODES } from "../shared/types";
 import { buildIcs, foldIcsLine } from "../src/core/ics";
 import { getClient } from "../src/db/repos/clients";
 import { jobsForRef } from "../src/db/repos/jobs";
+import { installFakeMono, MONO_TOKEN, type FakeMono } from "./helpers/fakeMono";
 import { bookingBody, createTestApi, H, kyiv, NOW, OKSANA, productionSalon, SVC, type TestApi } from "./helpers/api";
 
 const OLGA = { id: 501, first_name: "Ольга", language_code: "uk" };
 const TUE = "2026-12-15";
+
+let mono: FakeMono;
+beforeEach(() => void (mono = installFakeMono()));
+afterEach(() => mono.restore());
 
 function count(api: TestApi, table: string): number {
   return Number((api.t.sqlite.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n);
 }
 
 async function prod() {
-  const api = createTestApi({ MODE: "production" });
+  const api = createTestApi({ MODE: "production", MONO_TOKEN });
   const tenant = await productionSalon(api);
   return { api, tenantId: tenant.id, olga: api.as(OLGA) };
 }
@@ -175,7 +180,7 @@ describe("Client limits at API level (RU-01…05)", () => {
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({
       booking: { status: "pending_payment", paymentMode: "deposit", prepayMinor: 13_500, holdUntil: NOW + 15 * 60_000 },
-      payment: null,
+      payment: { pageUrl: "https://pay.mbnk.biz/inv1" },
     });
     const kinds = (await jobsForRef(api.t.db, tenantId, ok.body.booking.id)).map((j) => j.kind);
     expect(kinds).toContain("expire_payment");

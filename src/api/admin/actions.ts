@@ -26,6 +26,7 @@ import {
 import { timeOffFor, type TimeOffRow } from "../../db/repos/catalog";
 import { createPhoneClient, findClientsByPhone, getClient } from "../../db/repos/clients";
 import { setDemoOverride } from "../../db/repos/demo";
+import { paidMinorOf } from "../../db/repos/payments";
 import type { Booking, Client } from "../../db/schema";
 import { slotRequest } from "../availability";
 import type { ApiCtx } from "../context";
@@ -101,8 +102,8 @@ export async function salonCancel(
   const b = await stored(ctx, id, opts.master);
   checkVersion(b, version);
   if (opts.declined ? b.status !== "pending_approval" : !salonCanChange(b, ctx.now)) fail("VALIDATION", { fields: ["status"] });
-  // Online payments arrive in stage 8: nothing has been paid yet, so nothing is refunded.
-  const outcome = cancellationOutcome({ by: "salon", now: ctx.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor: 0 });
+  const paidMinor = await paidMinorOf(ctx.db, ctx.tenant.id, b.id);
+  const outcome = cancellationOutcome({ by: "salon", now: ctx.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor });
   const ok = await cancelBooking(ctx.db, ctx.tenant.id, b, outcome, ctx.now);
   if (!ok) fail("VERSION_CONFLICT");
   return { booking: await stored(ctx, id), refundMinor: outcome.refundMinor };

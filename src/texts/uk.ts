@@ -71,6 +71,19 @@ export const uk = {
   "msg.declined.text": "На жаль, салон не зможе прийняти вас {date} о {time}. Оберіть інший час.",
   "msg.other-time": "Обрати інший час",
 
+  // Online payment (F-C3, E5)
+  "msg.pay-fail.text": "Оплата не пройшла — гроші не списано. Спробуйте ще раз або іншу картку. Час за вами ще {mm} хв.",
+  "msg.pay-fail.retry": "💳 Спробувати ще раз",
+  "msg.pay-fail.onsite": "Оплачу на місці",
+  "msg.pay-expired.text": "Ми не дочекалися оплати, тож звільнили час. Запишіться знову — це швидко.",
+  "msg.pay-late.text": "Оплата надійшла, але час уже зайняли. Гроші повертаємо автоматично. Оберіть інший час.",
+  // The bank: purpose of the payment; the page after it
+  "pay.purpose.deposit": "Передоплата",
+  "pay.purpose.full": "Оплата",
+  "pay.return.title": "Перевіряємо оплату",
+  "pay.return.text": "Поверніться в Telegram — там уже видно, чи все готово.",
+  "pay.return.button": "Відкрити Telegram",
+
   // Notifications to admins (F-A9) and the master (§4)
   "msg.adm.demo": "<i>Демо: так отримає адміністратор.</i>",
   "msg.m.demo": "<i>Демо: так отримає майстер.</i>",
@@ -82,6 +95,10 @@ export const uk = {
   "msg.adm.cancel": "❌ Скасування: {client}, {date} {time}, {master}",
   "msg.adm.cancel.late": " · пізнє",
   "msg.adm.cancel.refund": " · повернено {prepay}",
+  "msg.adm.paid": "💳 Оплата {amount}: {client}, {date} {time}",
+  "msg.adm.refund": "↩️ Повернення {amount}: {client}",
+  "msg.adm.refund-fail": "Не вдалося автоматично повернути {amount} для {client}. Поверніть вручну в кабінеті monobank.",
+  "msg.adm.pay-mismatch": "⚠️ Надійшла неочікувана сума {amount}: {client}, {date} {time}. Запис не підтверджено. Перевірте оплату в кабінеті monobank.",
   "msg.adm.resch": "🔄 Перенесення: {client}, {old_date} {old_time} → {new_date} {new_time}",
   "msg.adm.review-low": "⚠️ Відгук {stars}★ від {client} про {master}: «{comment}»",
   "msg.adm.review-low.short": "⚠️ Відгук {stars}★ від {client} про {master}",
