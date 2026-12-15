@@ -186,10 +186,10 @@ describe("repositories", () => {
     const { t, tenant, client } = await setup();
     t.resetWritten();
     await createBooking(t.db, tenant.id, booking({ clientId: client.id }), items, jobs, { now: NOW, bufferMin: 0 });
-    // bookings: 1 row × (1 + 5 indexes: pk, idem, master, client, status) = 6; items: 1 × (1 + pk) = 2;
+    // bookings: 1 row × (1 + 6 indexes: pk, idem, master, client, status, confirmed) = 7; items: 1 × (1 + pk) = 2;
     // jobs: 2 × (1 + pk, kind/ref, status/run) = 8.
-    expect(t.written.byTable).toEqual({ bookings: 6, booking_items: 2, scheduled_jobs: 8 });
-    expect(t.written.total).toBe(16);
+    expect(t.written.byTable).toEqual({ bookings: 7, booking_items: 2, scheduled_jobs: 8 });
+    expect(t.written.total).toBe(17);
 
     // A batch that fails is rolled back: nothing counted.
     t.resetWritten();

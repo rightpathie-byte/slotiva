@@ -23,7 +23,8 @@ Claude Code на кожному етапі сам скаже, коли і що �
 | 7 | **Тестовий токен monobank** | ✅ вже є | — | `MONO_TOKEN` на етапі 8 |
 | 8 | **Google Cloud для Sheets** | Етап 7 | console.cloud.google.com → новий проєкт `slotiva` → увімкнути Google Sheets API → IAM → Service Accounts → створити (ролі не потрібні) → Keys → JSON | Увесь вміст JSON-файла → секрет `GOOGLE_SA_KEY`; файл після цього видалити |
 | 9 | **Демо-таблиця Google Sheets** | Етап 7 | Краще з окремого Google-акаунта: власника таблиці видно іншим. Створити таблицю «Slotiva — демо записи» → «Надати доступ» пошті сервісного акаунта з правом редагування → «Доступ за посиланням: читач» | ID з посилання → `DEMO_SHEET_ID` у `wrangler.jsonc`; посилання — для портфоліо |
-| 10 | **Ваш Telegram ID** | Етап 9 | Написати @userinfobot у Telegram | `DEV_TELEGRAM_ID` (щоденний звіт) |
+| 10 | **Ваш Telegram ID** | Етап 9 | Написати @userinfobot у Telegram | Секрет `DEV_TELEGRAM_ID` (щоденний звіт): `.dev.vars` + `npx wrangler secret put DEV_TELEGRAM_ID` |
+| 10а | **Токен аналітики Cloudflare** | Етап 9, за бажанням | dash.cloudflare.com → Manage Account → Account API tokens → Create Token → Custom token → права Account · Account Analytics · Read | Секрет `CF_ANALYTICS_TOKEN` (ліміти D1 у звіті) |
 | 11 | **Контакти для «Хочу такого бота»** | Етап 10 | Ваш @юзернейм у Telegram і посилання на профіль Freelancehunt (+ інші біржі, коли з'являться) | `CONTACT_LINKS` |
 | 12 | **Оформлення бота в BotFather** | Етап 12 | `/setuserpic` → `assets\brand\avatar.png`; Bot Settings → Configure Mini App / Main Mini App → адреса Worker'а | Аватар, кнопка «Відкрити», `startapp`-посилання |
 

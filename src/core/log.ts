@@ -60,7 +60,21 @@ export function errorRecord(source: ErrorSource, err: unknown, context: ErrorCon
   };
 }
 
+/** Errors logged since the last takeErrors, in this isolate (scheduler/errors.ts saves them for the daily report). */
+let unsaved = 0;
+
+export function takeErrors(): number {
+  const n = unsaved;
+  unsaved = 0;
+  return n;
+}
+
+export function returnErrors(n: number): void {
+  unsaved += n;
+}
+
 /** Writes one error to Workers Logs (Observability → Logs in the Cloudflare dashboard). */
 export function logError(source: ErrorSource, err: unknown, context: ErrorContext = {}): void {
+  unsaved++;
   console.error(errorRecord(source, err, context));
 }

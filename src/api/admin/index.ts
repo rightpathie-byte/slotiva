@@ -16,6 +16,8 @@ import {
   type AdminScheduleDto,
   type InviteDto,
 } from "../../../shared/types";
+import { botApi } from "../../bot/notify";
+import { sendMessage } from "../../bot/send";
 import { newId } from "../../core/ids";
 import { dayRangeUtc, diffDays, MINUTE_MS } from "../../core/time";
 import { bookingItemsFor, clientHistory, getBooking } from "../../db/repos/bookings";
@@ -24,7 +26,10 @@ import { clientCardRows, clientRow, resetClientCounters, searchClients, setClien
 import { createInvite } from "../../db/repos/invites";
 import { botStartLink } from "../../env";
 import { masterNameOf } from "../../data/types";
+import { buildReminder } from "../../scheduler/jobs/reminder";
+import { loadVisits } from "../../scheduler/load";
 import { notifyAllLater, notifyLater, settlePaymentLater, syncSheetLater } from "../background";
+import { requireDemo } from "../auth";
 import { readJson, readQuery } from "../client";
 import type { ApiCtx, AppEnv } from "../context";
 import { fail } from "../errors";
@@ -182,6 +187,20 @@ adminRoutes.post("/bookings/:id/reschedule", async (c) => {
   await syncSheetLater(c, booking.id);
   await notifyLater(c, { kind: "rescheduled", booking, before }, "admin");
   return c.json({ booking: await freshDto(c, booking.id) });
+});
+
+/** Demo only (F-D5): MSG-R24 right now instead of a day before the visit. The planned reminders stay as they are. */
+adminRoutes.post("/bookings/:id/remind-now", requireDemo, async (c) => {
+  const ctx = c.var.ctx;
+  const b = await getBooking(ctx.db, ctx.tenant.id, c.req.param("id"));
+  if (!b) fail("NOT_FOUND");
+  if (b.status !== "confirmed" || b.startAt <= ctx.now) fail("VALIDATION", { fields: ["status"] });
+  const visit = (await loadVisits(ctx.db, [b.id])).get(b.id);
+  const m = visit ? buildReminder(c.env, "reminder24", visit, ctx.now) : null;
+  if (!m) fail("VALIDATION", { fields: ["client"] }); // booked by phone, or the bot is blocked
+  const res = await sendMessage({ api: botApi(c.env), db: ctx.db }, m.tgId, m.text, { reply_markup: m.kb });
+  if (!res.ok) fail("INTERNAL");
+  return c.json({ ok: true });
 });
 
 // ── Ручний запис ────────────────────────────────────────────────────────────

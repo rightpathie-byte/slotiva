@@ -62,6 +62,43 @@ export const en: Record<TextKey, string> = {
   "msg.declined.text": "Unfortunately, the salon can't see you on {date} at {time}. Please choose another time.",
   "msg.other-time": "Choose another time",
 
+  // Reminders (F-C4) and their buttons
+  "msg.r24.text": "⏰ Tomorrow at {time} — {services_short} at {salon_short}. Still on?",
+  "msg.r24.confirm": "✅ I'll be there",
+  "msg.r2.text": "See you at {salon_short} in 2 hours: {services_short} with {master}.",
+  "msg.reminder.reschedule": "Reschedule",
+  "msg.reminder.cancel": "Cancel",
+  "msg.reminder.thanks": "Thanks, see you soon!",
+  "msg.cancel-ask.refund": "We'll refund your {prepay} deposit to your card.",
+  "msg.cancel-ask.late": "Your visit is less than {N} h away, so the {prepay} deposit is non-refundable. Cancel anyway?",
+  "msg.cancel-ask.late-free": "Your visit is less than {N} h away. Cancel anyway? Please cancel earlier next time.",
+
+  // Review (F-C6)
+  "msg.review.text": "How was your visit with {master}? Rate it from 1 to 5 — it helps us improve.",
+  "msg.review.rate": "⭐ {n}",
+  "msg.review.thanks": "Thank you! Feel free to reply with a few words for {master}.",
+  "msg.review.sorry": "Sorry your visit wasn't perfect. Reply and tell us what happened — the manager will read it personally.",
+  "msg.review.skip": "Skip",
+  "msg.review.skipped": "Got it! Thanks for rating.",
+  "msg.review.comment-ok": "Thanks, we've passed it on!",
+
+  // The master's digest (§4)
+  "msg.m.digest.one": "📋 Tomorrow, {date}: {n} booking",
+  "msg.m.digest.few": "📋 Tomorrow, {date}: {n} bookings",
+  "msg.m.digest.many": "📋 Tomorrow, {date}: {n} bookings",
+  "msg.m.digest.line": "{time} — {client}, {services_short}",
+  "msg.m.digest.empty": "No bookings tomorrow. Have a nice evening!",
+
+  // The developer's daily report (F-D6)
+  "msg.report.title": "📊 Slotiva, {date}",
+  "msg.report.sandboxes": "New sandboxes: {n}",
+  "msg.report.bookings": "Bookings: {n}",
+  "msg.report.payments": "Payments: {n} for {amount}",
+  "msg.report.errors": "Errors: {n}",
+  "msg.report.d1": "D1: {written} of {written_max} rows written ({written_pct}%), {read} of {read_max} read ({read_pct}%)",
+  "msg.report.d1-off": "D1: usage is not connected",
+  "msg.report.d1-fail": "D1: Cloudflare analytics didn't respond",
+
   // Online payment (F-C3, E5)
   "msg.pay-fail.text": "The payment didn't go through — you weren't charged. Try again or use another card. Your slot is held for {mm} more min.",
   "msg.pay-fail.retry": "💳 Try again",

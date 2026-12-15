@@ -261,8 +261,9 @@
 
 | Дія | Результат | UA | EN |
 |---|---|---|---|
-| Підтверджую | Позначка `client_confirmed`, кнопки зникають | Дякуємо, чекаємо! | Thanks, see you soon! |
-| Скасувати | Повідомлення замінюється на D-CANCEL (inline) | (див. F-C5) | |
+| Підтверджую | Позначка `client_confirmed`, кнопки зникають; текст спливає і дописується під нагадуванням з «✅» | Дякуємо, чекаємо! | Thanks, see you soon! |
+| Скасувати | Повідомлення замінюється на D-CANCEL або D-CANCEL-LATE (inline) | (див. F-C5) | |
+| ↳ Залишити | Замість питання — нагадування про запис, кнопка `[Мої записи]↗` | Ваш найближчий запис: {date} о {time}, {service_short}. | Your next booking: {date} at {time}, {service_short}. |
 
 ### F-C5. Мої записи, перенесення, скасування (C-09)
 
@@ -319,7 +320,7 @@
 1. Через 2 год після кінця `completed`-запису — **MSG-REVIEW**.
 2. Оцінка → **MSG-REVIEW-THANKS** (4–5) або **MSG-REVIEW-SORRY** (1–3) і очікування коментаря 24 год (наступне текстове повідомлення клієнта = коментар).
 
-**MSG-REVIEW**: «Як вам візит до {master}? Оцініть від 1 до 5 — це допоможе нам ставати кращими.» / «How was your visit with {master}? Rate it from 1 to 5 — it helps us improve.» Кнопки в один ряд: `[1]` `[2]` `[3]` `[4]` `[5]` (текст кнопки: «⭐ 5» тощо).
+**MSG-REVIEW**: «Як вам візит до {master}? Оцініть від 1 до 5 — це допоможе нам ставати кращими.» / «How was your visit with {master}? Rate it from 1 to 5 — it helps us improve.» Кнопки в один ряд: `[1]` `[2]` `[3]` `[4]` `[5]` (текст кнопки: «⭐ {n}», тобто «⭐ 5» тощо).
 
 | ID | UA | EN | Кнопки |
 |---|---|---|---|
@@ -438,7 +439,7 @@
 5. Клієнтам:
    - передано: **MSG-MASTER-CHANGED** — «Невелика зміна: {old_master} не зможе прийняти вас, тож {date} о {time} вас прийме {new_master}. Усе інше без змін.» / «A small change: {old_master} can't make it, so {new_master} will see you on {date} at {time}. Everything else stays the same.» `[Підходить]` `[Обрати інший час]↗` `[Скасувати]` (скасування без втрати передоплати незалежно від дедлайну);
    - скасовано: **MSG-MASTER-SICK** — «На жаль, {master} не зможе прийняти вас {date} о {time}. Передоплату {prepay} повернемо. Оберіть інший час або іншого майстра:» / «Unfortunately, {master} can't see you on {date} at {time}. Your {prepay} deposit will be refunded. Choose another time or pro:» (речення про передоплату — лише якщо вона була; причину клієнтам не називаємо, рішення 58) + `[Обрати інший час]↗`; передоплата повертається автоматично.
-   - «Підходить» / «Works for me» → «Дякуємо, чекаємо!» / «Thanks, see you soon!»; «Скасувати» / «Cancel» → у тому ж повідомленні «Скасувати запис на {date} о {time}?» з `[Скасувати запис]` `[Залишити]`. Якщо запис тим часом змінився: «Запис уже змінено. Подивіться його в «Моїх записах».» / «This booking has already changed. See it in "My bookings".»
+   - «Підходить» / «Works for me» → «Дякуємо, чекаємо!» / «Thanks, see you soon!» (спливає і дописується під повідомленням з «✅»); «Скасувати» / «Cancel» → у тому ж повідомленні «Скасувати запис на {date} о {time}?» з `[Скасувати запис]` `[Залишити]`. Якщо запис тим часом змінився: «Запис уже змінено. Подивіться його в «Моїх записах».» / «This booking has already changed. See it in "My bookings".»
 6. Період стає винятком у графіку, слоти майстра зникають.
 
 **Підписи екранів F-A5…F-A8 і F-A12** (ключі `webapp/src/texts`):
@@ -728,6 +729,7 @@
 | MSG-M-CANCEL | ❌ Скасовано: {client}, {date} {time} | ❌ Cancelled: {client}, {date} {time} |
 | MSG-M-RESCH | 🔄 Перенесено: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Moved: {client}, {old_date} {old_time} → {new_date} {new_time} |
 | MSG-M-DIGEST (20:00) | 📋 Завтра, {date}: {n} записів<br>{time} — {client}, {services_short}<br>… | 📋 Tomorrow, {date}: {n} bookings<br>… |
+| ↳ інші числа | 📋 Завтра, {date}: {n} запис · 📋 Завтра, {date}: {n} записи | 📋 Tomorrow, {date}: {n} booking |
 | MSG-M-DIGEST-EMPTY | Завтра записів немає. Гарного вечора! | No bookings tomorrow. Have a nice evening! |
 
 ## 5. Демо-режим (D-01…D-06)
@@ -765,7 +767,24 @@
 
 ### F-D5. Сповіщення в демо
 
-Усі адмінські й майстерські повідомлення приходять відвідувачу з рядком-позначкою (F-A9). Нагадування в демо приходять за реальним розкладом; щоб показати їх одразу, в S-ADM-BOOKING (лише demo) є кнопка «Надіслати нагадування зараз» / «Send reminder now».
+Усі адмінські й майстерські повідомлення приходять відвідувачу з рядком-позначкою (F-A9). Нагадування в демо приходять за реальним розкладом; щоб показати їх одразу, в S-ADM-BOOKING (лише demo) є кнопка «Надіслати нагадування зараз» / «Send reminder now». Приходить MSG-R24; тост — «Нагадування вже в чаті з ботом» / «The reminder is in your chat with the bot».
+
+Дайджест (MSG-M-DIGEST) у демо приходить лише тим, хто заходив у застосунок за останні 24 год.
+
+### F-D6. Звіт розробнику (MSG-REPORT)
+
+Щодня о 09:00 за Києвом на `DEV_TELEGRAM_ID`, за вчорашню добу. Рядок про пісочниці — лише в demo. Ліміти D1 рахуються за добу UTC.
+
+| Рядок | UA | EN |
+|---|---|---|
+| Заголовок | 📊 Slotiva, {date} | 📊 Slotiva, {date} |
+| Пісочниці | Нові пісочниці: {n} | New sandboxes: {n} |
+| Записи | Записи: {n} | Bookings: {n} |
+| Оплати | Оплати: {n} на {amount} | Payments: {n} for {amount} |
+| Помилки | Помилки: {n} | Errors: {n} |
+| Ліміти | D1: записано {written} з {written_max} ({written_pct}%), прочитано {read} з {read_max} ({read_pct}%) | D1: {written} of {written_max} rows written ({written_pct}%), {read} of {read_max} read ({read_pct}%) |
+| ↳ немає токена | D1: ліміти не підключено | D1: usage is not connected |
+| ↳ Cloudflare не відповів | D1: аналітика Cloudflare не відповіла | D1: Cloudflare analytics didn't respond |
 
 ## 6. Граничні випадки
 

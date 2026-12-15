@@ -234,6 +234,8 @@ export const bookings = sqliteTable(
     index("bookings_tenant_master_start_idx").on(t.tenantId, t.masterId, t.startAt),
     index("bookings_tenant_client_start_idx").on(t.tenantId, t.clientId, t.startAt),
     index("bookings_status_hold_idx").on(t.status, t.holdUntil),
+    // Partial: visits still to be completed, so that the every-minute auto-status does not read all the others.
+    index("bookings_confirmed_end_idx").on(t.endAt).where(sql`status = 'confirmed'`),
   ],
 );
 
@@ -333,6 +335,14 @@ export const botState = sqliteTable("bot_state", {
   awaiting: text("awaiting").$type<"review_comment">().notNull(),
   refId: text("ref_id"),
   expiresAt: integer("expires_at").notNull(),
+});
+
+/** One row per local day (DEFAULT_TIMEZONE) for the developer's report. Global: the whole deployment, no salon data. */
+export const dailyStats = sqliteTable("daily_stats", {
+  day: text("day").primaryKey(),
+  errors: integer("errors").notNull(),
+  /** When the report about this day was sent; null = not yet. */
+  reportedAt: integer("reported_at"),
 });
 
 export const demoOverrides = sqliteTable(

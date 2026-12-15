@@ -12,6 +12,7 @@ import type { Env } from "./env";
 import { payReturnPage } from "./pay/returnPage";
 import { payWebhook } from "./pay/webhook";
 import { runScheduled } from "./scheduler";
+import { saveErrors } from "./scheduler/errors";
 
 export const app = new Hono<{ Bindings: Env }>();
 
@@ -55,7 +56,14 @@ app.onError((err, c) => {
 });
 
 export default {
-  fetch: app.fetch,
+  async fetch(req, env, ctx) {
+    const res = await app.fetch(req, env, ctx);
+    ctx.waitUntil(saveErrors(env, clock.now()));
+    return res;
+  },
   // One cron `* * * * *` (docs/06-architecture.md §8.3).
-  scheduled: async (_event, env) => runScheduled(env, clock.now()),
+  async scheduled(_event, env) {
+    await runScheduled(env, clock.now());
+    await saveErrors(env, clock.now());
+  },
 } satisfies ExportedHandler<Env>;

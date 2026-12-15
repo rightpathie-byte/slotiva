@@ -71,6 +71,43 @@ export const uk = {
   "msg.declined.text": "На жаль, салон не зможе прийняти вас {date} о {time}. Оберіть інший час.",
   "msg.other-time": "Обрати інший час",
 
+  // Reminders (F-C4) and their buttons
+  "msg.r24.text": "⏰ Завтра о {time} — {services_short} у {salon_short}. Усе в силі?",
+  "msg.r24.confirm": "✅ Підтверджую",
+  "msg.r2.text": "Через 2 години чекаємо вас у {salon_short}: {services_short}, майстер {master}.",
+  "msg.reminder.reschedule": "Перенести",
+  "msg.reminder.cancel": "Скасувати",
+  "msg.reminder.thanks": "Дякуємо, чекаємо!",
+  "msg.cancel-ask.refund": "Передоплату {prepay} повернемо на картку.",
+  "msg.cancel-ask.late": "До візиту менше {N} год, тому передоплата {prepay} не повертається. Скасувати запис?",
+  "msg.cancel-ask.late-free": "До візиту менше {N} год. Скасувати запис? Будь ласка, наступного разу скасовуйте раніше.",
+
+  // Review (F-C6)
+  "msg.review.text": "Як вам візит до {master}? Оцініть від 1 до 5 — це допоможе нам ставати кращими.",
+  "msg.review.rate": "⭐ {n}",
+  "msg.review.thanks": "Дякуємо! Якщо хочете, напишіть пару слів для {master} у відповідь.",
+  "msg.review.sorry": "Шкода, що візит не був ідеальним. Розкажіть у відповідь, що сталося, — адміністратор прочитає особисто.",
+  "msg.review.skip": "Пропустити",
+  "msg.review.skipped": "Добре! Дякуємо за оцінку.",
+  "msg.review.comment-ok": "Дякуємо, передали!",
+
+  // The master's digest (§4)
+  "msg.m.digest.one": "📋 Завтра, {date}: {n} запис",
+  "msg.m.digest.few": "📋 Завтра, {date}: {n} записи",
+  "msg.m.digest.many": "📋 Завтра, {date}: {n} записів",
+  "msg.m.digest.line": "{time} — {client}, {services_short}",
+  "msg.m.digest.empty": "Завтра записів немає. Гарного вечора!",
+
+  // The developer's daily report (F-D6)
+  "msg.report.title": "📊 Slotiva, {date}",
+  "msg.report.sandboxes": "Нові пісочниці: {n}",
+  "msg.report.bookings": "Записи: {n}",
+  "msg.report.payments": "Оплати: {n} на {amount}",
+  "msg.report.errors": "Помилки: {n}",
+  "msg.report.d1": "D1: записано {written} з {written_max} ({written_pct}%), прочитано {read} з {read_max} ({read_pct}%)",
+  "msg.report.d1-off": "D1: ліміти не підключено",
+  "msg.report.d1-fail": "D1: аналітика Cloudflare не відповіла",
+
   // Online payment (F-C3, E5)
   "msg.pay-fail.text": "Оплата не пройшла — гроші не списано. Спробуйте ще раз або іншу картку. Час за вами ще {mm} хв.",
   "msg.pay-fail.retry": "💳 Спробувати ще раз",

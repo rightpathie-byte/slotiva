@@ -1,4 +1,4 @@
-// Inline buttons: «Про салон», «Хочу такого бота», language. Later stages add r:…, rv:…, adm:… here.
+// Inline buttons: «Про салон», «Хочу такого бота», language. The rest: admin, masterChanged, payments, reminders, review.
 import type { Bot } from "grammy";
 import { hoursSummary, localAddress } from "../../core/format";
 import { dataSourceFor } from "../../data/source";

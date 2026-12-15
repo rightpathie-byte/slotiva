@@ -221,6 +221,8 @@ export const uk = {
   "adm.b.cancel": "Скасувати",
   "adm.b.arrived": "Прийшов",
   "adm.b.no_show": "Не прийшов",
+  "adm.b.remind": "Надіслати нагадування зараз",
+  "t.adm.reminded": "Нагадування вже в чаті з ботом",
   "adm.b.approve": "Підтвердити",
   "adm.b.decline": "Відхилити",
   "adm.b.missing": "Цього запису вже немає.",

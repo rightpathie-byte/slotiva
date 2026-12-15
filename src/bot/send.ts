@@ -1,7 +1,7 @@
 // The ONE way the Worker sends messages to Telegram users (06-architecture §8.2).
 // - 403 (bot blocked / user deactivated) → users.bot_blocked = 1, no retries (E11, JB-06).
 // - 429 (flood limit) → wait retry_after and try once more if the wait is short; otherwise hand the wait back,
-//   so the job queue (stage 9) reschedules instead of holding the Worker.
+//   so the job queue reschedules instead of holding the Worker.
 import { GrammyError, type Api } from "grammy";
 import { logError } from "../core/log";
 import type { Db } from "../db/client";
@@ -16,6 +16,8 @@ export type SendResult =
   | { ok: true; messageId: number }
   | { ok: false; reason: "blocked" }
   | { ok: false; reason: "rate_limited"; retryAfterS: number }
+  /** Telegram itself failed (5xx): the message was not delivered, the job queue may try again. */
+  | { ok: false; reason: "unavailable" }
   | { ok: false; reason: "error" };
 
 export interface SendDeps {
@@ -48,7 +50,7 @@ export async function sendMessage(deps: SendDeps, chatId: number, text: string, 
         return { ok: false, reason: "rate_limited", retryAfterS };
       }
       logError("bot", e, { userId: chatId, kind: "sendMessage" });
-      return { ok: false, reason: "error" };
+      return { ok: false, reason: e instanceof GrammyError && e.error_code >= 500 ? "unavailable" : "error" };
     }
   }
 }

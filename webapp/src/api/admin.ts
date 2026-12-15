@@ -87,6 +87,15 @@ export function useBookingAction(as: "admin" | "master", ctx: { tz?: string; mas
   });
 }
 
+/** Demo only: the reminder comes to the chat at once. */
+export function useRemindNow() {
+  return useMutation({
+    mutationFn: (id: string) => post<{ ok: true }>(`/admin/bookings/${enc(id)}/remind-now`),
+    onSuccess: () => toast("success", t("t.adm.reminded")),
+    onError: (err) => staffErrorToast(err),
+  });
+}
+
 export interface NewBookingBody {
   client: { id: string } | { name: string; phone: string };
   services: string[];

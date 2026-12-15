@@ -239,7 +239,7 @@ S ≈ 1 сесія, M ≈ 1–2, L ≈ 2–3.
 
 **Файли.**
 - `src/core/demo/synthetic.ts`, доповнити `DemoSource` (синтетика, `demo_overrides`), ледаче скидання, `src/scheduler/jobs/demoCleanup.ts`
-- `src/api/demo.ts`, `POST /api/admin/bookings/:id/remind-now`
+- `src/api/demo.ts` (`remind-now` уже зроблено в етапі 9)
 - `webapp/src/components/RoleSwitcher.tsx`, демо-плашки, «Хочу такого бота», «Скинути демо»
 - Зміна ніші в налаштуваннях (рішення 68)
 - Глобальний денний ліміт пісочниць

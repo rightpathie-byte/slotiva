@@ -46,6 +46,11 @@ export function adminKeyboard(env: UrlEnv, lang: Lang): InlineKeyboard {
   return new InlineKeyboard().webApp(t(lang, "msg.start.admin"), webAppUrl(env, "/admin"));
 }
 
+/** «Відкрити» under the master's messages → their schedule. */
+export function masterOpenKeyboard(env: UrlEnv, lang: Lang): InlineKeyboard {
+  return new InlineKeyboard().webApp(t(lang, "msg.adm.open"), webAppUrl(env, "/master"));
+}
+
 /** Google Maps link: coordinates if known, else the address. */
 export function directionsUrl(tenant: Pick<Tenant, "lat" | "lng" | "address">): string | null {
   const query = tenant.lat !== null && tenant.lng !== null ? `${tenant.lat},${tenant.lng}` : tenant.address;
@@ -79,9 +84,39 @@ export function masterChangedKeyboard(env: UrlEnv, lang: Lang, bookingId: string
     .text(t(lang, "msg.master-changed.cancel"), `mc:ask:${bookingId}`);
 }
 
-/** D-CANCEL inside the message: «Скасувати запис» · «Залишити». */
-export function cancelAskKeyboard(lang: Lang, bookingId: string): InlineKeyboard {
-  return new InlineKeyboard().text(t(lang, "msg.cancel-ask.yes"), `mc:cancel:${bookingId}`).row().text(t(lang, "msg.cancel-ask.no"), `mc:back:${bookingId}`);
+/** D-CANCEL inside the message: «Скасувати запис» · «Залишити». `from`: which handler asked. */
+export function cancelAskKeyboard(lang: Lang, bookingId: string, from: "mc" | "r"): InlineKeyboard {
+  return new InlineKeyboard().text(t(lang, "msg.cancel-ask.yes"), from === "mc" ? `mc:cancel:${bookingId}` : `r:yes:${bookingId}`).row().text(t(lang, "msg.cancel-ask.no"), from === "mc" ? `mc:back:${bookingId}` : `r:back:${bookingId}`);
+}
+
+/**
+ * MSG-R24: «Підтверджую» · «Перенести»↗ · «Скасувати». MSG-R2: «Маршрут» · the same two.
+ * After the deadline the client can no longer move the visit: no «Перенести» (F-C4).
+ */
+export function reminderKeyboard(
+  env: UrlEnv,
+  lang: Lang,
+  tenant: Pick<Tenant, "lat" | "lng" | "address">,
+  b: { id: string; kind: "reminder24" | "reminder2"; canMove: boolean },
+): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  const maps = directionsUrl(tenant);
+  if (b.kind === "reminder24") kb.text(t(lang, "msg.r24.confirm"), `r:confirm:${b.id}`).row();
+  else if (maps) kb.url(t(lang, "msg.booked.directions"), maps).row();
+  if (b.canMove) kb.webApp(t(lang, "msg.reminder.reschedule"), webAppUrl(env, `/go/resch_${b.id}`));
+  return kb.text(t(lang, "msg.reminder.cancel"), `r:cancel:${b.id}`);
+}
+
+/** MSG-REVIEW: five ratings in one row. */
+export function reviewKeyboard(bookingId: string): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  for (let n = 1; n <= 5; n++) kb.text(t("uk", "msg.review.rate", { n }), `rv:${bookingId}:${n}`);
+  return kb;
+}
+
+/** «Записатися знову» → the same services and master, straight to the time (C-11). */
+export function rebookKeyboard(env: UrlEnv, lang: Lang, bookingId: string): InlineKeyboard {
+  return new InlineKeyboard().webApp(t(lang, "msg.cancelled.again"), webAppUrl(env, `/go/rebook_${bookingId}`));
 }
 
 /** MSG-LANG. */

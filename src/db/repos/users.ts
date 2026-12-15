@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import type { Lang } from "../../../shared/types";
 import type { Db } from "../client";
-import { users, type User } from "../schema";
+import { botState, users, type User } from "../schema";
 
 export interface TgProfile {
   tgId: number;
@@ -65,4 +65,18 @@ export async function setBotBlocked(db: Db, tgId: number, blocked: boolean): Pro
 /** The phone from the person's OWN shared contact (the caller checks contact.user_id == from.id). */
 export async function setUserPhone(db: Db, tgId: number, phone: string): Promise<void> {
   await db.update(users).set({ phone }).where(eq(users.tgId, tgId));
+}
+
+// ---------- what the bot waits for (bot_state) ----------
+
+/** The person's next text message is the comment to their review of `bookingId`. A newer review replaces an older one. */
+export async function awaitComment(db: Db, tgId: number, bookingId: string, expiresAt: number): Promise<void> {
+  const set = { awaiting: "review_comment" as const, refId: bookingId, expiresAt };
+  await db.insert(botState).values({ tgId, ...set }).onConflictDoUpdate({ target: botState.tgId, set });
+}
+
+/** Stops waiting. Returns the booking whose comment was awaited, or null (nothing, or too late). */
+export async function takeAwaited(db: Db, tgId: number, now: number): Promise<string | null> {
+  const row = await db.delete(botState).where(eq(botState.tgId, tgId)).returning().get();
+  return row && row.expiresAt > now ? row.refId : null;
 }

@@ -1,6 +1,6 @@
 // /start (+ deep links), /book, /my, /admin — docs/04-flows.md §1, F-C1.
 import type { Bot } from "grammy";
-import { formatDateShort, formatTime } from "../../core/format";
+import { formatDateShort, formatTime, servicesShort } from "../../core/format";
 import { bookingItemsFor, clientBookings } from "../../db/repos/bookings";
 import { findClientByTg } from "../../db/repos/clients";
 import type { Tenant } from "../../db/schema";
@@ -29,14 +29,11 @@ async function startBackText(ctx: BotContext, tenant: Tenant): Promise<string> {
   const next = client ? (await clientBookings(deps.db, tenant.id, client.id, "upcoming", deps.now, 1))[0] : undefined;
   if (next) {
     const items = (await bookingItemsFor(deps.db, tenant.id, [next.id])).get(next.id) ?? [];
-    const first = items[0];
-    const name = first ? (lang === "uk" ? first.nameUk : first.nameEn) : "";
-    const service = items.length > 1 ? `${name} +${items.length - 1}` : name;
     lines.push(
       t(lang, "msg.start-back.next", {
         date: formatDateShort(next.startAt, tenant.timezone, lang),
         time: formatTime(next.startAt, tenant.timezone, lang),
-        service_short: service,
+        service_short: servicesShort(items, lang),
       }),
     );
   }

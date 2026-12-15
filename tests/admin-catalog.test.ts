@@ -289,6 +289,7 @@ describe("AD-17: «Майстер не може працювати» (E2, F-A8)"
     const status = () => one<{ status: string }>("select status from bookings where id = ?", a.id).status;
     await press(BEN, `mc:cancel:${a.id}`); // someone else's booking
     await press(ANNA, `mc:ok:${a.id}`);
+    expect(String(defaultTelegram().calls.at(-1)!.body.text)).toMatch(/\n\n✅ Дякуємо, чекаємо!$/);
     await press(ANNA, `mc:ask:${a.id}`);
     expect(status()).toBe("confirmed");
     expect(defaultTelegram().calls.some((c) => c.method === "editMessageText" && c.body.text === "Скасувати запис на вт, 15 груд о 11:00?")).toBe(true);

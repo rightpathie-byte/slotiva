@@ -211,6 +211,8 @@ export const en: Record<TextKey, string> = {
   "adm.b.cancel": "Cancel",
   "adm.b.arrived": "Arrived",
   "adm.b.no_show": "No-show",
+  "adm.b.remind": "Send reminder now",
+  "t.adm.reminded": "The reminder is in your chat with the bot",
   "adm.b.approve": "Approve",
   "adm.b.decline": "Decline",
   "adm.b.missing": "This booking no longer exists.",

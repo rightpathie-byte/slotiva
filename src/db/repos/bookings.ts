@@ -1,5 +1,5 @@
 // Bookings: the conditional insert against double booking (06-architecture §9.3), reads for slots, schedule and stats.
-import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { TIME_HOLDING_STATUSES, type BookingSource, type BookingStatus, type PaymentMode } from "../../../shared/types";
 import { BOOKING_TIME_JOBS } from "../../core/jobs";
 import { newId } from "../../core/ids";
@@ -335,7 +335,7 @@ export async function rescheduleBooking(
   const bufferMs = opts.bufferMin * MINUTE_MS;
   const update = sql`
     update bookings set master_id = ${to.masterId}, start_at = ${to.startAt}, end_at = ${to.endAt},
-      cancel_deadline_at = ${to.cancelDeadlineAt}, version = version + 1, updated_at = ${opts.now}
+      cancel_deadline_at = ${to.cancelDeadlineAt}, client_confirmed_at = null, version = version + 1, updated_at = ${opts.now}
     where tenant_id = ${tenantId} and id = ${bookingId} and version = ${expectedVersion}
       and not exists (
         select 1 from bookings o
@@ -427,8 +427,21 @@ export async function markAttendance(
     statements.push(sql`update scheduled_jobs set status = 'cancelled'
       where tenant_id = ${tenantId} and ref_id = ${booking.id} and status = 'pending' and kind = 'review' and ${done}`);
   }
+  if (noShowDelta < 0) {
+    // «Не прийшов» was a mistake: the client is asked for a review after all.
+    statements.push(sql`update scheduled_jobs set status = 'pending'
+      where tenant_id = ${tenantId} and ref_id = ${booking.id} and status = 'cancelled' and kind = 'review' and ${done}`);
+  }
   const results = await rawBatch(db, statements);
   return (results[0]?.meta.changes ?? 0) > 0;
+}
+
+/** «Підтверджую» under the reminder (F-C4). The version stays: nothing the admin is editing has changed. */
+export async function confirmByClient(db: Db, tenantId: string, bookingId: string, now: number): Promise<void> {
+  await db
+    .update(bookings)
+    .set({ clientConfirmedAt: now })
+    .where(and(eq(bookings.tenantId, tenantId), eq(bookings.id, bookingId), isNull(bookings.clientConfirmedAt)));
 }
 
 export interface HistoryRow {

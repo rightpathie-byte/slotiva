@@ -44,6 +44,19 @@ export function formatTimeRange(startMs: number, endMs: number, tz: string, lang
 
 const NBSP = "\u00a0";
 
+/** «4 210» / «4,210». */
+export function formatCount(n: number, lang: Lang): string {
+  return new Intl.NumberFormat(lang === "uk" ? "uk-UA" : "en-US").format(n).replace(/\s/g, NBSP);
+}
+
+/** `{services_short}`: the first service and how many more: «Манікюр +1». */
+export function servicesShort(items: readonly { nameUk: string; nameEn: string }[], lang: Lang): string {
+  const first = items[0];
+  if (!first) return "";
+  const name = lang === "en" ? first.nameEn : first.nameUk;
+  return items.length > 1 ? `${name} +${items.length - 1}` : name;
+}
+
 /** `{price}`: «450 грн» · «1 100 грн» / «450 UAH» · «1,100 UAH». Kopiyky only when not whole. */
 export function formatPrice(minor: number, lang: Lang): string {
   const whole = minor % 100 === 0;

@@ -231,7 +231,7 @@ describe("POST /bot/webhook", () => {
       ["Freelancehunt", "https://freelancehunt.com/example"],
     ]);
 
-    const unknown = await send(callback(ANN, "r:confirm:xyz"));
+    const unknown = await send(callback(ANN, "old:button"));
     expect(unknown.map((c) => c.method)).toEqual(["answerCallbackQuery"]);
   });
 

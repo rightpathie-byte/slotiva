@@ -71,7 +71,7 @@ class Statement {
 class Harness {
   readonly sqlite = new DatabaseSync(":memory:");
   readonly written: WriteCounter = { total: 0, byTable: {} };
-  private readonly indexes = new Map<string, { partial: boolean; columns: string[]; where: string }[]>();
+  private readonly indexes = new Map<string, { onInsert: boolean; columns: string[]; where: string }[]>();
   private readonly changesStmt;
 
   constructor() {
@@ -89,21 +89,21 @@ class Harness {
 
   /**
    * D1 bills an index only when the write changes it: an UPDATE — the indexes over its SET columns (or, for a partial
-   * index, over the columns of its condition); an INSERT or DELETE — all but the partial ones (no new row fits ours).
+   * index, over the columns of its condition); an INSERT or DELETE — all of them except the one a new row never fits.
    */
   private touchedIndexes(table: string, sql: string): number {
     let list = this.indexes.get(table);
     if (!list) {
       const rows = this.sqlite.prepare(`select l.name, l.partial, m.sql from pragma_index_list('${table}') l left join sqlite_master m on m.name = l.name`).all() as { name: string; partial: number; sql: string | null }[];
       list = rows.map((r) => ({
-        partial: r.partial === 1,
+        onInsert: r.name !== "payments_refund_idx", // a new payment has no refund yet
         columns: (this.sqlite.prepare(`select name from pragma_index_info('${r.name}')`).all() as { name: string }[]).map((c) => c.name),
         where: /\bwhere\b([\s\S]*)$/i.exec(r.sql ?? "")?.[1] ?? "",
       }));
       this.indexes.set(table, list);
     }
     const set = /^\s*update\s+\S+\s+set\s+([\s\S]*?)(?:\bwhere\b|$)/i.exec(sql)?.[1];
-    if (set === undefined) return list.filter((i) => !i.partial).length;
+    if (set === undefined) return list.filter((i) => i.onInsert).length;
     const changed = [...set.matchAll(/(?:^|,)\s*"?(\w+)"?\s*=/g)].map((m) => m[1]!);
     return list.filter((i) => changed.some((c) => i.columns.includes(c) || new RegExp(`\\b${c}\\b`).test(i.where))).length;
   }

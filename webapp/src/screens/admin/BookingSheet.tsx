@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import type { AdminBookingCardDto, AdminMasterDto } from "../../../../shared/types";
 import { MINUTE_MS, utcToLocal } from "../../../../src/core/time";
 import { ApiError } from "../../api/client";
-import { useAdminCard, useBookingAction, type BookingAction } from "../../api/admin";
+import { useAdminCard, useBookingAction, useRemindNow, type BookingAction } from "../../api/admin";
+import { useMe } from "../../api/queries";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { ScreenError } from "../../components/QueryState";
@@ -97,6 +98,8 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
 
   const nameOf = (mid: string) => masters.find((m) => m.id === mid)?.name ?? "";
   const action = useBookingAction("admin", { tz, master: nameOf(masterId) });
+  const remind = useRemindNow();
+  const demo = useMe().data?.mode === "demo";
   const busy = action.isPending ? action.variables?.action : null;
   const run = (a: BookingAction, extra: { startAt?: number; master?: string } = {}, close = false) =>
     action.mutate({ id: b.id, action: a, version: b.version, ...extra }, { onSuccess: close ? onClose : undefined });
@@ -236,6 +239,11 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
             </Button>
           )}
         </div>
+      )}
+      {demo && future && !b.synthetic && b.status === "confirmed" && c.hasTelegram && (
+        <Button variant="soft" block loading={remind.isPending} onClick={() => remind.mutate(b.id)}>
+          {t("adm.b.remind")}
+        </Button>
       )}
       {started && <AttendanceButtons status={b.status} busy={busy} onMark={(a) => run(a)} />}
     </div>

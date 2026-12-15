@@ -1,5 +1,5 @@
 // Client reviews (C-10): one per booking.
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { newId } from "../../core/ids";
 import { inIds } from "../batch";
 import type { Db } from "../client";
@@ -22,6 +22,17 @@ export async function addReview(db: Db, tenantId: string, r: NewReview, now: num
     .returning({ id: reviews.id })
     .get();
   return row !== undefined;
+}
+
+/** The comment sent to the bot after the rating (F-C6). The rating, or null if there is nothing to comment on. */
+export async function addReviewComment(db: Db, tenantId: string, bookingId: string, comment: string): Promise<number | null> {
+  const row = await db
+    .update(reviews)
+    .set({ comment })
+    .where(and(eq(reviews.tenantId, tenantId), eq(reviews.bookingId, bookingId), isNull(reviews.comment)))
+    .returning({ rating: reviews.rating })
+    .get();
+  return row?.rating ?? null;
 }
 
 /** Which of these bookings already have a review. */

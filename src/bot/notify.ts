@@ -18,7 +18,7 @@ import { webAppUrl, type Env } from "../env";
 import { clock } from "../api/context";
 import { icsUrl } from "../api/dto";
 import { escapeHtml, t, type Lang } from "../texts/i18n";
-import { directionsUrl, masterChangedKeyboard } from "./keyboards";
+import { directionsUrl, masterChangedKeyboard, masterOpenKeyboard } from "./keyboards";
 import { sendMessage, type SendDeps } from "./send";
 
 export interface Moment {
@@ -158,7 +158,7 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
   const b = v.booking;
   const range = (lang: Lang) => formatTimeRange(b.startAt, b.endAt, tz, lang);
   const adminOpen = (lang: Lang) => new InlineKeyboard().webApp(t(lang, "msg.adm.open"), webAppUrl(env, `/admin/booking/${b.id}`));
-  const masterOpen = (lang: Lang) => new InlineKeyboard().webApp(t(lang, "msg.adm.open"), webAppUrl(env, "/master"));
+  const masterOpen = (lang: Lang) => masterOpenKeyboard(env, lang);
   const rebook = (lang: Lang, key: "msg.cancelled.again" | "msg.other-time") => new InlineKeyboard().webApp(t(lang, key), webAppUrl(env, `/go/rebook_${b.id}`));
 
   const booked: Outgoing = {
