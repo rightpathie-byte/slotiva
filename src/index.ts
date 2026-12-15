@@ -3,11 +3,13 @@
 import { Hono } from "hono";
 import { BotError, webhookCallback } from "grammy";
 import { api, handleApiError } from "./api";
+import { clock } from "./api/context";
 import { icsHandler } from "./api/ics";
 import { createBot } from "./bot";
 import { safeEqual } from "./core/crypto";
 import { logError } from "./core/log";
 import type { Env } from "./env";
+import { runScheduled } from "./scheduler";
 
 export const app = new Hono<{ Bindings: Env }>();
 
@@ -48,6 +50,6 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // One cron `* * * * *` (docs/06-architecture.md §8.3). Stage 1: nothing to do yet; the queue arrives in stage 9.
-  scheduled: async () => {},
+  // One cron `* * * * *` (docs/06-architecture.md §8.3).
+  scheduled: async (_event, env) => runScheduled(env, clock.now()),
 } satisfies ExportedHandler<Env>;

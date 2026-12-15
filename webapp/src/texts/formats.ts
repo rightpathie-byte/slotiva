@@ -27,3 +27,11 @@ export const TZ_CITY: Record<string, Record<Lang, string>> = {
   "Europe/Berlin": { uk: "Берліном", en: "Berlin" },
   "Europe/London": { uk: "Лондоном", en: "London" },
 };
+
+/** Time zones of the settings screen. */
+export const TZ_NAME: Record<string, Record<Lang, string>> = {
+  "Europe/Kyiv": { uk: "Київ", en: "Kyiv" },
+  "Europe/Warsaw": { uk: "Варшава", en: "Warsaw" },
+  "Europe/Berlin": { uk: "Берлін", en: "Berlin" },
+  "Europe/London": { uk: "Лондон", en: "London" },
+};

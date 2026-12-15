@@ -47,6 +47,8 @@
     "INITIAL_ADMIN_IDS": "",
     "PAYMENT_PROVIDER": "mono",
     "DEV_TELEGRAM_ID": "",
+    // Demo: the public spreadsheet with anonymised bookings (docs/10-setup.md §2, item 9). Empty = no export.
+    "DEMO_SHEET_ID": "1ps2kf4jcg3dpxr7vFI2J6RNc8YsnJ7kq7bQbSGDZrTg",
     // Tests only: fake Telegram server. Empty = https://api.telegram.org.
     "TELEGRAM_API_ROOT": ""
   },

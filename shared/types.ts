@@ -84,6 +84,7 @@ export const ERROR_CODES = [
   "HAS_BOOKINGS",
   "VERSION_CONFLICT",
   "PAYMENT_FAILED",
+  "SHEETS_NO_ACCESS",
   "RATE_LIMITED",
   "INTERNAL",
 ] as const;
@@ -556,4 +557,105 @@ export interface AdminClientCardDto {
   /** Newest first (≤ 50). */
   bookings: { id: string; startAt: number; status: BookingStatus; masterName: string; totalMinor: number; services: Localized[] }[];
   reviews: { id: string; rating: number; comment: string | null; createdAt: number; masterName: string }[];
+}
+
+// ── Statistics (A-09) ────────────────────────────────────────────────────────
+
+export const statsQuerySchema = z.object({ from: dateString, to: dateString });
+
+/** Percentages are whole numbers; null = nothing to count from. */
+export interface StatsFiguresDto {
+  bookings: number;
+  revenueMinor: number;
+  /** The part of the revenue paid online. */
+  paidMinor: number;
+  avgCheckMinor: number | null;
+  cancelPct: number | null;
+  noShowPct: number | null;
+  rating: number | null;
+}
+
+export interface StatsDto {
+  from: string;
+  to: string;
+  current: StatsFiguresDto;
+  /** The same figures of the period right before (the previous week, month or as many days). */
+  previous: StatsFiguresDto;
+  days: { date: string; count: number }[];
+  topServices: { id: string; name: Localized; count: number; pct: number }[];
+  masters: { id: string; name: string; loadPct: number }[];
+}
+
+// ── Salon settings screen (A-11) ─────────────────────────────────────────────
+
+/** Time zones offered in the settings. */
+export const TIMEZONES = ["Europe/Kyiv", "Europe/Warsaw", "Europe/Berlin", "Europe/London"] as const;
+
+const optionalText = (max: number) => z.string().trim().max(max).optional();
+
+/** Profile fields; an empty string clears an optional one. Only the changed fields are sent. */
+export const salonPatchSchema = z.strictObject({
+  name: z.string().trim().min(1).max(60).optional(),
+  descriptionUk: optionalText(500),
+  descriptionEn: optionalText(500),
+  address: optionalText(160),
+  addressEn: optionalText(160),
+  /** Both at once, or null = no point on the map. */
+  geo: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable().optional(),
+  phone: optionalText(24),
+  instagram: optionalText(120),
+  timezone: z.enum(TIMEZONES).optional(),
+  defaultLang: z.enum(LANGS).optional(),
+});
+
+/** Payment rules join in stage 8: until then a prepaid booking could not be paid (decision 68). */
+export const rulesPatchSchema = z.strictObject({
+  slotStepMin: settingsSchema.shape.slotStepMin.optional(),
+  bufferMin: settingsSchema.shape.bufferMin.optional(),
+  horizonDays: settingsSchema.shape.horizonDays.optional(),
+  minLeadMin: settingsSchema.shape.minLeadMin.optional(),
+  cancelDeadlineH: settingsSchema.shape.cancelDeadlineH.optional(),
+  manualApproval: settingsSchema.shape.manualApproval.optional(),
+  maxActive: settingsSchema.shape.maxActive.optional(),
+  prepayThreshold: settingsSchema.shape.prepayThreshold.optional(),
+});
+
+export const settingsPatchSchema = z.strictObject({
+  salon: salonPatchSchema.optional(),
+  rules: rulesPatchSchema.optional(),
+  theme: z.enum(THEMES).optional(),
+});
+export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
+
+export interface AdminSettingsDto {
+  salon: {
+    name: string;
+    descriptionUk: string;
+    descriptionEn: string;
+    address: string;
+    addressEn: string;
+    geo: { lat: number; lng: number } | null;
+    phone: string;
+    instagram: string;
+    timezone: string;
+    defaultLang: Lang;
+  };
+  rules: SalonSettings;
+  theme: ThemeId;
+  admins: { tgId: number; name: string; username: string | null }[];
+}
+
+// ── Google Sheets (A-10) ─────────────────────────────────────────────────────
+
+export const sheetsConnectSchema = z.object({ link: z.string().trim().min(1).max(300) });
+
+export interface SheetsDto {
+  /** Whom to share the spreadsheet with; null = the server has no Google key. */
+  serviceEmail: string | null;
+  /** The connected spreadsheet, null = not connected. */
+  url: string | null;
+  /** Demo: one spreadsheet shared by all sandboxes, names and phones hidden. It cannot be changed. */
+  shared: boolean;
+  /** Bookings whose last export failed. */
+  failing: number;
 }

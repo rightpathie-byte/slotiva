@@ -197,9 +197,9 @@ S ≈ 1 сесія, M ≈ 1–2, L ≈ 2–3.
 
 **Файли.**
 - `src/pay/{provider,mono,webhook,reconcile}.ts`, `src/core/crypto.ts` (`derToRawEcdsa`), `src/core/pricing.ts` (доповнити)
-- `src/scheduler/index.ts` — каркас черги `scheduled_jobs` (взяти з RPath) + завдання `expire_payment`
+- `src/scheduler/index.ts` — черга `scheduled_jobs` (каркас `queue.ts` є з етапу 7, поки лише `sheets_sync`) + завдання `expire_payment`
 - `POST /api/bookings/:id/pay`, `GET /api/bookings/:id/payment`, `GET /pay/return`
-- `webapp/src/screens/client/PayWait.tsx`, доповнити Confirm
+- `webapp/src/screens/client/PayWait.tsx`, доповнити Confirm; група «Оплата» в `screens/admin/Settings.tsx` (рішення 68)
 - `tests/payments.test.ts`
 
 **Автор робить руками:** `MONO_TOKEN` (тестовий) у `.dev.vars` і `wrangler secret put`.
@@ -218,7 +218,7 @@ S ≈ 1 сесія, M ≈ 1–2, L ≈ 2–3.
 **Читати:** `06-architecture.md` §8.3; `04-flows.md` F-C4, F-C6, MSG-M-DIGEST, E12–E14, E22; `08-quality.md` §2.5, §4 (моніторинг).
 
 **Файли.**
-- `src/scheduler/jobs/{reminder,review,digest,sheets,devReport,autoComplete}.ts`
+- `src/scheduler/jobs/{reminder,review,digest,devReport,autoComplete}.ts`
 - Створення/скасування завдань у `src/db/repos/bookings.ts` при записі, перенесенні, скасуванні
 - Обробка відповідей на нагадування й відгук у боті (`callbacks.ts`, `review.ts`, `bot_state`)
 - `tests/jobs.test.ts`
@@ -241,7 +241,7 @@ S ≈ 1 сесія, M ≈ 1–2, L ≈ 2–3.
 - `src/core/demo/synthetic.ts`, доповнити `DemoSource` (синтетика, `demo_overrides`), ледаче скидання, `src/scheduler/jobs/demoCleanup.ts`
 - `src/api/demo.ts`, `POST /api/admin/bookings/:id/remind-now`
 - `webapp/src/components/RoleSwitcher.tsx`, демо-плашки, «Хочу такого бота», «Скинути демо»
-- Анонімізований експорт у спільну демо-таблицю Sheets
+- Зміна ніші в налаштуваннях (рішення 68)
 - Глобальний денний ліміт пісочниць
 - `tests/demo.test.ts`
 

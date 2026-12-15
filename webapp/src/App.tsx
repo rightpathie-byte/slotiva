@@ -24,6 +24,9 @@ import { More } from "./screens/admin/More";
 import { NewBooking } from "./screens/admin/NewBooking";
 import { Schedule } from "./screens/admin/Schedule";
 import { Services as AdminServices } from "./screens/admin/Services";
+import { Settings } from "./screens/admin/Settings";
+import { SheetsConnect } from "./screens/admin/SheetsConnect";
+import { Stats } from "./screens/admin/Stats";
 import { Confirm } from "./screens/client/Confirm";
 import { Contact } from "./screens/client/Contact";
 import { Go } from "./screens/client/Go";
@@ -143,6 +146,21 @@ function Routes() {
       <Route path="/admin/more">
         <Staff role="admin">
           <More />
+        </Staff>
+      </Route>
+      <Route path="/admin/stats">
+        <Staff role="admin">
+          <Stats />
+        </Staff>
+      </Route>
+      <Route path="/admin/settings">
+        <Staff role="admin">
+          <Settings />
+        </Staff>
+      </Route>
+      <Route path="/admin/sheets">
+        <Staff role="admin">
+          <SheetsConnect />
         </Staff>
       </Route>
       <Route path="/admin/services">

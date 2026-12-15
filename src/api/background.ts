@@ -3,6 +3,7 @@
 import type { Context } from "hono";
 import { notify, type Actor, type NotifyEvent } from "../bot/notify";
 import { logError } from "../core/log";
+import { queueSheetSync } from "../scheduler/enqueue";
 import type { AppEnv } from "./context";
 
 export async function inBackground(c: Context, task: Promise<unknown>): Promise<void> {
@@ -33,4 +34,10 @@ export function notifyAllLater(c: Context<AppEnv>, events: readonly NotifyEvent[
 export function notifyLater(c: Context<AppEnv>, event: NotifyEvent, as: Actor["as"]): Promise<void> {
   const ctx = c.var.ctx;
   return inBackground(c, notify({ env: c.env, db: ctx.db, tenant: ctx.tenant, source: ctx.source }, event, { tgId: ctx.user.tgId, as }));
+}
+
+/** The booking changed → its spreadsheet row is written by the next cron run (A-10). */
+export function syncSheetLater(c: Context<AppEnv>, ...bookingIds: string[]): Promise<void> {
+  const { db, tenant, now } = c.var.ctx;
+  return inBackground(c, queueSheetSync({ env: c.env, db, tenant, now }, bookingIds));
 }

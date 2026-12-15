@@ -7,7 +7,7 @@ import { MINUTE_MS } from "../../core/time";
 import type { ScheduleBooking, StatsBooking, StatsReview, TimeWindow } from "../../data/types";
 import { chunk, inIds, rawBatch, rowsPerInsert, valuesList } from "../batch";
 import type { Db } from "../client";
-import { bookingItems, bookings, clients, reviews, type Booking, type BookingItem } from "../schema";
+import { bookingItems, bookings, clients, payments, reviews, type Booking, type BookingItem } from "../schema";
 import { guardedJobInserts, type PlannedJob } from "./jobs";
 
 const HOLDING = sql.raw(TIME_HOLDING_STATUSES.map((s) => `'${s}'`).join(", "));
@@ -192,21 +192,23 @@ export async function scheduleBookings(db: Db, tenantId: string, window: TimeWin
 /** Bookings and reviews in the window — raw inputs of core/stats (stage 7). One round trip. */
 export async function statsRows(db: Db, tenantId: string, window: TimeWindow): Promise<{ bookings: StatsBooking[]; reviews: StatsReview[] }> {
   const inWindow = and(eq(bookings.tenantId, tenantId), gte(bookings.startAt, window.from), lt(bookings.startAt, window.to));
-  const [rows, items, revs] = await db.batch([
+  const [rows, items, revs, paid] = await db.batch([
     db
       .select({
         id: bookings.id,
         masterId: bookings.masterId,
         clientId: bookings.clientId,
         startAt: bookings.startAt,
+        endAt: bookings.endAt,
         status: bookings.status,
+        holdUntil: bookings.holdUntil,
         source: bookings.source,
         totalMinor: bookings.totalMinor,
       })
       .from(bookings)
       .where(inWindow),
     db
-      .select({ bookingId: bookingItems.bookingId, serviceId: bookingItems.serviceId })
+      .select({ bookingId: bookingItems.bookingId, serviceId: bookingItems.serviceId, nameUk: bookingItems.nameUk, nameEn: bookingItems.nameEn })
       .from(bookingItems)
       .innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
       .where(inWindow),
@@ -214,11 +216,22 @@ export async function statsRows(db: Db, tenantId: string, window: TimeWindow): P
       .select({ masterId: reviews.masterId, rating: reviews.rating, createdAt: reviews.createdAt })
       .from(reviews)
       .where(and(eq(reviews.tenantId, tenantId), gte(reviews.createdAt, window.from), lt(reviews.createdAt, window.to))),
+    db
+      .select({ bookingId: payments.bookingId, minor: sql<number>`sum(${payments.amountMinor} - ${payments.refundedMinor})` })
+      .from(payments)
+      .innerJoin(bookings, eq(bookings.id, payments.bookingId))
+      .where(and(inWindow, eq(payments.status, "success")))
+      .groupBy(payments.bookingId),
   ]);
-  const servicesOf = new Map<string, string[]>();
-  for (const i of items) servicesOf.set(i.bookingId, [...(servicesOf.get(i.bookingId) ?? []), i.serviceId]);
+  const servicesOf = new Map<string, StatsBooking["services"]>();
+  for (const i of items) {
+    const list = servicesOf.get(i.bookingId) ?? [];
+    list.push({ id: i.serviceId, name: { uk: i.nameUk, en: i.nameEn } });
+    servicesOf.set(i.bookingId, list);
+  }
+  const paidOf = new Map(paid.map((p) => [p.bookingId, Number(p.minor)]));
   return {
-    bookings: rows.map((r) => ({ ...r, synthetic: false, serviceIds: servicesOf.get(r.id) ?? [] })),
+    bookings: rows.map((r) => ({ ...r, synthetic: false, paidMinor: paidOf.get(r.id) ?? 0, services: servicesOf.get(r.id) ?? [] })),
     reviews: revs,
   };
 }

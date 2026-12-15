@@ -1,10 +1,8 @@
 // S-HOME (artboard B): cover 184 → salon card at −40 → ticket of the nearest booking → «repeat last visit» →
-// 2×2 category tiles → «Записатися» above the tab bar. Demo: style capsule on the cover (temporary, until stage 10).
-import { ArrowRight, Check, ChevronDown, MapPin, RotateCcw, Star } from "lucide-react";
+// 2×2 category tiles → «Записатися» above the tab bar.
+import { ArrowRight, MapPin, RotateCcw, Star } from "lucide-react";
 import { useEffect, useState } from "react";
-import { THEMES, type ThemeId } from "../../../../shared/types";
 import { useMe, useMyBookings, useSalon } from "../../api/queries";
-import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { iconFor } from "../../components/icons";
 import { Dock } from "../../components/Dock";
@@ -20,8 +18,6 @@ import { dateShort, price, rating, time } from "../../lib/format";
 import { forward } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
 import { useT } from "../../texts";
-import { currentTheme, setThemeOverride } from "../../theme/applyTelegramTheme";
-import { useThemeId } from "../../theme/useTheme";
 import { startRebook, startReschedule } from "./MyBookings";
 
 export function Home() {
@@ -30,8 +26,6 @@ export function Home() {
   const me = useMe();
   const upcoming = useMyBookings("upcoming");
   const past = useMyBookings("past");
-  const [styleOpen, setStyleOpen] = useState(false);
-  const theme = useThemeId();
   // E8: an unfinished booking (≤ 30 min) is offered here, never opened by itself (decision #51).
   const [resume, setResume] = useState<Draft | null>(null);
   useEffect(() => {
@@ -75,16 +69,6 @@ export function Home() {
           <div className={`absolute inset-0 flex items-center justify-center rounded-b-[28px] bg-[var(--cover)] text-cover-text ${s ? "" : "skeleton"}`}>
             {s && <span className="t-title px-6 text-center">{s.name}</span>}
           </div>
-        )}
-        {me.data?.mode === "demo" && (
-          <button
-            type="button"
-            onClick={() => setStyleOpen(true)}
-            className="pressable absolute left-4 top-[calc(12px+var(--safe-top))] flex h-8 items-center gap-1.5 rounded-full bg-cover-chip px-3 t-footnote font-semibold text-text"
-          >
-            {t("s.home.style", { theme: t(`theme.${theme}`) })}
-            <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
-          </button>
         )}
       </div>
 
@@ -194,26 +178,6 @@ export function Home() {
       </div>
       </Dock>
       <TabBar />
-
-      <BottomSheet open={styleOpen} onClose={() => setStyleOpen(false)} title={t("s.home.style_title")}>
-        <div className="flex flex-col gap-2">
-          {THEMES.map((id: ThemeId) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                haptic.medium();
-                setThemeOverride(id === me.data?.salon.theme ? null : id);
-                setStyleOpen(false);
-              }}
-              className="pressable flex h-14 items-center justify-between rounded-md border border-border px-4 t-body font-semibold"
-            >
-              {t(`theme.${id}`)}
-              {currentTheme() === id && <Check size={20} className="text-accent" aria-hidden="true" />}
-            </button>
-          ))}
-        </div>
-      </BottomSheet>
     </Screen>
   );
 }

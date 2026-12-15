@@ -81,6 +81,28 @@ export async function updateTenantSettings(db: Db, tenantId: string, settings: S
   await db.update(tenants).set({ settings: JSON.stringify(settings) }).where(eq(tenants.id, tenantId));
 }
 
+export type TenantPatch = Partial<
+  Pick<Tenant, "name" | "descriptionUk" | "descriptionEn" | "address" | "addressEn" | "lat" | "lng" | "phone" | "instagram" | "timezone" | "defaultLang" | "theme" | "sheetsId">
+>;
+
+/** Changes the given columns and merges `rules` into the settings JSON in one statement (no read-modify-write). */
+export async function patchTenant(db: Db, tenantId: string, patch: TenantPatch, rules: Partial<Omit<SalonSettings, "payment">> = {}): Promise<void> {
+  const set = { ...patch, ...(Object.keys(rules).length > 0 ? { settings: sql<string>`json_patch(${tenants.settings}, ${JSON.stringify(rules)})` } : {}) };
+  if (Object.keys(set).length === 0) return;
+  await db.update(tenants).set(set).where(eq(tenants.id, tenantId));
+}
+
+/** People with the admin role, for the settings screen. */
+export async function adminsOf(db: Db, tenantId: string): Promise<{ tgId: number; name: string; username: string | null }[]> {
+  const rows = await db
+    .select({ tgId: users.tgId, first: users.firstName, last: users.lastName, username: users.username })
+    .from(memberships)
+    .innerJoin(users, eq(users.tgId, memberships.tgId))
+    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.role, "admin")))
+    .all();
+  return rows.map((r) => ({ tgId: r.tgId, name: [r.first, r.last].filter(Boolean).join(" "), username: r.username }));
+}
+
 export async function addMembership(db: Db, tenantId: string, tgId: number, role: Role, masterId: string | null = null): Promise<void> {
   await db
     .insert(memberships)

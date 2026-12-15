@@ -1,12 +1,13 @@
 // Applies theme + light/dark mode to <html> and paints Telegram's chrome in the token colors.
 // The theme comes from the salon (/api/me → salon.theme); the last one is cached in localStorage so the
-// next start paints the right colors before the network answers. In demo a local style override wins.
+// next start paints the right colors before the network answers.
 import { THEMES, type ThemeId } from "../../../shared/types";
 import { colorScheme, paintTelegramChrome } from "../lib/telegram";
 import { loadThemeFonts } from "./fonts";
 
 const CACHE_KEY = "slotiva.theme";
-const OVERRIDE_KEY = "slotiva.themeOverride";
+/** The demo style switcher of stages 5–6 kept its choice here; the salon setting replaced it. */
+const OLD_OVERRIDE_KEY = "slotiva.themeOverride";
 
 const isTheme = (v: unknown): v is ThemeId => typeof v === "string" && (THEMES as readonly string[]).includes(v);
 
@@ -31,9 +32,11 @@ function write(key: string, v: ThemeId | null): void {
 let salonTheme: ThemeId = read(CACHE_KEY) ?? "powder";
 const listeners = new Set<() => void>();
 
-/** The theme on screen now: demo override, else the salon's. */
+write(OLD_OVERRIDE_KEY, null);
+
+/** The theme on screen now. */
 export function currentTheme(): ThemeId {
-  return read(OVERRIDE_KEY) ?? salonTheme;
+  return salonTheme;
 }
 
 /** Reads a resolved CSS custom property as a #rrggbb color (Telegram needs hex). */
@@ -68,17 +71,11 @@ export function applyTheme(): void {
   if (changed) listeners.forEach((l) => l());
 }
 
-/** Called when /api/me answers: remembers the salon theme and repaints if it differs. */
+/** The salon theme came from /api/me or was picked in the settings: remembers it and cross-fades (≤ 250 ms). */
 export function setSalonTheme(theme: ThemeId): void {
   if (theme === salonTheme) return;
   salonTheme = theme;
   write(CACHE_KEY, theme);
-  applyTheme();
-}
-
-/** Demo-only local style switch (temporary until the role switcher of stage 10). */
-export function setThemeOverride(theme: ThemeId | null): void {
-  write(OVERRIDE_KEY, theme);
   const root = document.documentElement;
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     root.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });

@@ -19,6 +19,7 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   HAS_BOOKINGS: 409,
   VERSION_CONFLICT: 409,
   PAYMENT_FAILED: 502,
+  SHEETS_NO_ACCESS: 422,
   RATE_LIMITED: 429,
   INTERNAL: 500,
 };

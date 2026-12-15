@@ -7,6 +7,7 @@ import { bookingItemsFor, getBooking } from "../db/repos/bookings";
 import { clientRow } from "../db/repos/clients";
 import { markVisit, syntheticBooking } from "./admin/actions";
 import { adminBookingDto, bookingRowDto } from "./admin/dto";
+import { syncSheetLater } from "./background";
 import { readJson, readQuery } from "./client";
 import type { AppEnv } from "./context";
 import { fail } from "./errors";
@@ -39,6 +40,7 @@ for (const mark of ["arrived", "no-show"] as const) {
     const id = c.req.param("id");
     const { version } = await readJson(c, versionSchema);
     const res = await markVisit(ctx, id, mark, version, masterId);
+    await syncSheetLater(c, id);
     const syn = await syntheticBooking(ctx, id);
     if (syn) return c.json({ booking: adminBookingDto(syn), noShows: null });
     const b = await getBooking(ctx.db, ctx.tenant.id, id);

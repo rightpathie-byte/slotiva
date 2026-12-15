@@ -310,7 +310,7 @@ idx (status, created_at) — звірка.
 | `POST /api/admin/clients/:id/{block\|unblock\|reset-counters}` | |
 | `GET/PATCH /api/admin/settings` | Профіль салону, правила, тема |
 | `POST /api/admin/admins/invite` | `inv_a_<token>` |
-| `POST /api/admin/sheets/connect` · `GET /api/admin/sheets` | Google Sheets |
+| `POST /api/admin/sheets/connect` · `GET /api/admin/sheets` | Google Sheets: `{link}` → перевірка доступу (`422 SHEETS_NO_ACCESS`); у демо — `403` |
 
 ### 7.4 Майстер (`role=master`)
 
@@ -351,9 +351,9 @@ idx (status, created_at) — звірка.
 | Автостатус `completed` (через 1 год після кінця, не no_show) | щохвилини | одним UPDATE |
 | Прибирання неактивних пісочниць | 04:00 за Києвом | ≤ 200 рядків |
 
-**Коли створюються завдання:** при записі — `reminder24` (якщо до візиту > 24 год), `reminder2` (якщо > 2 год), `review` (кінець + 2 год), `expire_payment` (якщо оплата), `sheets_sync`. При перенесенні — старі `cancelled`, нові створюються. При скасуванні — усі `cancelled`. `digest` — щодня на `digestTime` для кожного майстра з прив'язаним Telegram.
+**Коли створюються завдання:** при записі — `reminder24` (якщо до візиту > 24 год), `reminder2` (якщо > 2 год), `review` (кінець + 2 год), `expire_payment` (якщо оплата), `sheets_sync`. При перенесенні — старі `cancelled`, нові створюються. При скасуванні — усі `cancelled`, крім `sheets_sync`: після кожної зміни запису він планується заново на «зараз» (лише якщо підключено таблицю). `digest` — щодня на `digestTime` для кожного майстра з прив'язаним Telegram.
 
-**Ідемпотентність:** завдання беруться через `UPDATE … SET status='done' WHERE id=? AND status='pending'` і надсилаються лише якщо `changes = 1`; unique(kind, ref_id) не дає дублів. Запізнення нагадування ≤ 1–2 хв.
+**Ідемпотентність:** завдання беруться через `UPDATE … SET status='done' WHERE id=? AND status='pending'` і надсилаються лише якщо `changes = 1`; unique(kind, ref_id) не дає дублів. Виняток — `sheets_sync`: його повтор безпечний, тому завдання «орендується» (`run_at` +5 хв, статус лишається `pending`) і стає `done` після успіху; якщо Worker обірветься, експорт не загубиться. Запізнення нагадування ≤ 1–2 хв.
 
 ## 9. Розрахунок вільних слотів (`core/slots.ts`)
 
@@ -437,7 +437,7 @@ INSERT INTO scheduled_jobs (...) SELECT ... WHERE EXISTS (SELECT 1 FROM bookings
 
 ## 11. Інтеграції
 
-**Google Sheets (A-10).** Сервісний акаунт: `GOOGLE_SA_EMAIL` + `GOOGLE_SA_KEY` (PKCS8) у секретах. JWT RS256 підписується WebCrypto, access token кешується в Cache API на 50 хв. Експорт — завдання `sheets_sync` у cron (не в запиті користувача): `values.update` рядка за ID запису або `values.append`. Помилка → `attempts+1`, повтор із затримкою 1/5/30 хв, після 5 невдач — `MSG-ADM-SHEETS-FAIL`. У демо експорт іде в одну спільну демо-таблицю з анонімізованими даними («Клієнт #4821», телефон замаскований) — без справжніх імен відвідувачів.
+**Google Sheets (A-10).** Сервісний акаунт: `GOOGLE_SA_EMAIL` + `GOOGLE_SA_KEY` (PKCS8) у секретах. JWT RS256 підписується WebCrypto, access token кешується в Cache API на 50 хв. Експорт — завдання `sheets_sync` у cron (не в запиті користувача), до 16 записів за раз чотирма запитами: ID з колонки A → `values:batchUpdate` наявних рядків → `sheetId` аркуша → `appendCells` нових (не `values:append`: він пропускає приховану колонку ID і зсуває рядок), на аркуш «Slotiva». Помилка → `attempts+1`, повтор через 1/5/30/30 хв, після 5 невдач — одне `MSG-ADM-SHEETS-FAIL` і повтори щогодини добу (рішення 71). У демо експорт іде в одну спільну демо-таблицю з анонімізованими даними («Клієнт #4821», телефон замаскований, назви — з пресету) — без справжніх імен відвідувачів.
 
 **Платежі** — інтерфейс `PaymentProvider` у `src/pay/provider.ts`, реалізація для mono; повністю — `07-payments.md`.
 
@@ -458,7 +458,9 @@ INSERT INTO scheduled_jobs (...) SELECT ... WHERE EXISTS (SELECT 1 FROM bookings
 | `WEBHOOK_SECRET` | secret | випадковий рядок |
 | `MONO_TOKEN` | secret | тестовий у демо |
 | `LINK_SECRET` | secret | HMAC для `.ics` і запрошень |
-| `GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY` | secret | для Sheets |
+| `DEMO_SHEET_ID` | var | demo: ID спільної таблиці з анонімними записами; порожньо = без експорту |
+| `GOOGLE_SA_KEY` | secret | для Sheets: увесь JSON-файл ключа сервісного акаунта (або лише `private_key`) |
+| `GOOGLE_SA_EMAIL` | secret | лише якщо в `GOOGLE_SA_KEY` сам `private_key` |
 
 Локально — `.dev.vars` (у `.gitignore`), приклад — `.dev.vars.example` без значень.
 

@@ -2,5 +2,7 @@
 BOT_TOKEN=
 WEBHOOK_SECRET=
 LINK_SECRET=
+# Google Sheets export (optional locally): the service account JSON key in one line, in single quotes.
+GOOGLE_SA_KEY=
 # For `npm run setup:bot`: the deployed Worker address, e.g. https://slotiva.<subdomain>.workers.dev
 PUBLIC_URL=

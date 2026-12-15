@@ -45,3 +45,27 @@ export function rescheduleJob(db: Db, tenantId: string, kind: JobKind, refId: st
 export async function jobsForRef(db: Db, tenantId: string, refId: string): Promise<ScheduledJob[]> {
   return db.select().from(scheduledJobs).where(and(eq(scheduledJobs.tenantId, tenantId), eq(scheduledJobs.refId, refId))).all();
 }
+
+/** Plans the job for right now; an existing one (done, failed, waiting for a retry) starts again. */
+export async function planJobNow(db: Db, tenantId: string, kind: JobKind, refId: string, now: number): Promise<void> {
+  await db
+    .insert(scheduledJobs)
+    .values({ id: newId(), tenantId, kind, refId, runAt: now, status: "pending", attempts: 0 })
+    .onConflictDoUpdate({ target: [scheduledJobs.kind, scheduledJobs.refId], set: { runAt: now, status: "pending", attempts: 0 } });
+}
+
+/** Jobs of this kind whose last try failed. */
+export async function failingJobs(db: Db, tenantId: string, kind: JobKind): Promise<number> {
+  const row = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(scheduledJobs)
+    .where(
+      and(
+        eq(scheduledJobs.tenantId, tenantId),
+        eq(scheduledJobs.kind, kind),
+        sql`${scheduledJobs.status} in ('pending', 'failed') and ${scheduledJobs.attempts} > 0`,
+      ),
+    )
+    .get();
+  return row?.n ?? 0;
+}

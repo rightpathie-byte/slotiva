@@ -25,7 +25,7 @@ import { bookableDays, daySlots, loadBusy, nearestSlots, partOfDay, slotRequest,
 import { cancelClientBooking, createClientBooking, rescheduleClientBooking, reviewClientBooking } from "./bookings";
 import type { ApiCtx, AppEnv } from "./context";
 import { bookingDto, icsUrl, meDto, salonDto } from "./dto";
-import { notifyLater } from "./background";
+import { notifyLater, syncSheetLater } from "./background";
 import { fail, validationDetails } from "./errors";
 import { rateLimit } from "./rateLimit";
 
@@ -152,6 +152,7 @@ clientRoutes.post("/bookings", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
   const body = await readJson(c, createBookingSchema);
   const { booking, created } = await createClientBooking(ctx, body);
+  if (created) await syncSheetLater(c, booking.id);
   if (created) await notifyLater(c, { kind: "created", booking }, "client");
   // Online payment (invoice) arrives in stage 8; until then `payment` is null.
   return c.json({ booking: await oneBookingDto(c, ctx, booking), payment: null }, created ? 201 : 200);
@@ -169,6 +170,7 @@ clientRoutes.post("/bookings/:id/reschedule", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
   const body = await readJson(c, rescheduleSchema);
   const { booking, before } = await rescheduleClientBooking(ctx, c.req.param("id"), body);
+  await syncSheetLater(c, booking.id);
   await notifyLater(c, { kind: "rescheduled", booking, before }, "client");
   return c.json({ booking: await oneBookingDto(c, ctx, booking) });
 });
@@ -176,6 +178,7 @@ clientRoutes.post("/bookings/:id/reschedule", rateLimit("write"), async (c) => {
 clientRoutes.post("/bookings/:id/cancel", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
   const res = await cancelClientBooking(ctx, c.req.param("id"));
+  if (res.changed) await syncSheetLater(c, res.booking.id);
   if (res.changed) await notifyLater(c, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, "client");
   return c.json({ booking: await oneBookingDto(c, ctx, res.booking), late: res.late, refundMinor: res.refundMinor });
 });

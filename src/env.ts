@@ -20,6 +20,8 @@ export interface Env {
   INITIAL_ADMIN_IDS: string;
   PAYMENT_PROVIDER: string;
   DEV_TELEGRAM_ID: string;
+  /** Demo: the one spreadsheet all sandboxes export to, names hidden (decision 34). Empty = no export. */
+  DEMO_SHEET_ID?: string;
   /** Tests only: fake Telegram server. Empty = https://api.telegram.org. */
   TELEGRAM_API_ROOT: string;
 
@@ -28,6 +30,9 @@ export interface Env {
   WEBHOOK_SECRET: string;
   /** HMAC key of the "Add to calendar" links (.ics). Without it the links are not offered. */
   LINK_SECRET?: string;
+  /** Google service account: the whole JSON key file, or only its private_key (then the e-mail goes separately). */
+  GOOGLE_SA_KEY?: string;
+  GOOGLE_SA_EMAIL?: string;
 }
 
 /** Mini App address; `path` is a hash route such as "/my". */

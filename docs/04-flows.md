@@ -577,15 +577,132 @@
 
 **S-ADM-STATS**: період «Тиждень · Місяць · Свій» / «Week · Month · Custom». Картки з дельтою до попереднього періоду («+12% до минулого тижня» / «+12% vs last week»): Записи · Дохід · Середній чек · Скасування · Неявки · Рейтинг. Далі: графік записів по днях, «Топ послуг», «Завантаженість майстрів» (у %). Порожній період: «За цей період записів не було.» / «No bookings in this period.».
 
+**Підписи** (`webapp/src/texts`):
+
+| Ключ | UA | EN |
+|---|---|---|
+| `adm.tab.stats` | Статистика | Stats |
+| `adm.st.week` | Тиждень | Week |
+| `adm.st.month` | Місяць | Month |
+| `adm.st.custom` | Свій | Custom |
+| `adm.st.bad` | Оберіть період до 62 днів. | Pick a period of up to 62 days. |
+| `adm.st.empty` | За цей період записів не було. | No bookings in this period. |
+| `adm.st.revenue` | Дохід | Revenue |
+| `adm.st.revenue_note` | Проведені й заплановані візити, оплата на місці | Completed and planned visits, paid at the salon |
+| `adm.st.revenue_split` | Онлайн {paid} · на місці {due} | Online {paid} · at the salon {due} |
+| `adm.st.vs_week` | до минулого тижня | vs last week |
+| `adm.st.vs_month` | до минулого місяця | vs last month |
+| `adm.st.vs_prev` | до попереднього періоду | vs previous period |
+| `adm.st.was` | було {value} | was {value} |
+| `adm.st.per_day` | Записи за днями | Bookings per day |
+| `adm.st.bookings` | Записи | Bookings |
+| `adm.st.avg` | Середній чек | Average check |
+| `adm.st.cancelled` | Скасування | Cancellations |
+| `adm.st.no_shows` | Неявки | No-shows |
+| `adm.st.rating` | Рейтинг | Rating |
+| `adm.st.load` | Завантаженість майстрів | Team load |
+| `adm.st.top` | Топ послуг | Top services |
+
 ### F-A11. Google Sheets (A-10)
 
-«Ще → Google Sheets»: крок 1 «Створіть таблицю й надайте доступ редактора для {service_email}» `[Скопіювати адресу]`; крок 2 «Вставте посилання на таблицю»; `[Перевірити й підключити]` → «Підключено. Нові й змінені записи з'являтимуться за хвилину.» / помилка «Немає доступу до таблиці. Перевірте, чи надали доступ редактора для {service_email}.». Колонки: ID · Створено · Дата · Час · Клієнт · Телефон · Послуги · Майстер · Сума · Оплачено · Статус · Джерело.
+«Ще → Google Sheets»: крок 1 «Створіть таблицю й надайте доступ редактора для {service_email}» `[Скопіювати адресу]`; крок 2 «Вставте посилання на таблицю»; `[Перевірити й підключити]` → «Підключено. Нові й змінені записи з'являтимуться за хвилину.» / помилка «Немає доступу до таблиці. Перевірте, чи надали доступ редактора для {service_email}.». Колонки: ID (прихована) · Дата · Час · Клієнт · Послуги · Майстер · Статус · Сума · Оплачено · Телефон · Джерело · Створено.
+
+У демо замість кроків — «У демо записи потрапляють у спільну таблицю за хвилину. Імена й телефони приховано.» і `[Відкрити таблицю]` (рішення 72).
+
+**Підписи** (`webapp/src/texts`):
+
+| Ключ | UA | EN |
+|---|---|---|
+| `adm.sh.title` | Google Sheets | Google Sheets |
+| `adm.sh.step1` | Створіть таблицю й надайте доступ редактора для {service_email} | Create a spreadsheet and give editor access to {service_email} |
+| `adm.sh.copy` | Скопіювати адресу | Copy address |
+| `adm.sh.step2` | Вставте посилання на таблицю | Paste the spreadsheet link |
+| `adm.sh.connect` | Перевірити й підключити | Check and connect |
+| `adm.sh.connected` | Підключено. Нові й змінені записи з'являтимуться за хвилину. | Connected. New and changed bookings will appear within a minute. |
+| `adm.sh.no_access` | Немає доступу до таблиці. Перевірте, чи надали доступ редактора для {service_email}. | No access to the spreadsheet. Check that {service_email} has editor access. |
+| `adm.sh.bad_link` | Це не схоже на посилання Google Sheets. | This doesn't look like a Google Sheets link. |
+| `adm.sh.demo` | У демо записи потрапляють у спільну таблицю за хвилину. Імена й телефони приховано. | In the demo, bookings appear in a shared spreadsheet within a minute. Names and phones are hidden. |
+| `adm.sh.failing` | Останнє оновлення таблиці не вдалося. Спробуємо ще раз автоматично. | The last spreadsheet update failed. We'll retry automatically. |
+| `adm.sh.open` | Відкрити таблицю | Open spreadsheet |
+| `adm.sh.change` | Підключити іншу таблицю | Connect another spreadsheet |
+| `adm.sh.off` | Експорт у таблицю ще не ввімкнено. | Spreadsheet export is not enabled yet. |
+
+**Вміст таблиці** (`src/texts`):
+
+| Ключ | UA | EN |
+|---|---|---|
+| `sheet.col.id` | ID | ID |
+| `sheet.col.created` | Створено | Created |
+| `sheet.col.date` | Дата | Date |
+| `sheet.col.time` | Час | Time |
+| `sheet.col.client` | Клієнт | Client |
+| `sheet.col.phone` | Телефон | Phone |
+| `sheet.col.services` | Послуги | Services |
+| `sheet.col.master` | Майстер | Master |
+| `sheet.col.total` | Сума, грн | Total, UAH |
+| `sheet.col.paid` | Оплачено, грн | Paid, UAH |
+| `sheet.col.status` | Статус | Status |
+| `sheet.col.source` | Джерело | Source |
+| `sheet.status.pending_payment` | Очікує оплати | Awaiting payment |
+| `sheet.status.pending_approval` | Очікує підтвердження | Awaiting approval |
+| `sheet.status.confirmed` | Підтверджено | Confirmed |
+| `sheet.status.completed` | Відбувся | Completed |
+| `sheet.status.no_show` | Неявка | No-show |
+| `sheet.status.cancelled_client` | Скасував клієнт | Cancelled by client |
+| `sheet.status.cancelled_salon` | Скасував салон | Cancelled by salon |
+| `sheet.status.expired` | Не оплачено вчасно | Not paid in time |
+| `sheet.source.telegram` | Telegram | Telegram |
+| `sheet.source.phone` | Телефон | Phone |
+| `sheet.anonymous` | Клієнт #{n} | Client #{n} |
+| `sheet.service` | Послуга | Service |
+| `sheet.master` | Майстер | Master |
 
 ### F-A12. Налаштування (A-11) і клієнти (A-12)
 
-Налаштування — групи: «Салон» (назва, опис, адреса, координати, телефон, Instagram, часовий пояс, мова), «Запис» (крок слотів, буфер, горизонт, мінімальний час до запису, ручне підтвердження), «Скасування» (дедлайн N год), «Оплата» (режим, сума або %), «Захист від неявок» (ліміт майбутніх записів, поріг для передоплати), «Адміни» (`[Запросити адміна]`), «Ніша» (лише demo). Кожна зміна зберігається одразу з тостом «Збережено» / «Saved».
+Налаштування — групи: «Салон» (назва, опис, адреса, координати, телефон, Instagram, часовий пояс, мова Google-таблиці — лише production), «Мова застосунку» (особиста, для самого адміна), «Запис» (крок слотів, буфер, горизонт, мінімальний час до запису, ручне підтвердження), «Скасування» (дедлайн N год), «Оплата» (режим, сума або %; з етапу 8), «Захист від неявок» (ліміт майбутніх записів, поріг для передоплати), «Адміни» (`[Запросити адміна]`), «Ніша» (лише demo, з етапу 10). Першою йде група «Стиль». Кожна зміна зберігається одразу з тостом «Збережено» / «Saved».
 
 Клієнти: пошук, картка (контакт, записи, витрачено, лічильники, відгуки), дії «Заблокувати» / «Розблокувати» / «Скинути лічильник» з підтвердженням: «Заблокувати клієнта {client}? Записуватися онлайн буде не можна.» / «Block {client}? They won't be able to book online.».
+
+**Підписи налаштувань** (`webapp/src/texts`):
+
+| Ключ | UA | EN |
+|---|---|---|
+| `adm.set.title` | Налаштування | Settings |
+| `adm.set.style` | Стиль | Style |
+| `adm.set.salon` | Салон | Salon |
+| `adm.set.name` | Назва | Name |
+| `adm.set.about_uk` | Опис українською | Description in Ukrainian |
+| `adm.set.about_en` | Опис англійською | Description in English |
+| `adm.set.address` | Адреса | Address |
+| `adm.set.address_en` | Адреса англійською | Address in English |
+| `adm.set.geo` | Координати | Coordinates |
+| `adm.set.geo_hint` | Для кнопки «Маршрут». У Google Картах затисніть точку й скопіюйте числа. | For the Directions button. Press and hold the place in Google Maps and copy the numbers. |
+| `adm.set.bad_geo` | Потрібні два числа через кому, наприклад 50.4501, 30.5234. | Enter two numbers separated by a comma, like 50.4501, 30.5234. |
+| `adm.set.phone` | Телефон | Phone |
+| `adm.set.instagram` | Instagram | Instagram |
+| `adm.set.bad_instagram` | Перевірте назву акаунта Instagram. | Check the Instagram account name. |
+| `adm.set.tz` | Часовий пояс | Time zone |
+| `adm.set.app_lang` | Мова застосунку | App language |
+| `adm.set.app_lang_hint` | Лише для вас. Клієнти обирають мову у своєму профілі. | Only for you. Clients choose theirs in their profile. |
+| `adm.set.lang` | Мова Google-таблиці | Google Sheets language |
+| `adm.set.booking` | Запис | Booking |
+| `adm.set.step` | Крок часу | Time step |
+| `adm.set.step_hint` | Клієнт бачитиме час: {times}… | Clients will see: {times}… |
+| `adm.set.buffer` | Перерва між записами | Break between bookings |
+| `adm.set.horizon` | Запис наперед | Bookable ahead |
+| `adm.set.lead` | Найпізніше до візиту | Latest before the visit |
+| `adm.set.manual` | Підтверджувати записи вручну | Approve bookings manually |
+| `adm.set.days.one` | {n} день | {n} day |
+| `adm.set.days.few` | {n} дні | {n} days |
+| `adm.set.days.many` | {n} днів | {n} days |
+| `adm.set.cancel` | Скасування | Cancellation |
+| `adm.set.deadline` | За скільки до візиту можна скасувати безкоштовно | Free cancellation: how long before the visit |
+| `adm.set.until_start` | Будь-коли | Any time |
+| `adm.set.deadline_hint` | Діє для нових записів. Після цього часу скасування вважається пізнім. | Applies to new bookings. A later cancellation counts as late. |
+| `adm.set.guard` | Захист від неявок | No-show protection |
+| `adm.set.max_active` | Активних записів на клієнта | Active bookings per client |
+| `adm.set.threshold` | Неявок, після яких лише передоплата | No-shows before prepayment only |
+| `adm.set.admins` | Адміни | Admins |
 
 ## 4. Майстер (M-01, M-02)
 

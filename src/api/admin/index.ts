@@ -24,13 +24,16 @@ import { clientCardRows, clientRow, resetClientCounters, searchClients, setClien
 import { createInvite } from "../../db/repos/invites";
 import { botStartLink } from "../../env";
 import { masterNameOf } from "../../data/types";
-import { notifyAllLater, notifyLater } from "../background";
+import { notifyAllLater, notifyLater, syncSheetLater } from "../background";
 import { readJson, readQuery } from "../client";
 import type { ApiCtx, AppEnv } from "../context";
 import { fail } from "../errors";
 import { catalogRoutes } from "./catalog";
 import { applyUnavailable, previewUnavailable } from "./unavailable";
 import { approve, createAdminBooking, markVisit, salonCancel, salonReschedule, syntheticBooking } from "./actions";
+import { settingsRoutes } from "./settings";
+import { sheetsRoutes } from "./sheets";
+import { statsRoutes } from "./stats";
 import { adminBookingDto, adminMasterDto, bookingRowDto, dayRangeDto, timeOffDto } from "./dto";
 
 /** Invite links live 7 days (F-A6, AC-07). */
@@ -41,6 +44,9 @@ const MAX_SCHEDULE_DAYS = 31;
 export const adminRoutes = new Hono<AppEnv>();
 
 adminRoutes.route("/", catalogRoutes);
+adminRoutes.route("/", statsRoutes);
+adminRoutes.route("/", settingsRoutes);
+adminRoutes.route("/", sheetsRoutes);
 
 // ── Розклад ─────────────────────────────────────────────────────────────────
 
@@ -133,18 +139,21 @@ async function freshDto(c: Context<AppEnv>, id: string) {
 adminRoutes.post("/bookings/:id/arrived", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await markVisit(c.var.ctx, c.req.param("id"), "arrived", version);
+  await syncSheetLater(c, c.req.param("id"));
   return c.json({ booking: await freshDto(c, c.req.param("id")), noShows: res.noShows });
 });
 
 adminRoutes.post("/bookings/:id/no-show", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await markVisit(c.var.ctx, c.req.param("id"), "no-show", version);
+  await syncSheetLater(c, c.req.param("id"));
   return c.json({ booking: await freshDto(c, c.req.param("id")), noShows: res.noShows });
 });
 
 adminRoutes.post("/bookings/:id/cancel", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await salonCancel(c.var.ctx, c.req.param("id"), version);
+  await syncSheetLater(c, c.req.param("id"));
   if (res.booking) await notifyLater(c, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, "admin");
   return c.json({ booking: await freshDto(c, c.req.param("id")), refundMinor: res.refundMinor });
 });
@@ -152,6 +161,7 @@ adminRoutes.post("/bookings/:id/cancel", async (c) => {
 adminRoutes.post("/bookings/:id/decline", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await salonCancel(c.var.ctx, c.req.param("id"), version, { declined: true });
+  await syncSheetLater(c, c.req.param("id"));
   if (res.booking) await notifyLater(c, { kind: "declined", booking: res.booking }, "admin");
   return c.json({ booking: await freshDto(c, c.req.param("id")) });
 });
@@ -159,6 +169,7 @@ adminRoutes.post("/bookings/:id/decline", async (c) => {
 adminRoutes.post("/bookings/:id/approve", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const booking = await approve(c.var.ctx, c.req.param("id"), version);
+  await syncSheetLater(c, booking.id);
   await notifyLater(c, { kind: "approved", booking }, "admin");
   return c.json({ booking: await freshDto(c, booking.id) });
 });
@@ -166,6 +177,7 @@ adminRoutes.post("/bookings/:id/approve", async (c) => {
 adminRoutes.post("/bookings/:id/reschedule", async (c) => {
   const body = await readJson(c, adminRescheduleSchema);
   const { booking, before } = await salonReschedule(c.var.ctx, c.req.param("id"), body);
+  await syncSheetLater(c, booking.id);
   await notifyLater(c, { kind: "rescheduled", booking, before }, "admin");
   return c.json({ booking: await freshDto(c, booking.id) });
 });
@@ -175,6 +187,7 @@ adminRoutes.post("/bookings/:id/reschedule", async (c) => {
 adminRoutes.post("/bookings", async (c) => {
   const body = await readJson(c, adminCreateBookingSchema);
   const { booking, created } = await createAdminBooking(c.var.ctx, body);
+  if (created) await syncSheetLater(c, booking.id);
   if (created) await notifyLater(c, { kind: "created", booking }, "admin");
   return c.json({ booking: await freshDto(c, booking.id) }, created ? 201 : 200);
 });
@@ -218,6 +231,7 @@ adminRoutes.post("/masters/:id/unavailable/preview", async (c) => {
 adminRoutes.post("/masters/:id/unavailable/apply", async (c) => {
   const body = await readJson(c, unavailableApplySchema);
   const { out, events } = await applyUnavailable(c.var.ctx, c.req.param("id"), body);
+  await syncSheetLater(c, ...out.results.filter((r) => r.ok).map((r) => r.bookingId));
   await notifyAllLater(c, events, "admin");
   return c.json(out);
 });

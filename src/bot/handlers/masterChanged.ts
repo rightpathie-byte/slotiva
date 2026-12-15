@@ -9,6 +9,7 @@ import { dataSourceFor } from "../../data/source";
 import { getBooking } from "../../db/repos/bookings";
 import { getClient } from "../../db/repos/clients";
 import { webAppUrl } from "../../env";
+import { queueSheetSync } from "../../scheduler/enqueue";
 import { t } from "../../texts/i18n";
 import { tenantOf, type BotContext } from "../context";
 import { cancelAskKeyboard, masterChangedKeyboard } from "../keyboards";
@@ -47,6 +48,7 @@ export function registerMasterChanged(bot: Bot<BotContext>): void {
     }
     try {
       const res = await cancelClientBooking({ db: deps.db, tenant, user, now: deps.now }, id);
+      if (res.changed) await queueSheetSync({ ...deps, tenant }, [id]);
       await ctx.answerCallbackQuery();
       await ctx.editMessageReplyMarkup({ reply_markup: new InlineKeyboard() }).catch(() => undefined);
       // The client gets MSG-CANCELLED, the salon MSG-ADM-CANCEL and the master MSG-M-CANCEL.

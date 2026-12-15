@@ -21,8 +21,8 @@ Claude Code на кожному етапі сам скаже, коли і що �
 | 5 | **База D1** | Етап 1 | `npx wrangler d1 create slotiva-db` | `database_id` → `wrangler.jsonc` |
 | 6 | **Секрети Worker'а** | Етап 1 | `WEBHOOK_SECRET`, `LINK_SECRET` — випадкові рядки (Claude Code дасть команду для генерації) → `.dev.vars` + `npx wrangler secret put …` | |
 | 7 | **Тестовий токен monobank** | ✅ вже є | — | `MONO_TOKEN` на етапі 8 |
-| 8 | **Google Cloud для Sheets** | Етап 7 | console.cloud.google.com → новий проєкт `slotiva` → увімкнути Google Sheets API → IAM → Service Accounts → створити → Keys → JSON | Пошта сервісного акаунта → `GOOGLE_SA_EMAIL`, ключ → `GOOGLE_SA_KEY` (секрет) |
-| 9 | **Демо-таблиця Google Sheets** | Етап 7 | Створити таблицю «Slotiva — демо записи» → «Надати доступ» пошті сервісного акаунта з правом редагування → «Доступ за посиланням: читач» | Посилання — для портфоліо |
+| 8 | **Google Cloud для Sheets** | Етап 7 | console.cloud.google.com → новий проєкт `slotiva` → увімкнути Google Sheets API → IAM → Service Accounts → створити (ролі не потрібні) → Keys → JSON | Увесь вміст JSON-файла → секрет `GOOGLE_SA_KEY`; файл після цього видалити |
+| 9 | **Демо-таблиця Google Sheets** | Етап 7 | Краще з окремого Google-акаунта: власника таблиці видно іншим. Створити таблицю «Slotiva — демо записи» → «Надати доступ» пошті сервісного акаунта з правом редагування → «Доступ за посиланням: читач» | ID з посилання → `DEMO_SHEET_ID` у `wrangler.jsonc`; посилання — для портфоліо |
 | 10 | **Ваш Telegram ID** | Етап 9 | Написати @userinfobot у Telegram | `DEV_TELEGRAM_ID` (щоденний звіт) |
 | 11 | **Контакти для «Хочу такого бота»** | Етап 10 | Ваш @юзернейм у Telegram і посилання на профіль Freelancehunt (+ інші біржі, коли з'являться) | `CONTACT_LINKS` |
 | 12 | **Оформлення бота в BotFather** | Етап 12 | `/setuserpic` → `assets\brand\avatar.png`; Bot Settings → Configure Mini App / Main Mini App → адреса Worker'а | Аватар, кнопка «Відкрити», `startapp`-посилання |

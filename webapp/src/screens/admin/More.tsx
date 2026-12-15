@@ -1,6 +1,6 @@
 // «Ще» (S-ADM-HOME): what does not fit the schedule. Services, pros (with their hours), block time,
-// invites, the way back to the client app. Settings join in stage 7.
-import { House, Lock, ShieldCheck, Sparkles, UserPlus, UsersRound } from "lucide-react";
+// invites, settings, the Google Sheets export, the way back to the client app.
+import { House, Lock, Settings2, Sheet, ShieldCheck, Sparkles, UserPlus, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { useAdminWeek } from "../../api/admin";
 import { useSalon } from "../../api/queries";
@@ -43,6 +43,8 @@ export function More() {
             <LinkRow icon={Lock} label={t("adm.block.title")} onClick={() => setBlocking({})} />
             <LinkRow icon={UserPlus} label={t("adm.more.invite_master")} onClick={() => setInviting("master")} />
             <LinkRow icon={ShieldCheck} label={t("adm.more.invite_admin")} onClick={() => setInviting("admin")} />
+            <LinkRow icon={Settings2} label={t("adm.set.title")} onClick={() => forward("/admin/settings")} />
+            <LinkRow icon={Sheet} label={t("adm.sh.title")} onClick={() => forward("/admin/sheets")} />
             <LinkRow icon={House} label={t("adm.more.client")} onClick={() => jump("/")} />
           </Card>
         )}

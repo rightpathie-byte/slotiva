@@ -2,8 +2,11 @@
    Theme comes from the salon (data-theme), light/dark mode from Telegram (data-mode).
    tests/design.test.ts checks that every theme × mode defines the full set (DS-02) and contrast (DS-03). */
 
+/* .theme-preview: a miniature in the style picker painted with the tokens of ITS theme. */
+
 /* ---------- Powder · light ---------- */
-:root[data-theme="powder"][data-mode="light"] {
+:root[data-theme="powder"][data-mode="light"],
+.theme-preview[data-theme="powder"][data-mode="light"] {
   --bg: #fbf5f5;
   --surface: #ffffff;
   --surface-soft: #f6e1e6;
@@ -25,7 +28,8 @@
 }
 
 /* ---------- Powder · dark ---------- */
-:root[data-theme="powder"][data-mode="dark"] {
+:root[data-theme="powder"][data-mode="dark"],
+.theme-preview[data-theme="powder"][data-mode="dark"] {
   --bg: #161013;
   --surface: #221a1e;
   --surface-soft: #3a2730;
@@ -47,7 +51,8 @@
 }
 
 /* ---------- Sage · light ---------- */
-:root[data-theme="sage"][data-mode="light"] {
+:root[data-theme="sage"][data-mode="light"],
+.theme-preview[data-theme="sage"][data-mode="light"] {
   --bg: #f6f5f0;
   --surface: #ffffff;
   --surface-soft: #e3ece1;
@@ -69,7 +74,8 @@
 }
 
 /* ---------- Sage · dark ---------- */
-:root[data-theme="sage"][data-mode="dark"] {
+:root[data-theme="sage"][data-mode="dark"],
+.theme-preview[data-theme="sage"][data-mode="dark"] {
   --bg: #121412;
   --surface: #1c1f1c;
   --surface-soft: #26332a;
@@ -91,7 +97,8 @@
 }
 
 /* ---------- Sand · light ---------- */
-:root[data-theme="sand"][data-mode="light"] {
+:root[data-theme="sand"][data-mode="light"],
+.theme-preview[data-theme="sand"][data-mode="light"] {
   --bg: #f5efe8;
   --surface: #fffdfa;
   --surface-soft: #ede0d2;
@@ -113,7 +120,8 @@
 }
 
 /* ---------- Sand · dark ---------- */
-:root[data-theme="sand"][data-mode="dark"] {
+:root[data-theme="sand"][data-mode="dark"],
+.theme-preview[data-theme="sand"][data-mode="dark"] {
   --bg: #141414;
   --surface: #1e1e1d;
   --surface-soft: #33291f;
@@ -178,7 +186,8 @@
 }
 
 /* ---------- Fonts and per-theme type tweaks (§3) ---------- */
-:root[data-theme="powder"] {
+:root[data-theme="powder"],
+.theme-preview[data-theme="powder"] {
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Manrope", system-ui, sans-serif;
   --display-size: 32px;
@@ -186,7 +195,8 @@
   --title-size: 23px;
   --title-line: 28px;
 }
-:root[data-theme="sage"] {
+:root[data-theme="sage"],
+.theme-preview[data-theme="sage"] {
   --font-serif: "Lora", Georgia, serif;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --display-size: 28px;
@@ -194,7 +204,8 @@
   --title-size: 20px;
   --title-line: 26px;
 }
-:root[data-theme="sand"] {
+:root[data-theme="sand"],
+.theme-preview[data-theme="sand"] {
   --font-serif: "Literata", Georgia, serif;
   --font-sans: "Inter", system-ui, sans-serif;
   --display-size: 28px;
@@ -205,14 +216,17 @@
 
 /* ---------- Style switches (§2.5): ticketStyle solid (Powder, Sand) / soft (Sage) ---------- */
 :root[data-theme="powder"],
-:root[data-theme="sand"] {
+.theme-preview[data-theme="powder"],
+:root[data-theme="sand"],
+.theme-preview[data-theme="sand"] {
   --ticket-bg: var(--accent);
   --ticket-text: var(--on-accent);
   --ticket-muted: color-mix(in srgb, var(--on-accent) 85%, transparent);
   --ticket-action: var(--on-accent);
   --ticket-dash: color-mix(in srgb, var(--on-accent) 45%, transparent);
 }
-:root[data-theme="sage"] {
+:root[data-theme="sage"],
+.theme-preview[data-theme="sage"] {
   --ticket-bg: var(--surface-soft);
   --ticket-text: var(--text);
   --ticket-muted: var(--text-muted);

@@ -1,5 +1,5 @@
 // The salon catalog as the rest of the code sees it — the same shape whether it comes from D1 or from a preset.
-import type { BookingSource, BookingStatus, ServicePaymentMode } from "../../shared/types";
+import type { BookingSource, BookingStatus, Localized, ServicePaymentMode } from "../../shared/types";
 
 export interface CatalogLocation {
   id: string;
@@ -136,10 +136,14 @@ export interface StatsBooking {
   masterId: string;
   clientId: string;
   startAt: number;
+  endAt: number;
   status: BookingStatus;
+  holdUntil: number | null;
   source: BookingSource;
   totalMinor: number;
-  serviceIds: string[];
+  /** Paid online minus refunds. */
+  paidMinor: number;
+  services: { id: string; name: Localized }[];
 }
 
 export interface StatsReview {
