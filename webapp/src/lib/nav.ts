@@ -18,7 +18,7 @@ export function back(path: string): void {
   go(path, { replace: true });
 }
 
-export function jump(path: string): void {
+export function jump(path: string, opts?: { replace?: boolean }): void {
   last = "none";
-  go(path);
+  go(path, opts);
 }

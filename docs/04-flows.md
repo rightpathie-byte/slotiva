@@ -197,7 +197,7 @@
 
 | | UA | EN |
 |---|---|---|
-| text | ✅ Записали вас!<br>{services}<br>{master}<br>{date} · {time_range}<br>📍 {address}<br>{payment_line} | ✅ You're booked!<br>… |
+| text | ✅ Записали вас!<br>{services}<br>{master}<br>{date} · {time_range}<br>📍 {address}<br>{payment_line} | ✅ You're booked!<br>{services}<br>{master}<br>{date} · {time_range}<br>📍 {address}<br>{payment_line} |
 | `{payment_line}` | Оплата на місці: {price} / Передоплату {prepay} отримано, на місці: {rest} / Оплачено повністю | Pay at the salon: {price} / Deposit {prepay} received, at the salon: {rest} / Fully paid |
 | `[Мої записи]↗` | Мої записи | My bookings |
 | `[Маршрут]🔗` | 📍 Маршрут | 📍 Directions |
@@ -370,6 +370,22 @@
 
 Клієнт при скасуванні адміном отримує **MSG-CANCELLED-BY-SALON**: «На жаль, ваш запис на {date} о {time} скасовано салоном.{ Передоплату {prepay} повернемо.} Оберіть інший час — будемо раді вас бачити.» / «Unfortunately, the salon cancelled your booking on {date} at {time}.{ Your {prepay} deposit will be refunded.} Pick another time — we'd love to see you.» `[Обрати інший час]↗`.
 
+**Підписи екранів адміна** (додано в етапі 6, рішення 57)
+
+| Елемент | UA | EN |
+|---|---|---|
+| Вигляди | Стрічка · Сітка · Тиждень | Agenda · Grid · Week |
+| D-ADM-CANCEL, клієнт без Telegram | Скасувати запис {client} на {date} {time}? Клієнт записаний телефоном і повідомлення не отримає — попередьте його дзвінком. | Cancel {client}'s booking on {date} {time}? This client booked by phone and won't get a message — please call them. |
+| S-ADM-NEW, кнопка, поки не все вибрано (веде до потрібного місця) | Оберіть або додайте клієнта · Введіть ім'я клієнта · Введіть телефон клієнта · Оберіть послугу · Оберіть майстра · Оберіть час | Choose or add a client · Enter the client's name · Enter the client's phone · Choose a service · Choose a pro · Choose a time |
+| Вільне вікно | Вільно {time_range} `[Записати]` | Free {time_range} `[Book]` |
+| Порожній день | На цей день записів немає. | No bookings on this day. |
+| Перетин без деталей | Цей час щойно зайняли. Оберіть інший. | This time was just taken. Choose another. |
+| Немає часу на день | На цей день часу немає. Оберіть інший. | No time on this day. Choose another. |
+| Телефон не розпізнано | Перевірте номер телефону. | Check the phone number. |
+| Закритий час | Час закрито `[Відкрити час]` → T «Час відкрито» | Time blocked `[Unblock time]` → "Time unblocked" |
+| «Ще», частина А | Закрити час · Запросити майстра · Запросити адміна · Застосунок клієнта | Block time · Invite a pro · Invite an admin · Client app |
+| Запрошення адміна | Надішліть це посилання новому адміністратору. Посилання одноразове, діє 7 днів. | Send this link to the new admin. The link works once and is valid for 7 days. |
+
 ### F-A3. Ручний запис (A-03)
 
 Тап по вільній клітинці розкладу (майстер і час підставлені) або `[+]` → **S-ADM-NEW**:
@@ -398,7 +414,9 @@
 
 Форма: Фото · Ім'я · Посада · Послуги (мультивибір) · Порядок · Видимий. `[Запросити майстра]` → **MSG/T-INVITE**: «Надішліть майстру це посилання. Після переходу він бачитиме свій розклад.» `{link}` `[Скопіювати]` / «Send this link to the pro. Once opened, they'll see their schedule.». Посилання одноразове, діє 7 днів.
 
-Майстер переходить за `inv_m_{token}` → бот: «Вітаємо, {master}! Тепер ви бачите свій розклад у {salon_name} і отримуватимете сповіщення про записи.» / «Welcome, {master}! You can now see your schedule at {salon_name} and will get booking notifications.» `[Мій розклад]↗`. Прострочене/використане посилання: «Посилання вже не дійсне. Попросіть адміністратора надіслати нове.» / «This link is no longer valid. Ask the manager for a new one.».
+Майстер переходить за `inv_m_{token}` → бот: «Вітаємо, {master}! Тепер ви бачите свій розклад у {salon_name} і отримуватимете сповіщення про записи.» / «Welcome, {master}! You can now see your schedule at {salon_name} and will get booking notifications.» `[Мій розклад]↗` / `[My schedule]↗`. Прострочене/використане посилання: «Посилання вже не дійсне. Попросіть адміністратора надіслати нове.» / «This link is no longer valid. Ask the manager for a new one.».
+
+Адмін переходить за `inv_a_{token}` (запрошення з «Налаштування → Адміни») → бот: «Вітаємо! Тепер ви адміністратор {salon_name}: розклад, записи й сповіщення про них.» / «Welcome! You're now a manager at {salon_name}: schedule, bookings and their notifications.» `[Адмінка]↗` / `[Admin]↗`.
 
 ### F-A7. Графіки (A-07)
 
@@ -415,20 +433,140 @@
 4. CTA «Застосувати й повідомити клієнтів» / «Apply and notify clients».
 5. Клієнтам:
    - передано: **MSG-MASTER-CHANGED** — «Невелика зміна: {old_master} не зможе прийняти вас, тож {date} о {time} вас прийме {new_master}. Усе інше без змін.» / «A small change: {old_master} can't make it, so {new_master} will see you on {date} at {time}. Everything else stays the same.» `[Підходить]` `[Обрати інший час]↗` `[Скасувати]` (скасування без втрати передоплати незалежно від дедлайну);
-   - скасовано: **MSG-MASTER-SICK** — текст із `03-brand.md` + `[Обрати інший час]↗`; передоплата повертається автоматично.
+   - скасовано: **MSG-MASTER-SICK** — «На жаль, {master} не зможе прийняти вас {date} о {time}. Передоплату {prepay} повернемо. Оберіть інший час або іншого майстра:» / «Unfortunately, {master} can't see you on {date} at {time}. Your {prepay} deposit will be refunded. Choose another time or pro:» (речення про передоплату — лише якщо вона була; причину клієнтам не називаємо, рішення 58) + `[Обрати інший час]↗`; передоплата повертається автоматично.
+   - «Підходить» / «Works for me» → «Дякуємо, чекаємо!» / «Thanks, see you soon!»; «Скасувати» / «Cancel» → у тому ж повідомленні «Скасувати запис на {date} о {time}?» з `[Скасувати запис]` `[Залишити]`. Якщо запис тим часом змінився: «Запис уже змінено. Подивіться його в «Моїх записах».» / «This booking has already changed. See it in "My bookings".»
 6. Період стає винятком у графіку, слоти майстра зникають.
+
+**Підписи екранів F-A5…F-A8 і F-A12** (ключі `webapp/src/texts`):
+
+| Ключ | UA | EN |
+|---|---|---|
+| `adm.tab.clients` | Клієнти | Clients |
+| `adm.svc.title` | Послуги | Services |
+| `adm.svc.add` | Послуга | Service |
+| `adm.svc.new` | Нова послуга | New service |
+| `adm.svc.category` | Категорія | Category |
+| `adm.svc.name_uk` | Назва (UA) | Name (UA) |
+| `adm.svc.name_en` | Назва (EN) | Name (EN) |
+| `adm.svc.name_en.hint` | Якщо порожньо, показуємо українську назву. | If empty, the Ukrainian name is shown. |
+| `adm.svc.price` | Ціна, грн | Price, UAH |
+| `adm.svc.price.bad` | Введіть ціну числом, наприклад 450. | Enter the price as a number, e.g. 450. |
+| `adm.svc.duration` | Тривалість | Duration |
+| `adm.svc.payment` | Оплата | Payment |
+| `adm.pay.inherit` | Як у салоні | Salon default |
+| `adm.pay.onsite` | На місці | At the salon |
+| `adm.pay.deposit` | Передоплата | Deposit |
+| `adm.pay.full` | Повна | Full |
+| `adm.svc.icon` | Іконка | Icon |
+| `adm.svc.visible` | Видима для клієнтів | Visible to clients |
+| `adm.hidden` | Прихована | Hidden |
+| `adm.save` | Зберегти | Save |
+| `adm.delete` | Видалити | Delete |
+| `adm.drag` | Перетягніть, щоб змінити порядок | Drag to change the order |
+| `adm.less` | Менше | Less |
+| `adm.more_min` | Більше | More |
+| `adm.upcoming.one` | {n} майбутній запис залишиться. Перенесіть його, якщо потрібно. | {n} upcoming booking will stay. Move it if needed. |
+| `adm.upcoming.few` | {n} майбутні записи залишаться. Перенесіть їх, якщо потрібно. | {n} upcoming bookings will stay. Move them if needed. |
+| `adm.upcoming.many` | {n} майбутніх записів залишаться. Перенесіть їх, якщо потрібно. | {n} upcoming bookings will stay. Move them if needed. |
+| `t.svc.hidden` | Послугу приховано. | Service hidden. |
+| `t.svc.hidden_n.one` | Послугу приховано. {n} майбутній запис залишається в силі. | Service hidden. {n} upcoming booking stays valid. |
+| `t.svc.hidden_n.few` | Послугу приховано. {n} майбутні записи залишаються в силі. | Service hidden. {n} upcoming bookings stay valid. |
+| `t.svc.hidden_n.many` | Послугу приховано. {n} майбутніх записів залишаються в силі. | Service hidden. {n} upcoming bookings stay valid. |
+| `t.adm.deleted` | Видалено | Deleted |
+| `d.delete` | Видалити «{name}»? Минулі записи залишаться в історії. | Delete "{name}"? Past bookings stay in the history. |
+| `d.delete.busy.one` | Видалити не можна: є {n} майбутній запис. Приховайте — клієнти перестануть це бачити, а запис залишиться. | Can't delete: there is {n} upcoming booking. Hide it instead: clients stop seeing it, the booking stays. |
+| `d.delete.busy.few` | Видалити не можна: є {n} майбутні записи. Приховайте — клієнти перестануть це бачити, а записи залишаться. | Can't delete: there are {n} upcoming bookings. Hide it instead: clients stop seeing it, the bookings stay. |
+| `d.delete.busy.many` | Видалити не можна: є {n} майбутніх записів. Приховайте — клієнти перестануть це бачити, а записи залишаться. | Can't delete: there are {n} upcoming bookings. Hide it instead: clients stop seeing it, the bookings stay. |
+| `d.delete.busy.hidden` | Видалити не можна, поки є майбутні записи: {n}. Клієнти цього вже не бачать. | Can't delete while there are upcoming bookings: {n}. Clients no longer see it. |
+| `adm.hide` | Приховати | Hide |
+| `adm.cat.new` | Нова категорія | New category |
+| `adm.cat.edit` | Категорія | Category |
+| `adm.cat.empty` | Тут ще немає послуг. | No services here yet. |
+| `adm.cat.full` | Видалити можна лише порожню категорію. Спершу перенесіть її послуги. | Only an empty category can be deleted. Move its services first. |
+| `adm.ms.title` | Майстри | Pros |
+| `adm.ms.add` | Майстер | Pro |
+| `adm.ms.new` | Новий майстер | New pro |
+| `adm.ms.name` | Ім'я | Name |
+| `adm.ms.title_uk` | Посада (UA) | Title (UA) |
+| `adm.ms.title_en` | Посада (EN) | Title (EN) |
+| `adm.ms.services` | Послуги | Services |
+| `adm.ms.services.one` | {n} послуга | {n} service |
+| `adm.ms.services.few` | {n} послуги | {n} services |
+| `adm.ms.services.many` | {n} послуг | {n} services |
+| `adm.ms.visible` | Видимий для клієнтів | Visible to clients |
+| `adm.ms.hidden` | Прихований | Hidden |
+| `adm.ms.hours` | Графік | Working hours |
+| `adm.ms.away` | Майстер не може працювати | Pro unavailable |
+| `adm.ms.no_services` | Оберіть хоч одну послугу, інакше клієнти не зможуть записатися. | Choose at least one service, or clients won't be able to book. |
+| `t.ms.created` | Майстра додано. Тепер задайте графік. | Pro added. Now set the working hours. |
+| `adm.hr.day_off` | Вихідний | Day off |
+| `adm.hr.break` | Перерва | Break |
+| `adm.hr.breaks` | Перерви | Breaks |
+| `adm.hr.remove` | Прибрати | Remove |
+| `adm.hr.except` | Вихідні й відпустки | Days off and vacations |
+| `adm.hr.except.add` | Вихідний або відпустка | Day off or vacation |
+| `adm.hr.except.none` | Винятків немає. | No exceptions. |
+| `adm.hr.bad` | Перевірте час: кінець має бути пізніше за початок, а перерви — всередині робочого часу й не накладатися. | Check the times: the end must be after the start, and breaks must be inside working hours without overlapping. |
+| `adm.hr.from` | Перший день | First day |
+| `adm.hr.to` | Останній день | Last day |
+| `adm.hr.close` | Закрити ці дні | Block these days |
+| `adm.off.dayoff` | Вихідний | Day off |
+| `adm.off.vacation` | Відпустка | Vacation |
+| `adm.off.sick` | Захворів | Ill |
+| `adm.off.blocked` | Час закрито | Time blocked |
+| `e.hours.busy.one` | Зміна зачіпає {n} запис. Перенесіть його або скористайтеся сценарієм «Майстер не може працювати». | This change affects {n} booking. Move it or use "Pro unavailable". |
+| `e.hours.busy.few` | Зміна зачіпає {n} записи. Перенесіть їх або скористайтеся сценарієм «Майстер не може працювати». | This change affects {n} bookings. Move them or use "Pro unavailable". |
+| `e.hours.busy.many` | Зміна зачіпає {n} записів. Перенесіть їх або скористайтеся сценарієм «Майстер не може працювати». | This change affects {n} bookings. Move them or use "Pro unavailable". |
+| `adm.aw.reason` | Причина (клієнти її не побачать) | Reason (clients won't see it) |
+| `adm.aw.sick` | Захворів | Ill |
+| `adm.aw.personal` | Особисті обставини | Personal |
+| `adm.aw.other` | Інше | Other |
+| `adm.aw.affected` | Зачеплено записів: {n} | Bookings affected: {n} |
+| `adm.aw.none` | У ці дні записів немає. Можна просто закрити їх. | No bookings on these days. You can simply block them. |
+| `adm.aw.transfer` | Передати: {other_master} | Hand over to {other_master} |
+| `adm.aw.cancel` | Скасувати з вибаченням | Cancel with an apology |
+| `adm.aw.all_transfer` | Усім — передати, де можливо | Hand over all, where possible |
+| `adm.aw.all_cancel` | Усім — скасувати | Cancel all |
+| `adm.aw.nobody` | Немає іншого майстра з цими послугами, вільного в цей час. | No other pro with these services is free at this time. |
+| `adm.aw.phone` | Клієнт без Telegram і повідомлення не отримає. Попередьте його дзвінком. | This client has no Telegram and won't get a message. Please call them. |
+| `adm.aw.cta` | Застосувати й повідомити клієнтів | Apply and notify clients |
+| `adm.aw.pick.one` | Залишився {n} запис без рішення | {n} booking left to decide |
+| `adm.aw.pick.few` | Залишилося {n} записи без рішення | {n} bookings left to decide |
+| `adm.aw.pick.many` | Залишилося {n} записів без рішення | {n} bookings left to decide |
+| `adm.aw.bad` | Останній день не може бути раніше за перший. | The last day can't be before the first one. |
+| `t.aw.done` | Готово. Час майстра закрито, клієнтам у Telegram надіслано повідомлення. | Done. The pro's time is blocked and clients on Telegram have been messaged. |
+| `t.aw.closed` | Час майстра закрито. | The pro's time is blocked. |
+| `t.aw.partial` | Не все вдалося: дещо змінилося, поки ви обирали. Перевірте записи, що залишилися. | Some didn't go through: things changed while you were choosing. Check the bookings that are left. |
+| `adm.cl.empty` | Клієнтів ще немає. Вони з'являться після першого запису. | No clients yet. They appear after the first booking. |
+| `adm.cl.card` | Картка клієнта | Client card |
+| `adm.cl.blocked` | Заблоковано | Blocked |
+| `adm.cl.spent` | Витрачено | Spent |
+| `adm.cl.visits` | Візитів | Visits |
+| `adm.cl.no_shows` | Неявок | No-shows |
+| `adm.cl.late` | Пізніх скасувань | Late cancellations |
+| `adm.cl.bookings` | Записи | Bookings |
+| `adm.cl.reviews` | Відгуки | Reviews |
+| `adm.cl.bot_blocked` | Не отримує повідомлень (бот заблоковано) | Not receiving messages (bot blocked) |
+| `adm.cl.phone_only` | Клієнт без Telegram | Client without Telegram |
+| `adm.cl.block` | Заблокувати | Block |
+| `adm.cl.unblock` | Розблокувати | Unblock |
+| `adm.cl.reset` | Скинути лічильник | Reset counter |
+| `d.cl.block` | Заблокувати клієнта {client}? Записуватися онлайн буде не можна. | Block {client}? They won't be able to book online. |
+| `d.cl.reset` | Скинути неявки й пізні скасування {client}? Передоплата через них більше не вимагатиметься. | Reset {client}'s no-shows and late cancellations? They will no longer trigger a deposit. |
+| `d.keep` | Залишити як є | Keep as is |
 
 ### F-A9. Сповіщення адміну (A-08)
 
-Кожне має `[Відкрити]↗` (deep link `bk_{id}`). У демо перед текстом рядок _Демо: так отримає адміністратор._ / _Demo: this is what the admin receives._
+Кожне має `[Відкрити]↗` / `[Open]↗` (картка запису в адмінці). У демо перед текстом рядок _Демо: так отримає адміністратор._ / _Demo: this is what the admin receives._; перед повідомленнями майстру — _Демо: так отримає майстер._ / _Demo: this is what the pro receives._
 
 | ID | UA | EN |
 |---|---|---|
-| MSG-ADM-NEW | 🆕 Новий запис<br>{client} · {phone}<br>{services}<br>{master} · {date} · {time_range}<br>{payment_line} | 🆕 New booking<br>… |
+| MSG-ADM-NEW | 🆕 Новий запис<br>{client} · {phone}<br>{services}<br>{master} · {date} · {time_range}<br>{payment_line} | 🆕 New booking<br>{client} · {phone}<br>{services}<br>{master} · {date} · {time_range}<br>{payment_line} |
 | MSG-ADM-PENDING | 🕓 Запис чекає підтвердження<br>(те саме) · `[✅ Підтвердити]` `[Відхилити]` | 🕓 Booking awaiting approval · `[✅ Approve]` `[Decline]` |
-| MSG-ADM-CANCEL | ❌ Скасування: {client}, {date} {time}, {master}{ · пізнє}{ · повернено {prepay}} | ❌ Cancelled: … { · late}{ · {prepay} refunded} |
-| MSG-ADM-RESCH | 🔄 Перенесення: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Rescheduled: … |
-| MSG-ADM-PAID | 💳 Оплата {amount}: {client}, {date} {time} | 💳 Payment {amount}: … |
+| ↳ після натискання (спливаюча відповідь, кнопки дії зникають) | Підтверджено · Відхилено · Запис уже змінено, відкрийте його в адмінці. | Approved · Declined · This booking has already changed, open it in the admin. |
+| MSG-ADM-CANCEL | ❌ Скасування: {client}, {date} {time}, {master}{ · пізнє}{ · повернено {prepay}} | ❌ Cancelled: {client}, {date} {time}, {master}{ · late}{ · {prepay} refunded} |
+| MSG-ADM-RESCH | 🔄 Перенесення: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Rescheduled: {client}, {old_date} {old_time} → {new_date} {new_time} |
+| MSG-ADM-PAID | 💳 Оплата {amount}: {client}, {date} {time} | 💳 Payment {amount}: {client}, {date} {time} |
 | MSG-ADM-REFUND | ↩️ Повернення {amount}: {client} | ↩️ Refund {amount}: {client} |
 | MSG-ADM-REVIEW-LOW | ⚠️ Відгук {stars}★ від {client} про {master}: «{comment}» | ⚠️ {stars}★ review from {client} about {master}: "{comment}" |
 | MSG-ADM-SHEETS-FAIL | Не вдалося оновити Google Sheets. Спробуємо ще раз автоматично. Перевірте доступ до таблиці в налаштуваннях. | Couldn't update Google Sheets. We'll retry automatically. Check table access in settings. |
@@ -447,7 +585,7 @@
 
 Налаштування — групи: «Салон» (назва, опис, адреса, координати, телефон, Instagram, часовий пояс, мова), «Запис» (крок слотів, буфер, горизонт, мінімальний час до запису, ручне підтвердження), «Скасування» (дедлайн N год), «Оплата» (режим, сума або %), «Захист від неявок» (ліміт майбутніх записів, поріг для передоплати), «Адміни» (`[Запросити адміна]`), «Ніша» (лише demo). Кожна зміна зберігається одразу з тостом «Збережено» / «Saved».
 
-Клієнти: пошук, картка (контакт, записи, витрачено, лічильники, відгуки), дії «Заблокувати» / «Розблокувати» / «Скинути лічильник» з підтвердженням: «Заблокувати {client}? Він не зможе записуватися онлайн.» / «Block {client}? They won't be able to book online.».
+Клієнти: пошук, картка (контакт, записи, витрачено, лічильники, відгуки), дії «Заблокувати» / «Розблокувати» / «Скинути лічильник» з підтвердженням: «Заблокувати клієнта {client}? Записуватися онлайн буде не можна.» / «Block {client}? They won't be able to book online.».
 
 ## 4. Майстер (M-01, M-02)
 
@@ -457,7 +595,7 @@
 |---|---|---|
 | MSG-M-NEW | 🆕 До вас записалися: {client}, {services}, {date} · {time_range} | 🆕 New booking: {client}, {services}, {date} · {time_range} |
 | MSG-M-CANCEL | ❌ Скасовано: {client}, {date} {time} | ❌ Cancelled: {client}, {date} {time} |
-| MSG-M-RESCH | 🔄 Перенесено: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Moved: … |
+| MSG-M-RESCH | 🔄 Перенесено: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Moved: {client}, {old_date} {old_time} → {new_date} {new_time} |
 | MSG-M-DIGEST (20:00) | 📋 Завтра, {date}: {n} записів<br>{time} — {client}, {services_short}<br>… | 📋 Tomorrow, {date}: {n} bookings<br>… |
 | MSG-M-DIGEST-EMPTY | Завтра записів немає. Гарного вечора! | No bookings tomorrow. Have a nice evening! |
 

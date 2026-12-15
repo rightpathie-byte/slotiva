@@ -160,7 +160,7 @@
 | preset | text | `salon` / `barbershop` / `sto` / `clinic` |
 | theme | text | `powder` / `sage` / `sand` |
 | name, tagline_uk, tagline_en, description_uk, description_en | text | |
-| address, lat, lng, phone, instagram | text/real | |
+| address, address_en, lat, lng, phone, instagram | text/real | `address_en` — адреса англійською (рішення 56); порожня → `address` |
 | timezone | text | IANA, типово `Europe/Kyiv` |
 | default_lang | text | `uk` / `en` |
 | settings | text (JSON) | правила з `02-prd.md` §4: `{slotStepMin, bufferMin, horizonDays, minLeadMin, cancelDeadlineH, manualApproval, payment:{mode, prepayType, prepayValue}, maxActive, prepayThreshold, digestTime, reviewDelayH}`; валідується zod |
@@ -297,8 +297,10 @@ idx (status, created_at) — звірка.
 | `POST /api/admin/bookings` | Ручний запис (`source=phone` або існуючий клієнт) |
 | `POST /api/admin/bookings/:id/{arrived\|no-show\|cancel\|reschedule\|approve\|decline}` | Дії; тіло містить `version` |
 | `POST /api/admin/bookings/:id/remind-now` | Лише demo: надіслати нагадування негайно |
-| `GET/POST/PATCH/DELETE /api/admin/{categories\|services\|masters}` | Каталог (DELETE = soft-delete; `HAS_BOOKINGS` — попередження) |
-| `PUT /api/admin/masters/:id/hours` | Тижневий графік + перерви цілком |
+| `GET/POST/PATCH/DELETE /api/admin/{categories\|services\|masters}` | Каталог (DELETE = soft-delete; з майбутніми записами → `409 HAS_BOOKINGS {n}`) |
+| `GET /api/admin/{services\|masters}/:id/upcoming` | `{n}` майбутніх записів — попередження перед приховуванням |
+| `PUT /api/admin/{categories\|services\|masters}/order` | `{ids}` — новий порядок |
+| `GET/PUT /api/admin/masters/:id/hours` | Тижневий графік + перерви цілком |
 | `POST/DELETE /api/admin/masters/:id/time-off` | Вихідні, відпустки, закритий час |
 | `POST /api/admin/masters/:id/unavailable/preview` | `{from,to}` → зачеплені записи + можливі заміни |
 | `POST /api/admin/masters/:id/unavailable/apply` | `{from,to,reason,decisions:[{bookingId, action:"transfer"\|"cancel", toMaster?}]}` |

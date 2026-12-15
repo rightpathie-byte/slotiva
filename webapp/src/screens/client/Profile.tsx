@@ -1,6 +1,6 @@
 // Profile (05-design §7): name and phone, language (C-12: switches at once, no restart), demo: «Хочу такого бота»
-// as a separate accent card with the developer's links (D-05).
-import { MessageCircle, Sparkles } from "lucide-react";
+// as a separate accent card with the developer's links (D-05); staff get the way into «Адмінка» / «Мій розклад».
+import { CalendarCheck, MessageCircle, Settings, Sparkles } from "lucide-react";
 import { usePatchMe } from "../../api/mutations";
 import { useMe } from "../../api/queries";
 import { Button } from "../../components/Button";
@@ -11,6 +11,7 @@ import { Segmented } from "../../components/Segmented";
 import { Skeleton } from "../../components/Skeleton";
 import { SummaryRow } from "../../components/SummaryRow";
 import { TabBar } from "../../components/TabBar";
+import { forward } from "../../lib/nav";
 import { openLink } from "../../lib/telegram";
 import { useT } from "../../texts";
 import type { Lang } from "../../../../shared/types";
@@ -49,6 +50,21 @@ export function Profile() {
                 ]}
               />
             </section>
+
+            {(m.roles.admin || m.roles.masterId) && (
+              <div className="flex gap-2">
+                {m.roles.admin && (
+                  <Button variant="soft" className="flex-1" icon={<Settings size={18} aria-hidden="true" />} onClick={() => forward("/admin")}>
+                    {t("s.profile.admin")}
+                  </Button>
+                )}
+                {m.roles.masterId && (
+                  <Button variant="soft" className="flex-1" icon={<CalendarCheck size={18} aria-hidden="true" />} onClick={() => forward("/master")}>
+                    {t("s.profile.master")}
+                  </Button>
+                )}
+              </div>
+            )}
 
             {m.mode === "demo" && (
               <div className="flex flex-col gap-3 rounded-lg bg-accent p-4 text-on-accent">

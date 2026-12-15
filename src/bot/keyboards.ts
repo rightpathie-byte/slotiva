@@ -69,6 +69,21 @@ export function aboutKeyboard(env: UrlEnv, lang: Lang, tenant: Pick<Tenant, "lat
   return kb.row().webApp(t(lang, "msg.about.book"), webAppUrl(env));
 }
 
+/** MSG-MASTER-CHANGED (F-A8): «Підходить» · «Обрати інший час»↗ · «Скасувати». */
+export function masterChangedKeyboard(env: UrlEnv, lang: Lang, bookingId: string): InlineKeyboard {
+  return new InlineKeyboard()
+    .text(t(lang, "msg.master-changed.ok"), `mc:ok:${bookingId}`)
+    .row()
+    .webApp(t(lang, "msg.other-time"), webAppUrl(env, `/go/resch_${bookingId}`))
+    .row()
+    .text(t(lang, "msg.master-changed.cancel"), `mc:ask:${bookingId}`);
+}
+
+/** D-CANCEL inside the message: «Скасувати запис» · «Залишити». */
+export function cancelAskKeyboard(lang: Lang, bookingId: string): InlineKeyboard {
+  return new InlineKeyboard().text(t(lang, "msg.cancel-ask.yes"), `mc:cancel:${bookingId}`).row().text(t(lang, "msg.cancel-ask.no"), `mc:back:${bookingId}`);
+}
+
 /** MSG-LANG. */
 export function langKeyboard(): InlineKeyboard {
   return new InlineKeyboard().text(t("uk", "msg.lang.uk"), CB.lang("uk")).text(t("en", "msg.lang.en"), CB.lang("en"));

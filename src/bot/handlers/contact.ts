@@ -8,7 +8,9 @@ import { sendFallback } from "./fallback";
 
 /** "380501234567" → "+380501234567". Digits only, 7–15 of them (E.164); anything else → null. */
 export function normalizePhone(raw: string): string | null {
-  const digits = raw.replace(/[\s()+-]/g, "");
+  let digits = raw.replace(/[\s()+-]/g, "");
+  // The admin types Ukrainian numbers the local way: 067 123 45 67 → +380671234567.
+  if (!raw.includes("+") && /^0\d{9}$/.test(digits)) digits = `38${digits}`;
   return /^\d{7,15}$/.test(digits) ? `+${digits}` : null;
 }
 

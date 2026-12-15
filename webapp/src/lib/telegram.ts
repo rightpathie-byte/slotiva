@@ -54,6 +54,7 @@ interface WebApp {
   onEvent(event: TgEvent, handler: () => void): void;
   offEvent(event: TgEvent, handler: () => void): void;
   openLink(url: string): void;
+  openTelegramLink?(url: string): void;
   /** Bot API 6.9+: asks the user to share their phone; Telegram sends the contact to the bot. */
   requestContact?(callback: (shared: boolean) => void): void;
   disableVerticalSwipes?(): void;
@@ -212,6 +213,12 @@ export function cloudSet(key: string, value: string | null): void {
 
 export function openLink(url: string): void {
   if (tg) safe(() => tg.openLink(url));
+  else window.open(url, "_blank", "noopener");
+}
+
+/** A t.me link: opens the chat inside Telegram without closing the Mini App. */
+export function openTelegramLink(url: string): void {
+  if (tg?.openTelegramLink) safe(() => tg.openTelegramLink?.(url));
   else window.open(url, "_blank", "noopener");
 }
 

@@ -1,5 +1,6 @@
 // Catalog in D1: read it whole, copy a preset catalog in exactly once, time off.
 import { and, asc, eq, gt, isNull, lt, sql, type SQL } from "drizzle-orm";
+import type { TimeOffKind } from "../../../shared/types";
 import { normalizeCatalog, type Catalog, type CatalogDayRange, type TimeWindow } from "../../data/types";
 import { chunk, inIds, rawBatch, rowsPerInsert, valuesList } from "../batch";
 import type { Db } from "../client";
@@ -11,7 +12,7 @@ export async function readCatalog(db: Db, tenantId: string): Promise<Catalog | n
     db.select().from(locations).where(eq(locations.tenantId, tenantId)).limit(1),
     db.select().from(serviceCategories).where(eq(serviceCategories.tenantId, tenantId)).orderBy(asc(serviceCategories.sort)),
     db.select().from(services).where(and(eq(services.tenantId, tenantId), isNull(services.deletedAt))).orderBy(asc(services.sort)),
-    db.select().from(masters).where(and(eq(masters.tenantId, tenantId), isNull(masters.deletedAt))).orderBy(asc(masters.sort)),
+    db.select().from(masters).where(eq(masters.tenantId, tenantId)).orderBy(asc(masters.sort)) /* deleted ones too: their names */,
     // master_services has no tenant_id: reached only through the tenant's masters.
     db
       .select({ masterId: masterServices.masterId, serviceId: masterServices.serviceId })
@@ -41,7 +42,8 @@ export async function readCatalog(db: Db, tenantId: string): Promise<Catalog | n
       visible: s.visible,
       sort: s.sort,
     })),
-    masters: ms.map((m) => ({
+    former: ms.filter((m) => m.deletedAt !== null).map((m) => ({ id: m.id, name: m.name })),
+    masters: ms.filter((m) => m.deletedAt === null).map((m) => ({
       id: m.id,
       locationId: m.locationId,
       name: m.name,
@@ -117,7 +119,7 @@ export interface TimeOffRow {
   masterId: string;
   startAt: number;
   endAt: number;
-  kind: string;
+  kind: TimeOffKind;
   note: string | null;
 }
 
@@ -129,4 +131,20 @@ export async function timeOffFor(db: Db, tenantId: string, masterIds: readonly s
     .from(timeOff)
     .where(and(eq(timeOff.tenantId, tenantId), inIds(timeOff.masterId, masterIds), lt(timeOff.startAt, window.to), gt(timeOff.endAt, window.from)))
     .all();
+}
+
+/** Closes time of one master (A-04 "Закрити час", vacations, sick leave). */
+export async function addTimeOff(
+  db: Db,
+  tenantId: string,
+  input: { id: string; masterId: string; startAt: number; endAt: number; kind: TimeOffKind; note: string | null },
+): Promise<TimeOffRow> {
+  await db.insert(timeOff).values({ tenantId, ...input });
+  return { id: input.id, masterId: input.masterId, startAt: input.startAt, endAt: input.endAt, kind: input.kind, note: input.note };
+}
+
+/** Opens the time again. false = no such row in this tenant. */
+export async function deleteTimeOff(db: Db, tenantId: string, id: string): Promise<boolean> {
+  const row = await db.delete(timeOff).where(and(eq(timeOff.tenantId, tenantId), eq(timeOff.id, id))).returning({ id: timeOff.id }).get();
+  return row !== undefined;
 }

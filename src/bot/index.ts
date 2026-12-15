@@ -3,6 +3,8 @@ import { Bot } from "grammy";
 import { getDb } from "../db/client";
 import type { Env } from "../env";
 import { clock, loadState, type BotContext, type BotDeps } from "./context";
+import { registerAdmin } from "./handlers/admin";
+import { registerMasterChanged } from "./handlers/masterChanged";
 import { registerCallbacks } from "./handlers/callbacks";
 import { registerContact } from "./handlers/contact";
 import { registerFallback } from "./handlers/fallback";
@@ -50,6 +52,8 @@ export function createBot(env: Env, over: Partial<Omit<BotDeps, "env">> = {}): B
   registerHelp(bot);
   registerLang(bot);
   registerContact(bot);
+  registerAdmin(bot);
+  registerMasterChanged(bot);
   registerCallbacks(bot);
   registerFallback(bot); // last
 

@@ -2,7 +2,8 @@
 // does not cover it (08-quality §5.2 #24).
 import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
 
-const BOX = "w-full rounded-md border border-border bg-surface px-4 t-body text-text placeholder:text-text-muted focus:border-accent focus:outline-none";
+/** 16 px is a must: iOS zooms the whole page in on focus of a smaller field, and it then scrolls sideways. */
+const BOX = "w-full min-w-0 appearance-none rounded-md border border-border bg-surface px-4 text-[16px] leading-5 text-text placeholder:text-text-muted focus:border-accent focus:outline-none";
 const reveal = (e: { currentTarget: HTMLElement }) => {
   const el = e.currentTarget;
   setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 300);

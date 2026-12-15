@@ -1,0 +1,69 @@
+// Schedule math of the admin screens (08-quality AD-09…AD-11): webapp/src/lib/schedule.ts.
+import { describe, expect, it } from "vitest";
+import type { AdminBookingDto, AdminScheduleDto } from "../shared/types";
+import { agenda, dayBookings, dayStats, freeWindows, gridBounds, timeIssue, timeOptions, weekStart } from "../webapp/src/lib/schedule";
+import { kyiv } from "./helpers/api";
+
+const TZ = "Europe/Kyiv";
+const TUE = "2026-12-15";
+const at = (hhmm: string) => kyiv(TUE, hhmm);
+
+const booking = (id: string, from: string, to: string, over: Partial<AdminBookingDto> = {}): AdminBookingDto => ({
+  id, synthetic: false, masterId: "a", clientId: "c", clientName: id, clientPhone: null, startAt: at(from), endAt: at(to),
+  status: "confirmed", source: "phone", totalMinor: 50_000, prepayMinor: 0, version: 1, items: [], ...over,
+});
+
+const schedule = (over: Partial<AdminScheduleDto> = {}): AdminScheduleDto => ({
+  from: TUE, to: TUE, bufferMin: 0, masters: [], timeOff: [],
+  hours: [{ masterId: "a", weekday: 1, startMin: 600, endMin: 1140 }], // Tue 10–19
+  breaks: [{ masterId: "a", weekday: 1, startMin: 840, endMin: 870 }], // 14:00–14:30
+  bookings: [booking("Olha", "11:00", "12:00"), booking("gone", "16:00", "17:00", { status: "cancelled_client" })],
+  ...over,
+});
+
+const span = (w: { startAt: number; endAt: number }) => [w.startAt, w.endAt];
+
+describe("AD-09: the day", () => {
+  it("cancelled visits are hidden; free windows = hours − breaks − visits − blocked time, from now on", () => {
+    const s = schedule();
+    expect(dayBookings(s.bookings, TUE, TZ).map((b) => b.id)).toEqual(["Olha"]);
+    expect(freeWindows(s, "a", TUE, TZ, at("08:00")).map(span)).toEqual([[at("10:00"), at("11:00")], [at("12:00"), at("14:00")], [at("14:30"), at("19:00")]]);
+    expect(freeWindows(s, "a", TUE, TZ, at("12:07"))[0]?.startAt).toBe(at("12:15"));
+    const blocked = schedule({ timeOff: [{ id: "t", masterId: "a", startAt: at("14:30"), endAt: at("18:45"), kind: "blocked", note: null }] });
+    expect(freeWindows(blocked, "a", TUE, TZ, at("12:00")).map(span)).toEqual([[at("12:00"), at("14:00")]]); // 18:45–19:00 is too short
+    expect(agenda(s, ["a"], TUE, TZ, at("08:00")).map((r) => r.kind)).toEqual(["free", "booking", "free", "free"]);
+  });
+
+  it("stats: count, expected money without no-shows, load of working time", () => {
+    const s = schedule({ bookings: [booking("x", "10:00", "12:00"), booking("y", "12:00", "13:00", { status: "no_show" })] });
+    expect(dayStats(s, ["a"], TUE, TZ)).toEqual({ count: 2, revenueMinor: 50_000, loadPct: 35 }); // 3 h of 8.5 h
+    expect(dayStats(s, ["a"], "2026-12-16", TZ)).toEqual({ count: 0, revenueMinor: 0, loadPct: 0 });
+  });
+});
+
+describe("AD-10: times the admin may pick", () => {
+  const q = { masterId: "a", date: TUE, tz: TZ, durationMin: 60 };
+  it("busy times stay listed with the other client, times out of hours and in the past do not", () => {
+    const s = schedule();
+    const list = timeOptions(s, q, at("10:30"));
+    expect(list[0]).toMatchObject({ startAt: at("10:30"), busy: { id: "Olha" } });
+    expect(list.find((o) => o.startAt === at("12:00"))?.busy).toBeNull();
+    expect(list.some((o) => o.startAt === at("13:15"))).toBe(false); // would run into the break
+    expect(list.at(-1)?.startAt).toBe(at("18:00"));
+  });
+
+  it("a moved booking does not block itself; the buffer counts", () => {
+    expect(timeIssue(schedule(), { ...q, ignoreId: "Olha" }, at("11:30"))).toBeNull();
+    expect(timeIssue(schedule({ bufferMin: 15 }), q, at("12:00"))).toMatchObject({ code: "OVERLAP" });
+    expect(timeIssue(schedule(), q, at("09:00"))).toEqual({ code: "OUT_OF_HOURS" });
+  });
+});
+
+describe("AD-11: grid and week", () => {
+  it("whole hours around the working day, stretched by a visit outside it", () => {
+    expect(gridBounds(schedule(), ["a"], TUE, TZ)).toEqual({ from: 600, to: 1140 });
+    expect(gridBounds(schedule({ bookings: [booking("early", "08:30", "09:00")] }), ["a"], TUE, TZ)).toEqual({ from: 480, to: 1140 });
+    expect(gridBounds(schedule({ hours: [], bookings: [] }), ["a"], TUE, TZ)).toEqual({ from: 540, to: 1080 });
+    expect(weekStart("2026-12-20")).toBe("2026-12-14");
+  });
+});

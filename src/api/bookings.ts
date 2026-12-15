@@ -22,6 +22,7 @@ import {
 import { ensureClientForTg, findClientByTg, setClientName } from "../db/repos/clients";
 import { addReview } from "../db/repos/reviews";
 import type { Booking, Client } from "../db/schema";
+import type { Moment } from "../bot/notify";
 import { daySlots, loadBusy, nearestSlots, slotRequest, toSlotDto, type Load, type SlotRequest } from "./availability";
 import type { ApiCtx } from "./context";
 import { fail } from "./errors";
@@ -54,8 +55,11 @@ async function loadDay(ctx: ApiCtx, req: SlotRequest, startAt: number): Promise<
   return loadBusy(ctx, req, day.from, day.to);
 }
 
+/** What acting on one's own booking needs — the bot has no initData or roles. */
+type OwnCtx = Pick<ApiCtx, "db" | "tenant" | "user" | "now">;
+
 /** The client's own booking, or 404 (also for another client's or another sandbox's id: AC-05). */
-async function ownBooking(ctx: ApiCtx, bookingId: string): Promise<{ booking: Booking; client: Client }> {
+async function ownBooking(ctx: OwnCtx, bookingId: string): Promise<{ booking: Booking; client: Client }> {
   const [booking, client] = await Promise.all([getBooking(ctx.db, ctx.tenant.id, bookingId), findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId)]);
   if (!booking || !client || booking.clientId !== client.id) fail("NOT_FOUND");
   return { booking, client };
@@ -143,7 +147,7 @@ export async function createClientBooking(ctx: ApiCtx, input: CreateInput): Prom
 
 export type RescheduleInput = z.infer<typeof rescheduleSchema>;
 
-export async function rescheduleClientBooking(ctx: ApiCtx, bookingId: string, input: RescheduleInput): Promise<Booking> {
+export async function rescheduleClientBooking(ctx: ApiCtx, bookingId: string, input: RescheduleInput): Promise<{ booking: Booking; before: Moment }> {
   const { db, tenant, settings, now } = ctx;
   const { booking } = await ownBooking(ctx, bookingId);
   if (!isActive(booking, now)) fail("VALIDATION", { fields: ["status"] });
@@ -181,17 +185,20 @@ export async function rescheduleClientBooking(ctx: ApiCtx, bookingId: string, in
       { now, bufferMin: settings.bufferMin },
     );
     const fresh = await getBooking(db, tenant.id, booking.id);
-    if (ok && fresh) return fresh;
+    if (ok && fresh) return { booking: fresh, before: { masterId: booking.masterId, startAt: booking.startAt, endAt: booking.endAt } };
     if (!fresh || fresh.version !== booking.version) fail("VERSION_CONFLICT");
   }
   return slotTaken(ctx, req, input.startAt);
 }
 
-export async function cancelClientBooking(ctx: ApiCtx, bookingId: string): Promise<{ booking: Booking; late: boolean; refundMinor: number }> {
+export async function cancelClientBooking(
+  ctx: OwnCtx,
+  bookingId: string,
+): Promise<{ booking: Booking; late: boolean; refundMinor: number; changed: boolean }> {
   const { db, tenant, now } = ctx;
   const { booking } = await ownBooking(ctx, bookingId);
   // Repeated tap on "Cancel": the same answer, nothing changes.
-  if (booking.status === "cancelled_client") return { booking, late: booking.lateCancel, refundMinor: 0 };
+  if (booking.status === "cancelled_client") return { booking, late: booking.lateCancel, refundMinor: 0, changed: false };
   if (!isActive(booking, now)) fail("VALIDATION", { fields: ["status"] });
 
   // Online payments arrive in stage 8; until then nothing was paid, so nothing is refunded.
@@ -200,21 +207,22 @@ export async function cancelClientBooking(ctx: ApiCtx, bookingId: string): Promi
   const fresh = await getBooking(db, tenant.id, booking.id);
   if (!fresh) fail("NOT_FOUND");
   if (!ok) {
-    if (fresh.status === "cancelled_client") return { booking: fresh, late: fresh.lateCancel, refundMinor: 0 };
+    if (fresh.status === "cancelled_client") return { booking: fresh, late: fresh.lateCancel, refundMinor: 0, changed: false };
     fail("VERSION_CONFLICT");
   }
-  return { booking: fresh, late: outcome.lateCancel, refundMinor: outcome.refundMinor };
+  return { booking: fresh, late: outcome.lateCancel, refundMinor: outcome.refundMinor, changed: true };
 }
 
 export type ReviewInput = z.infer<typeof reviewSchema>;
 
-export async function reviewClientBooking(ctx: ApiCtx, bookingId: string, input: ReviewInput): Promise<boolean> {
+export async function reviewClientBooking(ctx: ApiCtx, bookingId: string, input: ReviewInput): Promise<{ created: boolean; booking: Booking }> {
   const { booking, client } = await ownBooking(ctx, bookingId);
   if (booking.status !== "completed") fail("VALIDATION", { fields: ["status"] });
-  return addReview(
+  const created = await addReview(
     ctx.db,
     ctx.tenant.id,
     { bookingId: booking.id, masterId: booking.masterId, clientId: client.id, rating: input.rating, comment: input.comment ? input.comment : null },
     ctx.now,
   );
+  return { created, booking };
 }

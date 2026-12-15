@@ -42,6 +42,12 @@
   --shadow-glow: 0 6px 16px var(--accent-glow);
 }
 
+/* Breaks, days off and blocked time on the admin grid. */
+@utility hatched {
+  background-color: var(--surface-soft);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--border-dashed) 6px 7px);
+}
+
 /* Type scale (§3). */
 @utility t-display {
   font-family: var(--font-serif);
@@ -98,6 +104,21 @@ body {
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
+}
+
+/* The page never scrolls sideways: a sliding screen (§9) must not widen it. Scrollbars take no room (Telegram
+   Desktop): the width stays the same on short and long screens. */
+html {
+  overflow-x: hidden;
+}
+#root {
+  overflow-x: clip;
+}
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
 }
 
 button {

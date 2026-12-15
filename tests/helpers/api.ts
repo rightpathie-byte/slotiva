@@ -103,7 +103,7 @@ export function createTestApi(over: Partial<Env> = {}): TestApi {
     INITIAL_ADMIN_IDS: "",
     PAYMENT_PROVIDER: "mono",
     DEV_TELEGRAM_ID: "",
-    TELEGRAM_API_ROOT: "",
+    TELEGRAM_API_ROOT: process.env.SLOTIVA_TEST_TG_ROOT ?? "",
     BOT_TOKEN,
     WEBHOOK_SECRET: "s3cret",
     LINK_SECRET,

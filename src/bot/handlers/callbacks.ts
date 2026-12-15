@@ -1,6 +1,6 @@
 // Inline buttons: «Про салон», «Хочу такого бота», language. Later stages add r:…, rv:…, adm:… here.
 import type { Bot } from "grammy";
-import { hoursSummary } from "../../core/format";
+import { hoursSummary, localAddress } from "../../core/format";
 import { dataSourceFor } from "../../data/source";
 import { t, type Lang } from "../../texts/i18n";
 import { reply, tenantOf, type BotContext } from "../context";
@@ -12,7 +12,8 @@ async function sendAbout(ctx: BotContext): Promise<void> {
   const tenant = await tenantOf(ctx);
   const catalog = await dataSourceFor(deps.db, tenant).catalog(tenant);
   const lines = [t(lang, "msg.about.text", { salon_name: tenant.name, salon_description: lang === "uk" ? tenant.descriptionUk : tenant.descriptionEn })];
-  if (tenant.address) lines.push(t(lang, "msg.about.address", { address: tenant.address }));
+  const address = localAddress(tenant, lang);
+  if (address) lines.push(t(lang, "msg.about.address", { address }));
   if (catalog.hours.length > 0) lines.push(t(lang, "msg.about.hours", { hours_summary: hoursSummary(catalog.hours, lang) }));
   await reply(ctx, lines.join("\n"), { reply_markup: aboutKeyboard(deps.env, lang, tenant) });
 }

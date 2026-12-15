@@ -4,7 +4,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { DEFAULT_SETTINGS, type Lang, type PresetId, type Role, type SalonSettings, type TenantMode } from "../../../shared/types";
 import { presetTenantFields } from "../../presets";
 import type { Db } from "../client";
-import { memberships, tenants, type Tenant } from "../schema";
+import { memberships, tenants, users, type Tenant } from "../schema";
 
 /** last_active_at is refreshed at most this often: every write costs D1 rows (06-architecture §5). */
 export const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
@@ -93,5 +93,23 @@ export async function rolesOf(db: Db, tenantId: string, tgId: number): Promise<{
     .select({ role: memberships.role, masterId: memberships.masterId })
     .from(memberships)
     .where(and(eq(memberships.tenantId, tenantId), eq(memberships.tgId, tgId)))
+    .all();
+}
+
+export interface StaffMember {
+  tgId: number;
+  role: Role;
+  masterId: string | null;
+  lang: Lang;
+  botBlocked: boolean;
+}
+
+/** Admins and masters of the salon with their bot language — the recipients of F-A9 / §4 notifications. */
+export async function staffOf(db: Db, tenantId: string): Promise<StaffMember[]> {
+  return db
+    .select({ tgId: memberships.tgId, role: memberships.role, masterId: memberships.masterId, lang: users.lang, botBlocked: users.botBlocked })
+    .from(memberships)
+    .innerJoin(users, eq(users.tgId, memberships.tgId))
+    .where(eq(memberships.tenantId, tenantId))
     .all();
 }

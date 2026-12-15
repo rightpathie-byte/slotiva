@@ -1,8 +1,13 @@
 // Date, time and hours formats for bot messages (docs/04-flows.md §0 "Формати"). Pure functions.
 // Own tables (src/texts/formats.ts) instead of Intl: Intl's uk-UA short month is "груд." (with a dot), the docs want "груд".
 import type { Lang } from "../../shared/types";
-import { CLOSED, MONTH_SHORT, WEEKDAY_CAP, WEEKDAY_SHORT } from "../texts/formats";
+import { CLOSED, CURRENCY, MONTH_SHORT, WEEKDAY_CAP, WEEKDAY_SHORT } from "../texts/formats";
 import { utcToLocal } from "./time";
+
+/** The salon's address in the reader's language; without an English one the Ukrainian is shown (decision 56). */
+export function localAddress(salon: { address: string | null; addressEn: string | null }, lang: Lang): string | null {
+  return (lang === "en" && salon.addressEn) || salon.address;
+}
 
 /** `{date}`: «пт, 19 груд» / «Fri, Dec 19». */
 export function formatDateShort(ms: number, tz: string, lang: Lang): string {
@@ -27,6 +32,25 @@ export function formatMinute(minute: number, lang: Lang, compact = false): strin
 /** `{time}` of a moment: «14:30» / «2:30 PM». */
 export function formatTime(ms: number, tz: string, lang: Lang): string {
   return formatMinute(utcToLocal(ms, tz).minute, lang);
+}
+
+/** `{time_range}`: «14:30–16:00» / «2:30–4:00 PM» (one AM/PM when both ends share it). */
+export function formatTimeRange(startMs: number, endMs: number, tz: string, lang: Lang): string {
+  const a = formatTime(startMs, tz, lang);
+  const b = formatTime(endMs, tz, lang);
+  if (lang === "en" && a.slice(-2) === b.slice(-2)) return `${a.slice(0, -3)}–${b}`;
+  return `${a}–${b}`;
+}
+
+const NBSP = "\u00a0";
+
+/** `{price}`: «450 грн» · «1 100 грн» / «450 UAH» · «1,100 UAH». Kopiyky only when not whole. */
+export function formatPrice(minor: number, lang: Lang): string {
+  const whole = minor % 100 === 0;
+  const n = new Intl.NumberFormat(lang === "uk" ? "uk-UA" : "en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })
+    .format(minor / 100)
+    .replace(/\s/g, NBSP);
+  return `${n}${NBSP}${CURRENCY[lang]}`;
 }
 
 export interface DayRange {

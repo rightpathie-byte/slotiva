@@ -1,6 +1,8 @@
-// Bottom sheet (05-design §6, §9): rises in 280 ms over a 40% dim; tap outside or drag down closes.
-import { AnimatePresence, motion } from "motion/react";
+// Bottom sheet (05-design §6, §9): rises in 280 ms over a 40% dim; tap outside or drag the handle down closes.
+// Only the handle drags: a draggable body would block touch scrolling of long content.
+import { AnimatePresence, motion, useDragControls } from "motion/react";
 import type { ReactNode } from "react";
+import { Dock } from "./Dock";
 
 interface Props {
   open: boolean;
@@ -10,7 +12,9 @@ interface Props {
 }
 
 export function BottomSheet({ open, onClose, title, children }: Props) {
+  const drag = useDragControls();
   return (
+    <Dock>
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-40">
@@ -24,16 +28,21 @@ export function BottomSheet({ open, onClose, title, children }: Props) {
             exit={{ y: "100%" }}
             transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
             drag="y"
+            dragListener={false}
+            dragControls={drag}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_, info) => info.offset.y > 80 && onClose()}
           >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border-dashed" />
+            <div className="-mt-2 flex h-8 touch-none items-center justify-center" onPointerDown={(e) => drag.start(e)}>
+              <div className="h-1 w-10 rounded-full bg-border-dashed" />
+            </div>
             {title && <h2 className="t-title mb-4">{title}</h2>}
             {children}
           </motion.div>
         </div>
       )}
     </AnimatePresence>
+    </Dock>
   );
 }

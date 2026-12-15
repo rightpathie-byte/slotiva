@@ -7,10 +7,13 @@ import type { Tenant } from "../../db/schema";
 import { t, type Lang } from "../../texts/i18n";
 import { reply, tenantOf, type BotContext } from "../context";
 import { adminKeyboard, bookKeyboard, myKeyboard, startKeyboard } from "../keyboards";
+import { redeem } from "./admin";
 import { sendFallback } from "./fallback";
 
 /** Deep-link payloads that open a Mini App screen by id: the Mini App resolves `#/go/<payload>` (stage 5). */
 const ID_LINK_RE = /^(rebook|resch|bk)_[A-Za-z0-9-]{1,64}$/;
+/** inv_m_<token> / inv_a_<token> (F-A6). */
+const INVITE_RE = /^inv_(m|a)_([A-Za-z0-9_-]{8,64})$/;
 
 /** MSG-START text (pure — tested). */
 export function startText(lang: Lang, firstName: string, salonName: string, mode: "demo" | "production"): string {
@@ -74,8 +77,10 @@ export function registerStart(bot: Bot<BotContext>): void {
       const path = `/go/${payload}`;
       return payload.startsWith("bk_") ? sendMy(ctx, path) : sendBook(ctx, path);
     }
-    // inv_m_ / inv_a_ arrive in stage 6; until then (and for anything unknown) — the main menu.
-    return sendStart(ctx);
+    const inv = INVITE_RE.exec(payload);
+    if (inv) return redeem(ctx, inv[1] === "m" ? "master" : "admin", inv[2] as string);
+    return sendStart(ctx); // anything unknown — the main menu
+
   });
   bot.command("book", (ctx) => sendBook(ctx));
   bot.command("my", (ctx) => sendMy(ctx));

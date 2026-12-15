@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { onMainButton, setMainButton, tg } from "../lib/telegram";
 import { Button } from "./Button";
+import { Dock } from "./Dock";
 
 interface Props {
   text: string;
@@ -11,31 +12,48 @@ interface Props {
   progress?: boolean;
   /** Line above the button (e.g. «2 послуги · 2 год 15 хв · 1 100 грн»). */
   summary?: React.ReactNode;
+  /** Our own button inside Telegram too: on iPhone the native one loses its text on a form with a keyboard (decision 57). */
+  inPage?: boolean;
 }
 
-export function MainButton({ text, onClick, disabled = false, progress = false, summary }: Props) {
+export function MainButton({ text, onClick, disabled = false, progress = false, summary, inPage = false }: Props) {
+  const native = tg !== null && !inPage;
   const cb = useRef(onClick);
   cb.current = onClick;
+  const shown = useRef(false);
 
   useEffect(() => {
-    if (!tg) return;
+    if (!native) return;
     const off = onMainButton(() => cb.current());
     return () => {
       off();
+      shown.current = false;
       setMainButton({ text: "", visible: false, active: false, progress: false });
     };
-  }, []);
+  }, [native]);
 
+  // The first state goes at once; later ones are merged: two changes within one animation of the native button may
+  // leave it without a text.
   useEffect(() => {
-    setMainButton({ text, visible: true, active: !disabled, progress });
-  }, [text, disabled, progress]);
+    if (!native) return;
+    const apply = () => setMainButton({ text, visible: true, active: !disabled, progress });
+    if (!shown.current || progress) {
+      shown.current = true;
+      apply();
+      return;
+    }
+    const timer = setTimeout(apply, 80);
+    return () => clearTimeout(timer);
+  }, [native, text, disabled, progress]);
 
-  if (tg) {
+  if (native) {
     // Native button: only the summary line is ours, pinned above Telegram's bottom bar.
     return summary ? (
       <>
         <div className="h-14" />
+        <Dock>
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 py-3 pb-[calc(12px+var(--safe-bottom))]">{summary}</div>
+        </Dock>
       </>
     ) : null;
   }
@@ -43,12 +61,14 @@ export function MainButton({ text, onClick, disabled = false, progress = false, 
   return (
     <>
       <div className={summary ? "h-36" : "h-24"} />
+      <Dock>
       <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-2.5 border-t border-border bg-surface px-4 pt-3 pb-[calc(16px+var(--safe-bottom))]">
         {summary}
         <Button size="lg" block disabled={disabled} loading={progress} onClick={onClick}>
           {text}
         </Button>
       </div>
+      </Dock>
     </>
   );
 }

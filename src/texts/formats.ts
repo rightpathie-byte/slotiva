@@ -18,3 +18,6 @@ export const MONTH_SHORT: Record<Lang, readonly string[]> = {
 
 /** Appended to a day label in {hours_summary}: «Нд — вихідний» / «Sun closed». */
 export const CLOSED: Record<Lang, string> = { uk: " — вихідний", en: " closed" };
+
+/** Currency after a price: «450 грн» / «450 UAH». */
+export const CURRENCY: Record<Lang, string> = { uk: "грн", en: "UAH" };

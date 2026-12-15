@@ -74,3 +74,29 @@ export function cancellationOutcome(input: { by: "client" | "salon"; now: number
     ? { status: "cancelled_client", lateCancel: true, lateCancelDelta: 1, refundMinor: 0 }
     : { status: "cancelled_client", lateCancel: false, lateCancelDelta: 0, refundMinor: input.paidMinor };
 }
+
+export type AttendanceMark = "arrived" | "no-show";
+
+/**
+ * «Прийшов» / «Не прийшов» (A-02, M-02, E3) — only once the visit has started. A wrong mark can be switched;
+ * the no-show counter follows: → no_show +1, no_show → completed −1. null = not allowed now.
+ */
+export function attendanceChange(
+  mark: AttendanceMark,
+  b: { status: BookingStatus; startAt: number },
+  now: number,
+): { status: "completed" | "no_show"; noShowDelta: -1 | 0 | 1 } | null {
+  if (b.startAt > now) return null;
+  if (mark === "arrived") {
+    if (b.status === "confirmed") return { status: "completed", noShowDelta: 0 };
+    if (b.status === "no_show") return { status: "completed", noShowDelta: -1 };
+    return null;
+  }
+  if (b.status === "confirmed" || b.status === "completed") return { status: "no_show", noShowDelta: 1 };
+  return null;
+}
+
+/** The salon may cancel or move a visit that has not started and still holds time (deadline does not apply). */
+export function salonCanChange(b: { status: BookingStatus; startAt: number; holdUntil: number | null }, now: number): boolean {
+  return b.startAt > now && occupiesTime(b.status, b.holdUntil, now);
+}

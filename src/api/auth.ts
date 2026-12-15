@@ -3,9 +3,10 @@ import type { MiddlewareHandler } from "hono";
 import { parseSettings } from "../../shared/types";
 import { dataSourceFor } from "../data/source";
 import { tenantForUser } from "../data/tenant";
-import { getDb } from "../db/client";
+import { getDb, type Db } from "../db/client";
 import { findDemoTenantByOwner, rolesOf, touchTenant, TOUCH_INTERVAL_MS } from "../db/repos/tenants";
 import { getUser, syncUser } from "../db/repos/users";
+import type { Tenant } from "../db/schema";
 import type { Env } from "../env";
 import { langFromTelegram } from "../texts/i18n";
 import { clock, type AppEnv, type Roles } from "./context";
@@ -29,12 +30,21 @@ async function verifiedTgUser(header: string | undefined, botToken: string, now:
   return res.user;
 }
 
-function initialAdmins(env: Env): Set<number> {
+function initialAdmins(env: Pick<Env, "INITIAL_ADMIN_IDS">): Set<number> {
   return new Set(
     env.INITIAL_ADMIN_IDS.split(",")
       .map((s) => Number(s.trim()))
       .filter((n) => Number.isSafeInteger(n) && n > 0),
   );
+}
+
+/** The user's roles in the tenant: memberships, plus INITIAL_ADMIN_IDS in production. Also used by the bot. */
+export async function resolveRoles(db: Db, env: Pick<Env, "INITIAL_ADMIN_IDS">, tenant: Pick<Tenant, "id" | "mode">, tgId: number): Promise<Roles> {
+  const memberRows = await rolesOf(db, tenant.id, tgId);
+  return {
+    admin: memberRows.some((r) => r.role === "admin") || (tenant.mode === "production" && initialAdmins(env).has(tgId)),
+    masterId: memberRows.find((r) => r.role === "master")?.masterId ?? null,
+  };
 }
 
 export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -63,11 +73,7 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
 
   const tenant = await tenantForUser(db, env, user, now, env.MODE === "demo" ? demoTenant : undefined);
 
-  const memberRows = await rolesOf(db, tenant.id, user.tgId);
-  const roles: Roles = {
-    admin: memberRows.some((r) => r.role === "admin") || (tenant.mode === "production" && initialAdmins(env).has(user.tgId)),
-    masterId: memberRows.find((r) => r.role === "master")?.masterId ?? null,
-  };
+  const roles = await resolveRoles(db, env, tenant, user.tgId);
 
   if (tenant.lastActiveAt < now - TOUCH_INTERVAL_MS) await touchTenant(db, tenant.id, now);
 

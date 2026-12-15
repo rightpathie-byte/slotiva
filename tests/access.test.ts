@@ -70,7 +70,7 @@ describe("AC-10: repositories require tenantId", () => {
 
   it("finds the repository functions", () => {
     expect(fns.length).toBeGreaterThan(20);
-    expect(new Set(exportedFunctions().map((f) => f.file))).toEqual(new Set(["bookings.ts", "catalog.ts", "clients.ts", "invites.ts", "jobs.ts", "reviews.ts", "tenants.ts", "users.ts"]));
+    expect(new Set(exportedFunctions().map((f) => f.file))).toEqual(new Set(["bookings.ts", "catalog.ts", "catalogEdit.ts", "clients.ts", "demo.ts", "invites.ts", "jobs.ts", "reviews.ts", "tenants.ts", "users.ts"]));
   });
 
   it("every function takes (db, tenantId, …) — except the listed tenant resolvers", () => {
@@ -168,11 +168,11 @@ describe("AC-03: a client has no access to /api/admin/* and /api/master/*", () =
     expect(r).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN" } } });
   });
 
-  it("an admin passes the admin guard (routes come in stage 6 → 404)", async () => {
+  it("an admin passes the admin guard", async () => {
     const api = createTestApi({ MODE: "production" });
     const tenant = await productionSalon(api);
     await makeMember(api, tenant.id, OLGA, "admin");
-    expect((await api.as(OLGA)("GET", "/api/admin/schedule")).status).toBe(404);
+    expect((await api.as(OLGA)("GET", "/api/admin/schedule?from=2026-12-14&to=2026-12-14")).status).toBe(200);
   });
 
   it("INITIAL_ADMIN_IDS makes the first admin in production", async () => {

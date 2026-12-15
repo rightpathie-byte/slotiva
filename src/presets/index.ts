@@ -58,7 +58,7 @@ export function presetCatalog(presetId: PresetId, tenantId: string): Catalog {
     serviceIds: m.services.map((s) => id("svc", s)),
   }));
   return normalizeCatalog({
-    location: { id: locationId, name: p.name, address: p.address, lat: p.lat, lng: p.lng },
+    location: { id: locationId, name: p.name, address: p.address.uk, lat: p.lat, lng: p.lng },
     categories: p.categories.map((c, i) => ({ id: id("cat", c.key), nameUk: c.name.uk, nameEn: c.name.en, icon: c.icon, sort: i })),
     services: p.services.map((s, i) => ({
       id: id("svc", s.key),
@@ -73,6 +73,7 @@ export function presetCatalog(presetId: PresetId, tenantId: string): Catalog {
       sort: i,
     })),
     masters,
+    former: [],
     hours: p.masters.flatMap((m) => dayRanges(tenantId, "wh", m.key, id("m", m.key), m.hours)),
     breaks: p.masters.flatMap((m) => dayRanges(tenantId, "br", m.key, id("m", m.key), m.breaks)),
   });
@@ -89,7 +90,8 @@ export function presetTenantFields(presetId: PresetId) {
     taglineEn: p.tagline.en,
     descriptionUk: p.description.uk,
     descriptionEn: p.description.en,
-    address: p.address,
+    address: p.address.uk,
+    addressEn: p.address.en,
     lat: p.lat,
     lng: p.lng,
   };

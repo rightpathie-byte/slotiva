@@ -175,3 +175,42 @@ export function orderMastersForAny(masterIds: readonly string[], masters: readon
     return byLoad !== 0 ? byLoad : (ma?.sort ?? 0) - (mb?.sort ?? 0);
   });
 }
+
+/** A busy booking the admin's chosen time may run into; `ref` is passed back (booking id). */
+export interface BusyRef extends TimeRange {
+  ref: string;
+}
+
+export type AdminTimeIssue = { code: "OUT_OF_HOURS" } | { code: "OVERLAP"; ref: string };
+
+/**
+ * The admin places a booking by hand (A-03) or moves one: no step grid, lead time, horizon or client limits,
+ * but [startAt, endAt) must lie inside the master's working time of that local day (hours − breaks − time off)
+ * and keep the buffer from every other busy booking. null = fine. Pure; DST-safe through localToUtc.
+ */
+export function adminTimeIssue(input: {
+  date: string;
+  tz: string;
+  startAt: number;
+  endAt: number;
+  hours: readonly MinuteRange[];
+  breaks: readonly MinuteRange[];
+  timeOff: readonly TimeRange[];
+  busy: readonly BusyRef[];
+  bufferMin: number;
+}): AdminTimeIssue | null {
+  const local = subtractRanges(
+    input.hours.map((h) => [h.startMin, h.endMin]),
+    input.breaks.map((b) => [b.startMin, b.endMin]),
+  );
+  const work = subtractRanges(
+    local.map(([s, e]) => [localToUtc(input.date, s, input.tz), localToUtc(input.date, e, input.tz)]),
+    input.timeOff.map((o) => [o.startAt, o.endAt]),
+  );
+  if (!work.some(([s, e]) => input.startAt >= s && input.endAt <= e)) return { code: "OUT_OF_HOURS" };
+  const bufferMs = input.bufferMin * MINUTE_MS;
+  const hit = [...input.busy]
+    .sort((a, b) => a.startAt - b.startAt)
+    .find((b) => b.startAt < input.endAt + bufferMs && b.endAt + bufferMs > input.startAt);
+  return hit ? { code: "OVERLAP", ref: hit.ref } : null;
+}

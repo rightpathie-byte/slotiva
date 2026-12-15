@@ -136,6 +136,7 @@
 
 /* ---------- Status colors, "now" line, avatars: shared by all themes (§2.4) ---------- */
 :root[data-mode="light"] {
+  color-scheme: light;
   --ok-bg: #e2f3ea;
   --ok-text: #1e7a52;
   --wait-bg: #fbf0d9;
@@ -156,6 +157,7 @@
 }
 
 :root[data-mode="dark"] {
+  color-scheme: dark;
   --ok-bg: #1c3a2e;
   --ok-text: #a9e6cf;
   --wait-bg: #4a3a16;

@@ -7,6 +7,7 @@ import { useMe, useMyBookings, useSalon } from "../../api/queries";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { iconFor } from "../../components/icons";
+import { Dock } from "../../components/Dock";
 import { ScreenError } from "../../components/QueryState";
 import { Screen } from "../../components/Screen";
 import { ServiceTile } from "../../components/ServiceTile";
@@ -104,7 +105,7 @@ export function Home() {
               {s.address && route && (
                 <button type="button" onClick={() => openLink(route)} className={`flex min-w-0 items-center gap-1 font-semibold text-accent ${r ? "" : "-ml-0.5"}`}>
                   <MapPin size={15} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">{s.address}</span>
+                  <span className="truncate">{s.address[lang]}</span>
                 </button>
               )}
             </div>
@@ -185,11 +186,13 @@ export function Home() {
 
       {/* «Записатися» pinned above the tab bar */}
       <div className="h-[76px]" />
+      <Dock>
       <div className="fixed inset-x-0 bottom-[calc(64px+var(--safe-bottom))] z-10 px-4 pb-3 pt-2">
         <Button size="lg" block onClick={() => startBooking()}>
           {t("s.home.cta")}
         </Button>
       </div>
+      </Dock>
       <TabBar />
 
       <BottomSheet open={styleOpen} onClose={() => setStyleOpen(false)} title={t("s.home.style_title")}>

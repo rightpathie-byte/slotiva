@@ -12,7 +12,7 @@ export const barbershop: Preset = {
     uk: "Барбершоп на Ярославовому Валу: чоловічі стрижки, борода, королівське гоління. Кава або чай поки чекаєте — за рахунок закладу.",
     en: "A barbershop on Yaroslaviv Val: men's haircuts, beard trims, royal shaves. Coffee or tea while you wait is on the house.",
   },
-  address: "вул. Ярославів Вал, 22, Київ",
+  address: { uk: "вул. Ярославів Вал, 22, Київ", en: "22 Yaroslaviv Val St, Kyiv" },
   lat: 50.4513,
   lng: 30.5104,
   cover: "/media/barbershop/cover.webp",

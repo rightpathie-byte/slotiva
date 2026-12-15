@@ -12,7 +12,7 @@ export const clinic: Preset = {
     uk: "Клініка косметології біля Палацу спорту: консультації лікарів, чистки, пілінги, ін'єкційні процедури й масаж. Сертифіковані препарати, індивідуальний план догляду.",
     en: "A cosmetology clinic near the Palace of Sports: doctor consultations, facials, peels, injectables and massage. Certified products, a personal care plan.",
   },
-  address: "вул. Антоновича, 68, Київ",
+  address: { uk: "вул. Антоновича, 68, Київ", en: "68 Antonovycha St, Kyiv" },
   lat: 50.4305,
   lng: 30.5143,
   cover: "/media/clinic/cover.webp",

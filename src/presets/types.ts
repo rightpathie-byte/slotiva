@@ -41,7 +41,7 @@ export interface Preset {
   short: string;
   tagline: Localized;
   description: Localized;
-  address: string;
+  address: Localized;
   lat: number;
   lng: number;
   cover: string;

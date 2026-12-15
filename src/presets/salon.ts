@@ -11,7 +11,7 @@ export const salon: Preset = {
     uk: "Затишна студія краси в центрі Києва: манікюр і педикюр, брови й вії, стрижки та фарбування. Стерильні інструменти, якісні матеріали, без поспіху.",
     en: "A cosy beauty studio in central Kyiv: manicure and pedicure, brows and lashes, haircuts and colouring. Sterile tools, quality materials, no rush.",
   },
-  address: "вул. Саксаганського, 41, Київ",
+  address: { uk: "вул. Саксаганського, 41, Київ", en: "41 Saksahanskoho St, Kyiv" },
   lat: 50.4386,
   lng: 30.5097,
   cover: "/media/salon/cover.webp",

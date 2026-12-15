@@ -147,7 +147,7 @@ export function Confirm() {
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-surface-soft text-accent" aria-hidden="true">
               <MapPin size={24} />
             </span>
-            <span className="t-callout min-w-0 flex-1 [overflow-wrap:anywhere]">{s.address}</span>
+            <span className="t-callout min-w-0 flex-1 [overflow-wrap:anywhere]">{s.address[lang]}</span>
             {route && (
               <Button variant="soft" onClick={() => openLink(route)}>
                 {t("s.home.directions")}

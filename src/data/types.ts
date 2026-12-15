@@ -57,8 +57,15 @@ export interface Catalog {
   categories: CatalogCategory[];
   services: CatalogService[];
   masters: CatalogMaster[];
+  /** Deleted masters: only their names, for old bookings. */
+  former: { id: string; name: string }[];
   hours: CatalogDayRange[];
   breaks: CatalogDayRange[];
+}
+
+/** A master's name, deleted masters included ("" if unknown). */
+export function masterNameOf(c: Catalog, masterId: string): string {
+  return (c.masters.find((m) => m.id === masterId) ?? c.former.find((m) => m.id === masterId))?.name ?? "";
 }
 
 /** Sorts a catalog the one canonical way, so D1 and preset catalogs compare equal. */
@@ -76,6 +83,7 @@ export function normalizeCatalog(c: Catalog): Catalog {
       ...m,
       serviceIds: m.serviceIds.filter((id) => serviceOrder.has(id)).sort((a, b) => (serviceOrder.get(a) ?? 0) - (serviceOrder.get(b) ?? 0)),
     })),
+    former: c.former,
     hours: [...c.hours].sort(byDay),
     breaks: [...c.breaks].sort(byDay),
   };

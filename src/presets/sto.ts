@@ -12,7 +12,7 @@ export const sto: Preset = {
     uk: "СТО на Куренівці: діагностика, ТО, ходова, шиномонтаж і автоелектрика. Ціни — за роботу, запчастини окремо або ваші. Показуємо старі деталі після заміни.",
     en: "A car service in Kurenivka: diagnostics, maintenance, suspension, tyres and auto electrics. Prices are for labour; parts are extra or bring your own. We show you the old parts after replacement.",
   },
-  address: "вул. Кирилівська, 104, Київ",
+  address: { uk: "вул. Кирилівська, 104, Київ", en: "104 Kyrylivska St, Kyiv" },
   lat: 50.4862,
   lng: 30.4746,
   cover: "/media/sto/cover.webp",

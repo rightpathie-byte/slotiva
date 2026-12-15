@@ -383,3 +383,58 @@ export async function cancelBooking(
   const results = await rawBatch(db, statements);
   return (results[0]?.meta.changes ?? 0) > 0;
 }
+
+/**
+ * «Прийшов» / «Не прийшов» in ONE batch: the status (only from `booking.version`) and, if it changed, the client's
+ * no-show counter. false = version conflict.
+ */
+export async function markAttendance(
+  db: Db,
+  tenantId: string,
+  booking: Pick<Booking, "id" | "clientId" | "version">,
+  status: "completed" | "no_show",
+  noShowDelta: -1 | 0 | 1,
+  now: number,
+): Promise<boolean> {
+  const update = sql`update bookings set status = ${status}, version = version + 1, updated_at = ${now}
+    where tenant_id = ${tenantId} and id = ${booking.id} and version = ${booking.version}`;
+  const done = sql`exists (select 1 from bookings where tenant_id = ${tenantId} and id = ${booking.id}
+    and version = ${booking.version + 1} and status = ${status} and updated_at = ${now})`;
+  const statements = [update];
+  if (noShowDelta !== 0) {
+    statements.push(sql`update clients set no_show_count = max(0, no_show_count + ${noShowDelta})
+      where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done}`);
+  }
+  if (status === "no_show") {
+    // No review request after a no-show (JB-08).
+    statements.push(sql`update scheduled_jobs set status = 'cancelled'
+      where tenant_id = ${tenantId} and ref_id = ${booking.id} and status = 'pending' and kind = 'review' and ${done}`);
+  }
+  const results = await rawBatch(db, statements);
+  return (results[0]?.meta.changes ?? 0) > 0;
+}
+
+export interface HistoryRow {
+  id: string;
+  startAt: number;
+  status: BookingStatus;
+  masterId: string;
+  services: { uk: string; en: string }[];
+}
+
+/** The client's bookings, newest first, with service names — the history on the admin's booking card. */
+export async function clientHistory(db: Db, tenantId: string, clientId: string, limit = 11): Promise<HistoryRow[]> {
+  const rows = await db
+    .select({ id: bookings.id, startAt: bookings.startAt, status: bookings.status, masterId: bookings.masterId })
+    .from(bookings)
+    .where(and(eq(bookings.tenantId, tenantId), eq(bookings.clientId, clientId)))
+    .orderBy(desc(bookings.startAt))
+    .limit(limit)
+    .all();
+  const items = await bookingItemsFor(
+    db,
+    tenantId,
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => ({ ...r, services: (items.get(r.id) ?? []).map((i) => ({ uk: i.nameUk, en: i.nameEn })) }));
+}

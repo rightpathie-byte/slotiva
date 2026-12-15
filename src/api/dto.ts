@@ -3,7 +3,7 @@ import { parseContactLinks } from "../bot/keyboards";
 import type { BookingDto, MeDto, SalonDto } from "../../shared/types";
 import { icsToken } from "../core/ics";
 import { mustPrepay } from "../core/rules";
-import type { Catalog, MasterRating } from "../data/types";
+import { masterNameOf, type Catalog, type MasterRating } from "../data/types";
 import type { Booking, BookingItem, Client } from "../db/schema";
 import type { Env } from "../env";
 import { getPreset } from "../presets";
@@ -20,7 +20,7 @@ export function bookingDto(b: Booking, items: readonly BookingItem[], catalog: C
     id: b.id,
     status: b.status,
     masterId: b.masterId,
-    masterName: catalog.masters.find((m) => m.id === b.masterId)?.name ?? "",
+    masterName: masterNameOf(catalog, b.masterId),
     startAt: b.startAt,
     endAt: b.endAt,
     items: items.map((i) => ({ serviceId: i.serviceId, name: { uk: i.nameUk, en: i.nameEn }, priceMinor: i.priceMinor, durationMin: i.durationMin })),
@@ -63,7 +63,7 @@ export function salonDto(ctx: ApiCtx, catalog: Catalog, ratings: readonly Master
     name: tenant.name,
     tagline: { uk: tenant.taglineUk, en: tenant.taglineEn },
     description: { uk: tenant.descriptionUk, en: tenant.descriptionEn },
-    address: tenant.address,
+    address: tenant.address === null ? null : { uk: tenant.address, en: tenant.addressEn ?? tenant.address },
     lat: tenant.lat,
     lng: tenant.lng,
     phone: tenant.phone,

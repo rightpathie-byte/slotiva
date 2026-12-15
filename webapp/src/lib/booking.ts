@@ -40,7 +40,7 @@ export function bookingServices(b: BookingDto, lang: Lang): string {
 /** Google Maps link for «Маршрут» (C-06). */
 export function mapsUrl(salon: Pick<SalonDto, "address" | "lat" | "lng">): string | null {
   if (salon.lat !== null && salon.lng !== null) return `https://www.google.com/maps/dir/?api=1&destination=${salon.lat},${salon.lng}`;
-  if (salon.address) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(salon.address)}`;
+  if (salon.address) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(salon.address.uk)}`;
   return null;
 }
 

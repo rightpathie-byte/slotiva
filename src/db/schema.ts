@@ -40,6 +40,8 @@ export const tenants = sqliteTable(
     descriptionUk: text("description_uk").notNull(),
     descriptionEn: text("description_en").notNull(),
     address: text("address"),
+    /** Shown to clients who use English; null = `address` (decision 56). */
+    addressEn: text("address_en"),
     lat: real("lat"),
     lng: real("lng"),
     phone: text("phone"),

@@ -272,7 +272,7 @@ export interface SalonDto {
   name: string;
   tagline: Localized;
   description: Localized;
-  address: string | null;
+  address: Localized | null;
   lat: number | null;
   lng: number | null;
   phone: string | null;
@@ -330,4 +330,230 @@ export interface BookingDto {
   reviewed: boolean;
   /** "Add to calendar" link (HMAC-signed), null if the server has no LINK_SECRET. */
   icsUrl: string | null;
+}
+
+// ── Admin and master API (06-architecture §7.3–7.4) ─────────────────────────
+
+const versionField = z.number().int().positive();
+const momentField = z.number().int().positive();
+
+export const adminScheduleQuerySchema = z.object({ from: dateString, to: dateString });
+
+/** Every admin action on a booking carries the version the screen showed (E21, OV-08). */
+export const versionSchema = z.object({ version: versionField });
+
+export const adminRescheduleSchema = z.object({ version: versionField, startAt: momentField, master: idString.optional() });
+
+export const adminCreateBookingSchema = z.object({
+  client: z.union([
+    z.object({ id: idString }),
+    z.object({ name: z.string().trim().min(1).max(60), phone: z.string().trim().min(5).max(24) }),
+  ]),
+  services: z.array(idString).min(1).max(MAX_SERVICES_PER_VISIT).refine((a) => new Set(a).size === a.length),
+  master: idString,
+  startAt: momentField,
+  idempotencyKey: z.string().min(8).max(64),
+});
+
+export const timeOffSchema = z
+  .object({
+    startAt: momentField,
+    endAt: momentField,
+    kind: z.enum(TIME_OFF_KINDS).default("blocked"),
+    note: z.string().trim().max(120).optional(),
+  })
+  .refine((v) => v.endAt > v.startAt && v.endAt - v.startAt <= 62 * 24 * 3_600_000, { path: ["endAt"] });
+
+// ── Catalog editing (A-05, A-06, A-07) ──
+
+const nameString = z.string().trim().min(1).max(80);
+const iconString = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+/** Minute of the local day, 0…1440. */
+const dayMinute = z.number().int().min(0).max(24 * 60);
+
+/** An empty English name falls back to the Ukrainian one. */
+export const categoryInputSchema = z.object({ nameUk: nameString, nameEn: z.string().trim().max(80).default(""), icon: iconString });
+
+export const serviceInputSchema = z.object({
+  categoryId: idString,
+  nameUk: nameString,
+  nameEn: z.string().trim().max(80).default(""),
+  priceMinor: z.number().int().min(0).max(100_000_000),
+  durationMin: z.number().int().min(15).max(480).multipleOf(15),
+  paymentMode: z.enum(SERVICE_PAYMENT_MODES),
+  icon: iconString,
+  visible: z.boolean(),
+});
+
+export const masterInputSchema = z.object({
+  name: nameString,
+  titleUk: z.string().trim().max(80).default(""),
+  titleEn: z.string().trim().max(80).default(""),
+  serviceIds: z.array(idString).max(200).refine((a) => new Set(a).size === a.length),
+  visible: z.boolean(),
+});
+
+export const orderSchema = z.object({ ids: z.array(idString).min(1).max(200).refine((a) => new Set(a).size === a.length) });
+
+const weekRange = z.object({ weekday: z.number().int().min(0).max(6), startMin: dayMinute, endMin: dayMinute });
+/** One master's whole week: working hours and breaks together. */
+export const hoursInputSchema = z.object({ hours: z.array(weekRange).max(28), breaks: z.array(weekRange).max(42) });
+
+// ── «Майстер не може працювати» (F-A8) ──
+
+export const UNAVAILABLE_REASONS = ["sick", "personal", "other"] as const;
+export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
+/** Decisions per request: each one is several D1 queries and messages (Free plan: 50 subrequests). */
+export const MAX_DECISIONS = 2;
+
+export const unavailablePreviewSchema = z.object({ from: dateString, to: dateString });
+export const unavailableApplySchema = unavailablePreviewSchema.extend({
+  reason: z.enum(UNAVAILABLE_REASONS),
+  decisions: z
+    .array(
+      z.discriminatedUnion("action", [
+        z.object({ bookingId: idString, version: versionField, action: z.literal("transfer"), toMaster: idString }),
+        z.object({ bookingId: idString, version: versionField, action: z.literal("cancel") }),
+      ]),
+    )
+    .max(MAX_DECISIONS),
+});
+
+export const clientSearchSchema = z.object({ q: z.string().trim().max(60).default("") });
+
+export interface AdminBookingItemDto {
+  serviceId: string;
+  name: Localized;
+  priceMinor: number;
+  durationMin: number;
+}
+
+/** A booking on the admin / master schedule. `synthetic`: a demo visit of a made-up client (stage 10). */
+export interface AdminBookingDto {
+  id: string;
+  synthetic: boolean;
+  masterId: string;
+  clientId: string;
+  clientName: string;
+  clientPhone: string | null;
+  startAt: number;
+  endAt: number;
+  status: BookingStatus;
+  source: BookingSource;
+  totalMinor: number;
+  prepayMinor: number;
+  version: number;
+  items: AdminBookingItemDto[];
+}
+
+export interface DayRangeDto {
+  masterId: string;
+  /** 0 = Monday. */
+  weekday: number;
+  startMin: number;
+  endMin: number;
+}
+
+export interface TimeOffDto {
+  id: string;
+  masterId: string;
+  startAt: number;
+  endAt: number;
+  kind: TimeOffKind;
+  note: string | null;
+}
+
+export interface AdminMasterDto extends MasterDto {
+  visible: boolean;
+}
+
+export interface AdminScheduleDto {
+  from: string;
+  to: string;
+  /** Minutes kept free after each booking: the Mini App marks busy times the same way the server does. */
+  bufferMin: number;
+  masters: AdminMasterDto[];
+  /** Weekly working hours and breaks; the Mini App lays them on the dates. */
+  hours: DayRangeDto[];
+  breaks: DayRangeDto[];
+  timeOff: TimeOffDto[];
+  bookings: AdminBookingDto[];
+}
+
+export interface AdminClientDto {
+  id: string;
+  name: string;
+  phone: string | null;
+  /** Telegram username for «Написати», if the client has one. */
+  username: string | null;
+  hasTelegram: boolean;
+  visits: number;
+  noShows: number;
+  lateCancels: number;
+  blocked: boolean;
+}
+
+export interface AdminBookingCardDto {
+  booking: AdminBookingDto & { paymentMode: PaymentMode; lateCancel: boolean; cancelDeadlineAt: number };
+  client: AdminClientDto;
+  /** The client's other bookings, newest first (≤ 10). */
+  history: { id: string; startAt: number; status: BookingStatus; masterId: string; services: Localized[] }[];
+}
+
+export interface InviteDto {
+  link: string;
+  expiresAt: number;
+}
+
+export interface MasterScheduleDto {
+  masterId: string;
+  bookings: AdminBookingDto[];
+}
+
+export interface AdminServiceDto extends ServiceDto {
+  visible: boolean;
+}
+
+/** «Послуги» and «Майстри»: the whole catalog, hidden items included. */
+export interface AdminCatalogDto {
+  categories: CategoryDto[];
+  services: AdminServiceDto[];
+  masters: AdminMasterDto[];
+  /** Icons of the salon's niche to choose from (A-05). */
+  icons: string[];
+}
+
+export interface AdminHoursDto {
+  masterId: string;
+  hours: WeekRangeDto[];
+  breaks: WeekRangeDto[];
+  /** Time off that has not ended yet, soonest first. */
+  timeOff: TimeOffDto[];
+}
+
+export type WeekRangeDto = Omit<DayRangeDto, "masterId">;
+
+export interface AffectedBookingDto {
+  booking: AdminBookingDto;
+  /** Masters who do these services and are free at this time. */
+  masters: string[];
+  /** false = the client has no Telegram and must be called. */
+  notified: boolean;
+}
+
+export interface UnavailablePreviewDto {
+  bookings: AffectedBookingDto[];
+}
+
+export interface UnavailableApplyDto {
+  results: { bookingId: string; ok: boolean; code?: ErrorCode }[];
+}
+
+export interface AdminClientCardDto {
+  client: AdminClientDto & { botBlocked: boolean };
+  /** Sum of completed visits, kopiyky. */
+  spentMinor: number;
+  /** Newest first (≤ 50). */
+  bookings: { id: string; startAt: number; status: BookingStatus; masterName: string; totalMinor: number; services: Localized[] }[];
+  reviews: { id: string; rating: number; comment: string | null; createdAt: number; masterName: string }[];
 }
