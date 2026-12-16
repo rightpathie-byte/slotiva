@@ -43,7 +43,6 @@
     "PUBLIC_URL": "https://slotiva.slotiva.workers.dev",
     "BOT_USERNAME": "slotiva_bot",
     "DEFAULT_TIMEZONE": "Europe/Kyiv",
-    "CONTACT_LINKS": "[]",
     "INITIAL_ADMIN_IDS": "",
     "PAYMENT_PROVIDER": "mono",
     // Same as account_id above: whose D1 usage the developer's daily report shows.

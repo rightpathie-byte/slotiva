@@ -1,5 +1,5 @@
 // The queue: reminders, reviews, digests, auto-status, the developer's report (08-quality §2.5, JB-01…10).
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clock } from "../src/api/context";
 import { logError, takeErrors } from "../src/core/log";
 import { digestMoment } from "../src/core/digest";
@@ -9,6 +9,9 @@ import { SUBREQUEST_BUDGET } from "../src/scheduler/budget";
 import { saveErrors } from "../src/scheduler/errors";
 import { bookingBody, call, createTestApi, kyiv, makeMember, NOW, OKSANA, productionSalon, SVC, type TestApi } from "./helpers/api";
 import { defaultTelegram } from "./helpers/setup";
+
+// These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
+vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
 
 const H = 3_600_000;
 const MIN = 60_000;

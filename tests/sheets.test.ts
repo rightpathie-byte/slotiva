@@ -1,5 +1,5 @@
 // Google Sheets export (A-10): connecting, one row per booking, retries, and that a failure never harms a booking.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clock } from "../src/api/context";
 import { clientNumber, maskPhone, spreadsheetId } from "../src/core/sheetRow";
 import { forgetToken, serviceAccount } from "../src/integrations/sheets";
@@ -8,6 +8,9 @@ import { retryDelayMin } from "../src/scheduler/jobs/sheets";
 import { bookingBody, createTestApi, idemKey, kyiv, makeMember, MIN, NOW, OKSANA, productionSalon, SVC, type Caller, type TestApi } from "./helpers/api";
 import { installFakeSheets, SA_EMAIL, SA_JSON, SA_PEM, type FakeSheets } from "./helpers/fakeSheets";
 import { defaultTelegram } from "./helpers/setup";
+
+// These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
+vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
 
 const ADMIN = { id: 301, first_name: "Адмін", language_code: "uk" };
 const ANNA = { id: 201, first_name: "Анна" };

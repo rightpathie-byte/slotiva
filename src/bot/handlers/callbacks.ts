@@ -10,7 +10,7 @@ import { chooseLang } from "./lang";
 async function sendAbout(ctx: BotContext): Promise<void> {
   const { deps, lang } = ctx.state;
   const tenant = await tenantOf(ctx);
-  const catalog = await dataSourceFor(deps.db, tenant).catalog(tenant);
+  const catalog = await dataSourceFor(deps.db, tenant, deps.now).catalog(tenant);
   const lines = [t(lang, "msg.about.text", { salon_name: tenant.name, salon_description: lang === "uk" ? tenant.descriptionUk : tenant.descriptionEn })];
   const address = localAddress(tenant, lang);
   if (address) lines.push(t(lang, "msg.about.address", { address }));

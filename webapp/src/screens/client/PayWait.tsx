@@ -83,7 +83,7 @@ export function PayWait() {
   const Icon: LucideIcon = over ? Clock : stage === "failed" ? CircleAlert : CreditCard;
   const busy = cancel.isPending || onsite.isPending;
   return (
-    <Screen onBack={toMy}>
+    <Screen onBack={toMy} switcher={false}>
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-5 px-6 pb-6 pt-10 text-center">
         <motion.span
           className="flex h-24 w-24 items-center justify-center rounded-full bg-surface-soft text-soft-text"

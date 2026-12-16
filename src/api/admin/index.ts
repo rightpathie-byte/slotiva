@@ -18,6 +18,7 @@ import {
 } from "../../../shared/types";
 import { botApi } from "../../bot/notify";
 import { sendMessage } from "../../bot/send";
+import { SYN_CLIENT_PREFIX } from "../../core/demo/synthetic";
 import { newId } from "../../core/ids";
 import { dayRangeUtc, diffDays, MINUTE_MS } from "../../core/time";
 import { bookingItemsFor, clientHistory, getBooking } from "../../db/repos/bookings";
@@ -25,7 +26,7 @@ import { addTimeOff, deleteTimeOff, timeOffFor } from "../../db/repos/catalog";
 import { clientCardRows, clientRow, resetClientCounters, searchClients, setClientBlocked, type ClientRow } from "../../db/repos/clients";
 import { createInvite } from "../../db/repos/invites";
 import { botStartLink } from "../../env";
-import { masterNameOf } from "../../data/types";
+import { masterNameOf, type SyntheticClient } from "../../data/types";
 import { buildReminder } from "../../scheduler/jobs/reminder";
 import { loadVisits } from "../../scheduler/load";
 import { notifyAllLater, notifyLater, settlePaymentLater, syncSheetLater } from "../background";
@@ -45,6 +46,8 @@ import { adminBookingDto, adminMasterDto, bookingRowDto, dayRangeDto, timeOffDto
 export const INVITE_TTL_MS = 7 * 24 * 60 * MINUTE_MS;
 /** Longest schedule window: a week view plus margin. */
 const MAX_SCHEDULE_DAYS = 31;
+/** Clients in one answer. */
+const MAX_CLIENTS = 30;
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -94,15 +97,23 @@ function clientDto(r: ClientRow): AdminClientDto {
   };
 }
 
+/** hasTelegram: otherwise the card would say «Лише телефон», and there is no phone either. */
+function syntheticClientDto(s: SyntheticClient): AdminClientDto {
+  return { id: s.id, name: s.name, phone: null, username: null, hasTelegram: true, visits: s.visits, noShows: s.noShows, lateCancels: 0, blocked: false, synthetic: true };
+}
+
 adminRoutes.get("/bookings/:id", async (c) => {
   const ctx = c.var.ctx;
   const id = c.req.param("id");
   const syn = await syntheticBooking(ctx, id);
   if (syn) {
+    const who = (await ctx.source.syntheticClients(ctx.tenant)).find((x) => x.id === syn.clientId);
     const card: AdminBookingCardDto = {
       booking: { ...adminBookingDto(syn), paymentMode: "onsite", lateCancel: false, cancelDeadlineAt: syn.startAt },
-      client: { id: syn.clientId, name: syn.clientName, phone: null, username: null, hasTelegram: false, visits: 0, noShows: 0, lateCancels: 0, blocked: false },
-      history: [],
+      client: who
+        ? syntheticClientDto(who)
+        : { id: syn.clientId, name: syn.clientName, phone: null, username: null, hasTelegram: true, visits: 0, noShows: 0, lateCancels: 0, blocked: false, synthetic: true },
+      history: (who?.bookings ?? []).filter((h) => h.id !== id).slice(0, 10),
     };
     return c.json(card);
   }
@@ -262,11 +273,24 @@ adminRoutes.post("/masters/:id/unavailable/apply", async (c) => {
 adminRoutes.get("/clients", async (c) => {
   const ctx = c.var.ctx;
   const { q } = readQuery(c, clientSearchSchema);
-  const rows = await searchClients(ctx.db, ctx.tenant.id, q);
-  return c.json({ clients: rows.map(clientDto) });
+  const [rows, synthetic] = await Promise.all([searchClients(ctx.db, ctx.tenant.id, q, MAX_CLIENTS), ctx.source.syntheticClients(ctx.tenant)]);
+  const text = q.trim().toLowerCase();
+  const more = synthetic.filter((s) => s.name.toLowerCase().includes(text)).slice(0, Math.max(0, MAX_CLIENTS - rows.length));
+  return c.json({ clients: [...rows.map(clientDto), ...more.map(syntheticClientDto)] });
 });
 
 async function clientCard(ctx: ApiCtx, id: string): Promise<AdminClientCardDto> {
+  if (id.startsWith(SYN_CLIENT_PREFIX)) {
+    const [list, cat] = await Promise.all([ctx.source.syntheticClients(ctx.tenant), ctx.source.catalog(ctx.tenant)]);
+    const s = list.find((x) => x.id === id);
+    if (!s) fail("NOT_FOUND");
+    return {
+      client: { ...syntheticClientDto(s), botBlocked: false },
+      spentMinor: s.spentMinor,
+      bookings: s.bookings.map(({ masterId, ...b }) => ({ ...b, masterName: masterNameOf(cat, masterId) })),
+      reviews: s.reviews.map(({ masterId, ...r }) => ({ ...r, comment: null, masterName: masterNameOf(cat, masterId) })),
+    };
+  }
   const row = await clientRow(ctx.db, ctx.tenant.id, id);
   if (!row) fail("NOT_FOUND");
   const [card, catalog] = await Promise.all([clientCardRows(ctx.db, ctx.tenant.id, id), ctx.source.catalog(ctx.tenant)]);

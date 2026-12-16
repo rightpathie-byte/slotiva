@@ -7,6 +7,7 @@ import type { Env } from "../env";
 import { payDeps } from "../pay/reconcile";
 import { countingD1, countingProvider, fits, type Counter } from "./budget";
 import { runAutoComplete } from "./jobs/autoComplete";
+import { CLEANUP_COST, runDemoCleanup } from "./jobs/demoCleanup";
 import { runDevReport } from "./jobs/devReport";
 import { planDigests } from "./jobs/digest";
 import { runExpirePayments, runPaymentChecks, runRefundChecks } from "./jobs/payments";
@@ -38,4 +39,5 @@ export async function runScheduled(env: Env, now: number, counter: Counter = { n
   await part("messages", () => runMessages({ env, db: deps.db, now }, counter));
   await part("devReport", () => runDevReport(env, deps.db, now, counter));
   if (fits(counter, SHEETS_COST)) await part("sheets_sync", () => runSheetsSync(env, now));
+  if (env.MODE === "demo" && fits(counter, CLEANUP_COST)) await part("demoCleanup", () => runDemoCleanup(env, deps.db, now));
 }

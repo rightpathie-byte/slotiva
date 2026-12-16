@@ -12,10 +12,12 @@ import { materializeCatalog, readCatalog } from "../db/repos/catalog";
 import { masterRatings } from "../db/repos/reviews";
 import { demoOverrides, type Tenant } from "../db/schema";
 import { presetCatalog } from "../presets";
-import type { BusyInterval, Catalog, MasterRating, ScheduleBooking, StatsInputs, TimeWindow } from "./types";
+import type { BusyInterval, Catalog, MasterRating, ScheduleBooking, StatsInputs, SyntheticClient, TimeWindow } from "./types";
 
 /** Demo: synthetic reviews of this many past days count toward a master's rating. */
 const RATING_DAYS = 30;
+/** Demo: a made-up client's card also shows the visits booked for this many days ahead. */
+const CLIENT_AHEAD_DAYS = 7;
 
 export interface DataSource {
   /** The salon's catalog (services, masters, working hours, breaks). */
@@ -31,6 +33,8 @@ export interface DataSource {
   bookingsForSchedule(tenant: Tenant, window: TimeWindow, masterId?: string): Promise<ScheduleBooking[]>;
   /** Raw inputs for statistics (stage 7). */
   statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs>;
+  /** Demo: the made-up clients of the last 30 days, the latest visitors first. Production: nobody. */
+  syntheticClients(tenant: Tenant): Promise<SyntheticClient[]>;
   /** Rating sum and count per master (salon screen). */
   masterRatings(tenant: Tenant, now: number): Promise<MasterRating[]>;
 }
@@ -61,12 +65,24 @@ export class ProductionSource implements DataSource {
     return statsRows(this.db, tenant.id, window);
   }
 
+  async syntheticClients(_tenant: Tenant): Promise<SyntheticClient[]> {
+    return [];
+  }
+
   masterRatings(tenant: Tenant, _now: number): Promise<MasterRating[]> {
     return masterRatings(this.db, tenant.id);
   }
 }
 
 export class DemoSource extends ProductionSource {
+  /** `now` decides which made-up visits are already over. */
+  constructor(
+    db: Db,
+    private readonly now: number = Date.now(),
+  ) {
+    super(db);
+  }
+
   override async catalog(tenant: Tenant): Promise<Catalog> {
     if (tenant.catalogMaterialized === 1) return super.catalog(tenant);
     return presetCatalog(tenant.preset, tenant.id); // no D1 reads or writes
@@ -107,13 +123,7 @@ export class DemoSource extends ProductionSource {
           totalMinor: s.totalMinor,
           prepayMinor: 0,
           version: 1,
-          items: s.serviceIds.map((serviceId, i) => ({
-            serviceId,
-            nameUk: s.serviceNames[i]?.uk ?? "",
-            nameEn: s.serviceNames[i]?.en ?? "",
-            priceMinor: 0,
-            durationMin: 0,
-          })),
+          items: s.services.map((x) => ({ serviceId: x.id, nameUk: x.name.uk, nameEn: x.name.en, priceMinor: x.priceMinor, durationMin: x.durationMin })),
         }),
       );
     return [...stored, ...synthetic].sort((a, b) => a.startAt - b.startAt);
@@ -137,7 +147,7 @@ export class DemoSource extends ProductionSource {
           source: s.source,
           totalMinor: s.totalMinor,
           paidMinor: 0,
-          services: s.serviceIds.map((id, i) => ({ id, name: s.serviceNames[i] ?? { uk: "", en: "" } })),
+          services: s.services.map((x) => ({ id: x.id, name: x.name })),
         })),
       ],
       reviews: [
@@ -161,6 +171,26 @@ export class DemoSource extends ProductionSource {
     return [...byMaster.values()];
   }
 
+  override async syntheticClients(tenant: Tenant): Promise<SyntheticClient[]> {
+    const day = 24 * 3_600_000;
+    const window = { from: this.now - RATING_DAYS * day, to: this.now + CLIENT_AHEAD_DAYS * day };
+    const byId = new Map<string, SyntheticClient>();
+    for (const s of await this.synthetics(tenant, window)) {
+      const c = byId.get(s.clientId) ?? { id: s.clientId, name: s.clientName, visits: 0, noShows: 0, spentMinor: 0, bookings: [], reviews: [] };
+      byId.set(s.clientId, c);
+      if (s.status === "completed") {
+        c.visits++;
+        c.spentMinor += s.totalMinor;
+      }
+      if (s.status === "no_show") c.noShows++;
+      c.bookings.unshift({ id: s.id, startAt: s.startAt, status: s.status, masterId: s.masterId, totalMinor: s.totalMinor, services: s.services.map((x) => x.name) });
+      if (s.review) c.reviews.unshift({ id: s.id, rating: s.review.rating, createdAt: s.review.createdAt, masterId: s.masterId });
+    }
+    const last = (c: SyntheticClient) => Math.max(...c.bookings.map((b) => (b.startAt <= this.now ? b.startAt : 0)));
+    for (const c of byId.values()) c.bookings.sort((a, b) => b.startAt - a.startAt);
+    return [...byId.values()].sort((a, b) => last(b) - last(a));
+  }
+
   /** Synthetic bookings of the window's local days with the admin's overrides ("no-show", "cancel") applied. */
   private async synthetics(tenant: Tenant, window: TimeWindow): Promise<SyntheticBooking[]> {
     const list = generateDemoBookings({
@@ -170,6 +200,7 @@ export class DemoSource extends ProductionSource {
       tz: tenant.timezone,
       fromDate: localDate(window.from, tenant.timezone),
       toDate: localDate(window.to - 1, tenant.timezone),
+      now: this.now,
     });
     if (list.length === 0) return list; // nothing to override: skip the D1 read
     const overrides = await this.db
@@ -180,12 +211,12 @@ export class DemoSource extends ProductionSource {
     const statusOf = new Map(overrides.map((o) => [o.syntheticId, o.status]));
     return list.map((s) => {
       const status = statusOf.get(s.id);
-      return status ? { ...s, status } : s;
+      return status ? { ...s, status, review: status === "completed" ? s.review : undefined } : s;
     });
   }
 }
 
 /** The source for the tenant's mode. */
-export function dataSourceFor(db: Db, tenant: Pick<Tenant, "mode">): DataSource {
-  return tenant.mode === "demo" ? new DemoSource(db) : new ProductionSource(db);
+export function dataSourceFor(db: Db, tenant: Pick<Tenant, "mode">, now: number): DataSource {
+  return tenant.mode === "demo" ? new DemoSource(db, now) : new ProductionSource(db);
 }

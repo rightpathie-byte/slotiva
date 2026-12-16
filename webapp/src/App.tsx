@@ -5,8 +5,10 @@ import { Clock } from "lucide-react";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Route, Router, Switch } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
-import { setSessionExpiredHandler } from "./api/client";
+import type { MeDto } from "../../shared/types";
+import { ApiError, setSessionExpiredHandler } from "./api/client";
 import { queryClient, useMe } from "./api/queries";
+import { DevLinks } from "./components/DevLinks";
 import { EmptyState } from "./components/EmptyState";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { ScreenError } from "./components/QueryState";
@@ -113,6 +115,19 @@ function Staff({ role, children }: { role: "admin" | "master"; children: ReactNo
   if (!me.data) return null;
   const allowed = role === "admin" ? me.data.roles.admin : me.data.roles.masterId !== null;
   return allowed ? children : <Start />;
+}
+
+/** The day's limit of new sandboxes is reached: nothing would load, so one screen with the developer's contacts. */
+function DemoGate({ children }: { children: ReactNode }) {
+  const t = useT();
+  const { data, error } = useMe();
+  if (data || !(error instanceof ApiError) || error.code !== "DEMO_BUSY") return children;
+  return (
+    <main className="pt-safe px-4">
+      <EmptyState icon={Clock} text={t("e.demo_busy")} />
+      <DevLinks links={(error.details.links as MeDto["devLinks"] | undefined) ?? []} />
+    </main>
+  );
 }
 
 function Routes() {
@@ -233,7 +248,9 @@ export function App() {
             <EmptyState icon={Clock} text={t("e.session")} />
           </main>
         ) : (
-          <Routes />
+          <DemoGate>
+            <Routes />
+          </DemoGate>
         )}
         <OfflineBanner />
         <Toaster />

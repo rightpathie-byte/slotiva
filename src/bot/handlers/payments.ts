@@ -22,7 +22,7 @@ export function registerPayments(bot: Bot<BotContext>): void {
       const fresh = await payOnsite(payDeps(deps.env, deps.db, deps.now), tenant, booking, client);
       await ctx.answerCallbackQuery();
       await queueSheetSync({ ...deps, tenant }, [fresh.id]);
-      await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant) }, { kind: "created", booking: fresh }, { tgId: user.tgId, as: "client" });
+      await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant, deps.now) }, { kind: "created", booking: fresh }, { tgId: user.tgId, as: "client" });
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       await ctx.answerCallbackQuery({ text: t(lang, "msg.cancel-ask.stale") });

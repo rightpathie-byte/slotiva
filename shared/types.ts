@@ -86,6 +86,7 @@ export const ERROR_CODES = [
   "PAYMENT_FAILED",
   "SHEETS_NO_ACCESS",
   "RATE_LIMITED",
+  "DEMO_BUSY",
   "INTERNAL",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -507,6 +508,8 @@ export interface AdminClientDto {
   noShows: number;
   lateCancels: number;
   blocked: boolean;
+  /** Demo: a made-up client, only to look at. */
+  synthetic?: boolean;
 }
 
 export interface AdminBookingCardDto {
@@ -573,6 +576,11 @@ export interface AdminClientCardDto {
   bookings: { id: string; startAt: number; status: BookingStatus; masterName: string; totalMinor: number; services: Localized[] }[];
   reviews: { id: string; rating: number; comment: string | null; createdAt: number; masterName: string }[];
 }
+
+// ── Demo (06-architecture §7.5) ──────────────────────────────────────────────
+
+export const demoPresetSchema = z.object({ preset: z.enum(PRESETS) });
+export const demoThemeSchema = z.object({ theme: z.enum(THEMES) });
 
 // ── Statistics (A-09) ────────────────────────────────────────────────────────
 

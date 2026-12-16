@@ -1,9 +1,12 @@
 // Access and isolation (08-quality §2.7): AC-10 (repositories scoped by tenantId), AC-01…06 and AC-08 (API).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { icsToken } from "../src/core/ics";
 import { bookingBody, call, createTestApi, kyiv, LINK_SECRET, makeMember, MARYNA, NOW, OKSANA, productionSalon, signInitData } from "./helpers/api";
+
+// These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
+vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
 
 const REPOS = join(__dirname, "../src/db/repos");
 
@@ -101,6 +104,7 @@ describe("AC-10: repositories require tenantId", () => {
     for (const f of fns) {
       for (const m of f.body.matchAll(/sql`([\s\S]*?)`/g)) {
         const text = m[1]!;
+        if (/^\s*insert into tenants\b/i.test(text)) continue; // creates the tenant, its id is among the values
         const touches = /\b(from|into|update)\s+(bookings|payments|clients|services|masters|tenants|scheduled_jobs|time_off|working_hours|breaks|locations|service_categories)\b/i.test(text);
         if (touches && !/tenant_id|\bid = \$\{tenantId\}/.test(text)) offenders.push(`${f.file}: ${f.name}`);
       }

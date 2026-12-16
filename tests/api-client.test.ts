@@ -1,12 +1,15 @@
 // Client API end to end (06-architecture §7.2): demo sandbox, salon, slots, limits RU-01…05 at API level,
 // cancel, review, errors and rate limits.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ERROR_CODES } from "../shared/types";
 import { buildIcs, foldIcsLine } from "../src/core/ics";
 import { getClient } from "../src/db/repos/clients";
 import { jobsForRef } from "../src/db/repos/jobs";
 import { installFakeMono, MONO_TOKEN, type FakeMono } from "./helpers/fakeMono";
 import { bookingBody, createTestApi, H, kyiv, NOW, OKSANA, productionSalon, SVC, type TestApi } from "./helpers/api";
+
+// These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
+vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
 
 const OLGA = { id: 501, first_name: "Ольга", language_code: "uk" };
 const TUE = "2026-12-15";

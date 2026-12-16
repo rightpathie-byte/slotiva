@@ -1,9 +1,12 @@
 // Notifications right after booking events (04-flows F-C2, F-C5, F-A9, §4; 08-quality NT-*).
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { updateTenantSettings } from "../src/db/repos/tenants";
 import { DEFAULT_SETTINGS } from "../shared/types";
 import { bookingBody, createTestApi, kyiv, makeMember, MARYNA, OKSANA, productionSalon, type TestApi } from "./helpers/api";
 import { defaultTelegram } from "./helpers/setup";
+
+// These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
+vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
 
 const TUE = "2026-12-15";
 const ANNA = { id: 201, first_name: "Анна", language_code: "uk" };

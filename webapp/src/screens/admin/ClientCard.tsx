@@ -67,7 +67,8 @@ export function ClientCard({ id }: { id: string }) {
           <SummaryRow label={t("adm.cl.no_shows")} value={<span className="tnum">{c.noShows}</span>} />
           <SummaryRow label={t("adm.cl.late")} value={<span className="tnum">{c.lateCancels}</span>} />
         </Card>
-        <div className="flex flex-wrap gap-2">
+        {/* Demo: a made-up client has nothing to change. */}
+        {!c.synthetic && <div className="flex flex-wrap gap-2">
           {counted && (
             <Button variant="soft" className="flex-1" disabled={act.isPending} onClick={() => setAsking("reset-counters")}>
               {t("adm.cl.reset")}
@@ -82,7 +83,7 @@ export function ClientCard({ id }: { id: string }) {
               {t("adm.cl.block")}
             </Button>
           )}
-        </div>
+        </div>}
 
         {bookings.length > 0 && (
           <section className="flex flex-col gap-2">

@@ -62,7 +62,9 @@ export function NewBooking() {
   const [startAt, setStartAt] = useState<number | null>(preset.startAt ?? null);
 
   const search = useDebounced(q.trim());
-  const found = useClientSearch(search, !client && !adding);
+  const results = useClientSearch(search, !client && !adding);
+  // Demo: a made-up client can't be booked, they are not in the database.
+  const found = { data: results.data?.filter((c) => !c.synthetic) };
   const week = useAdminWeek(weekStart(date));
 
   const s = salon.data;

@@ -26,6 +26,7 @@ export const en: Record<TextKey, string> = {
   "msg.lang.done": "Done, switched to English.",
 
   "msg.dev.text": "Want a bot like this for your business? I'll set it up in a few days: your services, pros, payments and reminders. You own the code and data — no subscription.",
+  "msg.demo-busy.text": "The demo is overloaded right now. Try again in an hour.",
   "msg.dev.telegram": "Message on Telegram",
 
   "msg.book.text": "Pick a service and a free time — it takes half a minute.",

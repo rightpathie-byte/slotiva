@@ -26,7 +26,7 @@ export async function icsHandler(c: Context<{ Bindings: Env }>): Promise<Respons
   if (!booking || NO_CALENDAR.has(booking.status)) return errorResponse("NOT_FOUND");
   const tenant = await getTenant(db, booking.tenantId);
   if (!tenant) return errorResponse("NOT_FOUND");
-  const [items, catalog] = await Promise.all([bookingItemsFor(db, tenant.id, [booking.id]), dataSourceFor(db, tenant).catalog(tenant)]);
+  const [items, catalog] = await Promise.all([bookingItemsFor(db, tenant.id, [booking.id]), dataSourceFor(db, tenant, clock.now()).catalog(tenant)]);
 
   const services = (items.get(booking.id) ?? []).map((i) => (lang === "en" ? i.nameEn : i.nameUk));
   const master = masterNameOf(catalog, booking.masterId) || null;

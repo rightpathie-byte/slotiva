@@ -748,11 +748,14 @@
 | Ролі | Клієнт — записується · Адміністратор — керує салоном · Майстер — бачить свій розклад | Client — books · Admin — runs the salon · Pro — sees their schedule |
 | Ніша | Салон краси · Барбершоп · СТО · Косметологія | Beauty salon · Barbershop · Car service · Cosmetology |
 | Під нішами | Зміна ніші замінить демо-дані: послуги, майстрів і записи. | Switching niche replaces demo data: services, pros and bookings. |
+| Стиль | Пудра · Шавлія · Пісок (типовий для ніші; можна змінити окремо) | Powder · Sage · Sand |
 | T-NICHE | Готово: тепер це {salon_name} | Done: this is now {salon_name} |
+
+Той самий вибір ніші — у «Ще → Налаштування» (лише demo). На екрані очікування оплати капсули немає.
 
 ### F-D3. Скидання
 
-- Щодня о 04:00 за Києвом — тихо, без повідомлень.
+- Щодня: демо-день починається о 04:00 за Києвом, дані оновлюються при першому відкритті застосунку цього дня — тихо, без повідомлень. Кнопки в чаті нічого не скидають. Ніша й мова залишаються.
 - Вручну: «Ще → Скинути демо» → **D-RESET**: «Повернути демо-дані до початкового стану? Ваші записи й зміни зникнуть.» `[Скинути]` `[Скасувати]` / «Reset demo data? Your bookings and changes will be removed.» `[Reset]` `[Cancel]` → T «Демо-дані оновлено» / «Demo data refreshed».
 - Якщо клієнт відкрив екран запису, який уже скинуто: «Цей запис був у демо до оновлення даних. Створіть новий — це швидко.» / «This booking existed before the demo was refreshed. Make a new one — it's quick.».
 
@@ -764,6 +767,8 @@
 |---|---|---|
 | text | Хочете такого бота для свого бізнесу? Налаштую під вас за кілька днів: ваші послуги, майстри, оплата й нагадування. Код і дані — ваші, без абонплати. | Want a bot like this for your business? I'll set it up in a few days: your services, pros, payments and reminders. You own the code and data — no subscription. |
 | кнопки | `[Написати в Telegram]🔗` `[Freelancehunt]🔗` + інші з `CONTACT_LINKS` | `[Message on Telegram]` `[Freelancehunt]` … |
+
+**MSG-DEMO-BUSY** і екран замість застосунку — коли денний ліміт нових пісочниць вичерпано (`08` §3.4): «Демо зараз перевантажене, спробуйте за годину.» / «The demo is overloaded right now. Try again in an hour.» + кнопки MSG-DEV.
 
 ### F-D5. Сповіщення в демо
 

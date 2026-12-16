@@ -7,6 +7,7 @@ import { Button } from "../../components/Button";
 import { iconFor } from "../../components/icons";
 import { Dock } from "../../components/Dock";
 import { ScreenError } from "../../components/QueryState";
+import { RoleSwitcher } from "../../components/RoleSwitcher";
 import { Screen } from "../../components/Screen";
 import { ServiceTile } from "../../components/ServiceTile";
 import { Skeleton } from "../../components/Skeleton";
@@ -60,7 +61,7 @@ export function Home() {
   };
 
   return (
-    <Screen className="!pt-0">
+    <Screen className="!pt-0" switcher={false}>
       {/* Cover */}
       <div className="relative h-[calc(184px+var(--safe-top))]">
         {s?.cover ? (
@@ -70,6 +71,7 @@ export function Home() {
             {s && <span className="t-title px-6 text-center">{s.name}</span>}
           </div>
         )}
+        <RoleSwitcher className="absolute left-4 top-[calc(12px+var(--safe-top))] shadow-card" />
       </div>
 
       {/* Salon card */}

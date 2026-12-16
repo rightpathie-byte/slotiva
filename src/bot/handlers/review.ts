@@ -20,7 +20,7 @@ const isLow = (rating: number) => rating <= 3;
 
 async function tellLow(ctx: BotContext, tenant: Tenant, booking: Booking, rating: number, comment: string | null): Promise<void> {
   const { deps, user } = ctx.state;
-  if (isLow(rating)) await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant) }, { kind: "reviewLow", booking, rating, comment }, { tgId: user.tgId, as: "client" });
+  if (isLow(rating)) await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant, deps.now) }, { kind: "reviewLow", booking, rating, comment }, { tgId: user.tgId, as: "client" });
 }
 
 export function registerReview(bot: Bot<BotContext>): void {
@@ -35,7 +35,7 @@ export function registerReview(bot: Bot<BotContext>): void {
     await ctx.answerCallbackQuery();
     if (!created) return removeButtons(ctx); // rated before: in the Mini App, or a double tap
     await awaitComment(deps.db, user.tgId, b.id, deps.now + COMMENT_WAIT_MS);
-    const master = masterNameOf(await dataSourceFor(deps.db, tenant).catalog(tenant), b.masterId);
+    const master = masterNameOf(await dataSourceFor(deps.db, tenant, deps.now).catalog(tenant), b.masterId);
     const kb = isLow(rating) ? new InlineKeyboard() : rebookKeyboard(deps.env, lang, b.id).row();
     kb.text(t(lang, "msg.review.skip"), `rvs:${b.id}`);
     await ctx.editMessageText(isLow(rating) ? t(lang, "msg.review.sorry") : t(lang, "msg.review.thanks", { master }), { reply_markup: kb });

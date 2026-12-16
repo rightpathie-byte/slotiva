@@ -232,7 +232,8 @@ export const bookings = sqliteTable(
   (t) => [
     uniqueIndex("bookings_tenant_idem_uq").on(t.tenantId, t.idempotencyKey),
     index("bookings_tenant_master_start_idx").on(t.tenantId, t.masterId, t.startAt),
-    index("bookings_tenant_client_start_idx").on(t.tenantId, t.clientId, t.startAt),
+    // Starts with client_id: deleting a client makes SQLite look for their bookings by that column alone.
+    index("bookings_client_start_idx").on(t.clientId, t.startAt),
     index("bookings_status_hold_idx").on(t.status, t.holdUntil),
     // Partial: visits still to be completed, so that the every-minute auto-status does not read all the others.
     index("bookings_confirmed_end_idx").on(t.endAt).where(sql`status = 'confirmed'`),
@@ -343,6 +344,8 @@ export const dailyStats = sqliteTable("daily_stats", {
   errors: integer("errors").notNull(),
   /** When the report about this day was sent; null = not yet. */
   reportedAt: integer("reported_at"),
+  /** Demo: sandboxes created that day, for the daily limit. */
+  sandboxes: integer("sandboxes").notNull().default(0),
 });
 
 export const demoOverrides = sqliteTable(

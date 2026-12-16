@@ -157,6 +157,17 @@ export interface StatsInputs {
   reviews: StatsReview[];
 }
 
+/** Demo: a made-up client with their visits, newest first. */
+export interface SyntheticClient {
+  id: string;
+  name: string;
+  visits: number;
+  noShows: number;
+  spentMinor: number;
+  bookings: { id: string; startAt: number; status: BookingStatus; masterId: string; totalMinor: number; services: Localized[] }[];
+  reviews: { id: string; rating: number; createdAt: number; masterId: string }[];
+}
+
 export interface MasterRating {
   masterId: string;
   sum: number;

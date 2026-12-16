@@ -1,10 +1,11 @@
 // Profile (05-design §7): name and phone, language (C-12: switches at once, no restart), demo: «Хочу такого бота»
 // as a separate accent card with the developer's links (D-05); staff get the way into «Адмінка» / «Мій розклад».
-import { CalendarCheck, MessageCircle, Settings, Sparkles } from "lucide-react";
+import { CalendarCheck, Settings, Sparkles } from "lucide-react";
 import { usePatchMe } from "../../api/mutations";
 import { useMe } from "../../api/queries";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { DevLinks } from "../../components/DevLinks";
 import { ScreenError } from "../../components/QueryState";
 import { Screen } from "../../components/Screen";
 import { Segmented } from "../../components/Segmented";
@@ -12,7 +13,6 @@ import { Skeleton } from "../../components/Skeleton";
 import { SummaryRow } from "../../components/SummaryRow";
 import { TabBar } from "../../components/TabBar";
 import { forward } from "../../lib/nav";
-import { openLink } from "../../lib/telegram";
 import { useT } from "../../texts";
 import type { Lang } from "../../../../shared/types";
 
@@ -73,15 +73,7 @@ export function Profile() {
                   {t("s.profile.dev")}
                 </span>
                 <p className="t-callout">{t("s.profile.dev.text")}</p>
-                {m.devLinks.length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    {m.devLinks.map((l) => (
-                      <Button key={l.url} variant="soft" block icon={l.label.toLowerCase() === "telegram" ? <MessageCircle size={18} aria-hidden="true" /> : undefined} onClick={() => openLink(l.url)}>
-                        {l.label.toLowerCase() === "telegram" ? t("s.profile.dev.telegram") : l.label}
-                      </Button>
-                    ))}
-                  </div>
-                )}
+                <DevLinks links={m.devLinks} />
               </div>
             )}
           </>

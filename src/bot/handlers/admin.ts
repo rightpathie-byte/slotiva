@@ -28,7 +28,7 @@ export async function redeem(ctx: BotContext, role: "master" | "admin", token: s
   }
   await addMembership(deps.db, tenant.id, user.tgId, role, inv.masterId);
   if (role === "master") {
-    const catalog = await dataSourceFor(deps.db, tenant).catalog(tenant);
+    const catalog = await dataSourceFor(deps.db, tenant, deps.now).catalog(tenant);
     const master = catalog.masters.find((m) => m.id === inv.masterId)?.name ?? user.firstName;
     await reply(ctx, t(lang, "msg.invite-m.text", { master, salon_name: tenant.name }), {
       reply_markup: new InlineKeyboard().webApp(t(lang, "msg.invite-m.button"), webAppUrl(deps.env, "/master")),
@@ -51,7 +51,7 @@ export function registerAdmin(bot: Bot<BotContext>): void {
       await ctx.answerCallbackQuery();
       return;
     }
-    const actx: ActionCtx = { db: deps.db, tenant, settings: parseSettings(tenant.settings), source: dataSourceFor(deps.db, tenant), now: deps.now };
+    const actx: ActionCtx = { db: deps.db, tenant, settings: parseSettings(tenant.settings), source: dataSourceFor(deps.db, tenant, deps.now), now: deps.now };
     const booking = await getBooking(deps.db, tenant.id, id);
     let answer = t(lang, "msg.adm.stale");
     if (booking) {

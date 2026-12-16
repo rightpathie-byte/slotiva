@@ -2,7 +2,7 @@
 import type { MiddlewareHandler } from "hono";
 import { parseSettings } from "../../shared/types";
 import { dataSourceFor } from "../data/source";
-import { tenantForUser } from "../data/tenant";
+import { needsDailyReset, refreshSandbox, tenantForUser } from "../data/tenant";
 import { getDb, type Db } from "../db/client";
 import { findDemoTenantByOwner, rolesOf, touchTenant, TOUCH_INTERVAL_MS } from "../db/repos/tenants";
 import { getUser, syncUser } from "../db/repos/users";
@@ -10,7 +10,8 @@ import type { Tenant } from "../db/schema";
 import type { Env } from "../env";
 import { langFromTelegram } from "../texts/i18n";
 import { clock, type AppEnv, type Roles } from "./context";
-import { fail } from "./errors";
+import { parseContactLinks } from "../bot/keyboards";
+import { ApiError, fail } from "./errors";
 import { verifyInitData, type TelegramWebAppUser } from "./initData";
 
 /** Header: `Authorization: tma <initData>`. */
@@ -71,7 +72,15 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
     now,
   );
 
-  const tenant = await tenantForUser(db, env, user, now, env.MODE === "demo" ? demoTenant : undefined);
+  let tenant: Tenant;
+  try {
+    tenant = await tenantForUser(db, env, user, now, env.MODE === "demo" ? demoTenant : undefined);
+  } catch (e) {
+    // No sandbox, no /me: the screen gets the developer's contacts with the refusal.
+    if (e instanceof ApiError && e.code === "DEMO_BUSY") fail("DEMO_BUSY", { links: parseContactLinks(env.CONTACT_LINKS) });
+    throw e;
+  }
+  if (needsDailyReset(tenant, env, now)) tenant = await refreshSandbox(db, env, tenant, now, { onlyIfOlder: true });
 
   const roles = await resolveRoles(db, env, tenant, user.tgId);
 
@@ -84,7 +93,7 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
     settings: parseSettings(tenant.settings),
     roles,
     db,
-    source: dataSourceFor(db, tenant),
+    source: dataSourceFor(db, tenant, now),
     now,
   });
   await next();

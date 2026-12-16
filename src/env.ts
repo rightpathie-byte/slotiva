@@ -16,9 +16,10 @@ export interface Env {
   PUBLIC_URL: string;
   BOT_USERNAME: string;
   DEFAULT_TIMEZONE: string;
-  CONTACT_LINKS: string;
   INITIAL_ADMIN_IDS: string;
   PAYMENT_PROVIDER: string;
+  /** Secret (the repository is public): JSON `[{label, url}]` for «Хочу такого бота». */
+  CONTACT_LINKS?: string;
   /** Cloudflare account id, for the D1 usage in the developer's report. */
   CF_ACCOUNT_ID?: string;
   /** Demo: the one spreadsheet all sandboxes export to, names hidden (decision 34). Empty = no export. */

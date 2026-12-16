@@ -13,7 +13,7 @@ export const queryClient = new QueryClient({
       staleTime: 30_000,
       refetchOnWindowFocus: false,
       // Only network trouble and 5xx are worth retrying; 4xx is an answer.
-      retry: (count, err) => count < 2 && err instanceof ApiError && (err.code === "NETWORK" || err.status >= 500),
+      retry: (count, err) => count < 2 && err instanceof ApiError && err.code !== "DEMO_BUSY" && (err.code === "NETWORK" || err.status >= 500),
     },
   },
 });

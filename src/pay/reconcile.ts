@@ -246,9 +246,9 @@ export async function checkRefund(deps: PayDeps, payment: Payment): Promise<Noti
 // ---------- telling people ----------
 
 /** Sends the notifications of the functions above. Nobody acted in the app, so everyone concerned gets theirs. */
-export async function tell(deps: Pick<PayDeps, "env" | "db">, tenantId: string, events: readonly NotifyEvent[]): Promise<void> {
+export async function tell(deps: Pick<PayDeps, "env" | "db" | "now">, tenantId: string, events: readonly NotifyEvent[]): Promise<void> {
   if (events.length === 0) return;
   const tenant = await getTenant(deps.db, tenantId);
   if (!tenant) return;
-  for (const e of events) await notify({ env: deps.env, db: deps.db, tenant, source: dataSourceFor(deps.db, tenant) }, e, { tgId: 0, as: "client" });
+  for (const e of events) await notify({ env: deps.env, db: deps.db, tenant, source: dataSourceFor(deps.db, tenant, deps.now) }, e, { tgId: 0, as: "client" });
 }

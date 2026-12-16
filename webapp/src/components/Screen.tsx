@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { showBackButton, tg } from "../lib/telegram";
 import { navDirection } from "../lib/nav";
+import { RoleSwitcher } from "./RoleSwitcher";
 
 export function useBackButton(onBack: (() => void) | null): void {
   const cb = useRef(onBack);
@@ -20,9 +21,11 @@ interface Props {
   children: ReactNode;
   onBack?: (() => void) | null;
   className?: string;
+  /** Demo: the role switcher above the content. Off where the screen places it itself or must not be left by accident. */
+  switcher?: boolean;
 }
 
-export function Screen({ children, onBack = null, className = "" }: Props) {
+export function Screen({ children, onBack = null, className = "", switcher = true }: Props) {
   useBackButton(onBack);
   const reduce = useReducedMotion();
   const dir = navDirection();
@@ -39,6 +42,7 @@ export function Screen({ children, onBack = null, className = "" }: Props) {
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
       )}
+      {switcher && <RoleSwitcher className="mx-4 mt-2" />}
       {children}
     </motion.main>
   );

@@ -32,6 +32,7 @@ export const uk = {
 
   // MSG-DEV (F-D4)
   "msg.dev.text": "Хочете такого бота для свого бізнесу? Налаштую під вас за кілька днів: ваші послуги, майстри, оплата й нагадування. Код і дані — ваші, без абонплати.",
+  "msg.demo-busy.text": "Демо зараз перевантажене, спробуйте за годину.",
   "msg.dev.telegram": "Написати в Telegram",
 
   // Commands without their own flow (docs/04-flows.md §1, added in stage 4)

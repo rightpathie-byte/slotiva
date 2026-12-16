@@ -1,11 +1,19 @@
-// Deterministic demo bookings ("other people's" visits, history, reviews) — 06-architecture §5.
-// Stage 2: the signature and types only, so DemoSource is wired once. The generator itself lands in stage 10.
+// Deterministic demo bookings ("other people's" visits, history, reviews) — 06-architecture §5, DM-01, DM-02.
+// Nothing here is ever written to D1. Each local day is drawn on its own from (seed, date, preset), so any range gives
+// the same visits; `now` only reveals what was drawn: a visit is confirmed until it is over.
 import type { BookingSource, BookingStatus, PresetId } from "../../../shared/types";
+import { getPreset } from "../../presets";
+import type { Preset } from "../../presets/types";
+import { presetItemId } from "../ids";
+import { uah } from "../money";
+import { addDays, DAY_MINUTES, hm, HOUR_MS, localToUtc, MINUTE_MS, weekday } from "../time";
+import { clientName, POOL } from "./names";
 
 export interface SyntheticBooking {
   /** "syn_<date>_<n>" — stable for the same (seed, date, preset). */
   id: string;
   masterId: string;
+  /** "syn_c_<w|m><n>". */
   clientId: string;
   clientName: string;
   startAt: number;
@@ -13,8 +21,7 @@ export interface SyntheticBooking {
   status: BookingStatus;
   source: BookingSource;
   totalMinor: number;
-  serviceIds: string[];
-  serviceNames: { uk: string; en: string }[];
+  services: { id: string; name: { uk: string; en: string }; priceMinor: number; durationMin: number }[];
   review?: { rating: number; createdAt: number };
 }
 
@@ -26,9 +33,165 @@ export interface SyntheticRequest {
   /** Local dates, inclusive. */
   fromDate: string;
   toDate: string;
+  now: number;
 }
 
-/** Same input → same output. Stage 2: no synthetics yet. */
-export function generateDemoBookings(_req: SyntheticRequest): SyntheticBooking[] {
-  return [];
+export const SYN_CLIENT_PREFIX = "syn_c_";
+
+const STEP = 15;
+/** A free half-day now and then: room for long services. The rest is fuller, so the average stays at ~60%. */
+const EMPTY_SPAN = 0.1;
+const LOAD_MIN = 0.62;
+const LOAD_MAX = 0.82;
+/** Past visits: 85% completed, 8% cancelled, 7% no-show. */
+const COMPLETED = 0.85;
+const CANCELLED = 0.93;
+const REVIEWED = 0.3;
+const WOMEN_SHARE: Record<PresetId, number> = { salon: 0.95, clinic: 0.85, barbershop: 0.05, sto: 0.25 };
+
+type Rng = () => number;
+
+/** mulberry32: small, fast, good enough for a demo. */
+function mulberry32(seed: number): Rng {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+const pick = <T>(list: readonly T[], rng: Rng): T => list[Math.floor(rng() * list.length)] as T;
+
+interface PlanMaster {
+  key: string;
+  services: { key: string; name: { uk: string; en: string }; priceMinor: number; durationMin: number }[];
+  /** Per weekday: working time without breaks, minutes from midnight. */
+  spans: [number, number][][];
+}
+
+const plans = new Map<PresetId, PlanMaster[]>();
+
+/** The preset in the form the generator needs; computed once per Worker instance. */
+function planOf(preset: Preset): PlanMaster[] {
+  const known = plans.get(preset.id);
+  if (known) return known;
+  const plan = preset.masters.map((m): PlanMaster => ({
+    key: m.key,
+    services: preset.services
+      .filter((s) => m.services.includes(s.key))
+      .map((s) => ({ key: s.key, name: s.name, priceMinor: uah(s.priceUah), durationMin: s.durationMin })),
+    spans: Array.from({ length: 7 }, (_, wd) => {
+      const day = wd as 0 | 1 | 2 | 3 | 4 | 5 | 6;
+      const breaks = (m.breaks[day] ?? []).map(([a, b]) => [hm(a), hm(b)] as const).sort((a, b) => a[0] - b[0]);
+      return (m.hours[day] ?? []).flatMap(([a, b]) => {
+        const out: [number, number][] = [];
+        let from = hm(a);
+        const to = hm(b);
+        for (const [s, e] of breaks) {
+          if (e <= from || s >= to) continue;
+          if (s > from) out.push([from, s]);
+          from = Math.max(from, e);
+        }
+        if (from < to) out.push([from, to]);
+        return out;
+      });
+    }),
+  }));
+  plans.set(preset.id, plan);
+  return plan;
+}
+
+/** Services for one free span: together about `load` of it. */
+function fill(services: PlanMaster["services"], length: number, load: number, rng: Rng): PlanMaster["services"] {
+  const out: PlanMaster["services"] = [];
+  let left = Math.round(length * load);
+  for (;;) {
+    const fits = services.filter((s) => s.durationMin <= left);
+    if (fits.length === 0) return out;
+    const s = pick(fits, rng);
+    out.push(s);
+    left -= s.durationMin;
+  }
+}
+
+/** Splits `free` minutes into `parts` uneven gaps of whole steps. */
+function gaps(free: number, parts: number, rng: Rng): number[] {
+  const steps = Math.floor(free / STEP);
+  const cuts = Array.from({ length: parts - 1 }, () => Math.floor(rng() * (steps + 1))).sort((a, b) => a - b);
+  return [...cuts, steps].map((c, i) => (c - (cuts[i - 1] ?? 0)) * STEP);
+}
+
+function statusAt(fate: number, byClient: boolean, startAt: number, endAt: number, now: number): BookingStatus {
+  if (fate < COMPLETED) return endAt + HOUR_MS <= now ? "completed" : "confirmed"; // as the auto-status does
+  if (startAt > now) return "confirmed";
+  if (fate < CANCELLED) return byClient ? "cancelled_client" : "cancelled_salon";
+  return endAt <= now ? "no_show" : "confirmed";
+}
+
+function ratingOf(r: number): number {
+  return r < 0.8 ? 5 : r < 0.96 ? 4 : 3;
+}
+
+function generateDay(req: SyntheticRequest, plan: PlanMaster[], date: string, out: SyntheticBooking[]): void {
+  const rng = mulberry32(hash(`${req.seed}:${req.preset}:${date}`));
+  const wd = weekday(date);
+  const midnight = localToUtc(date, 0, req.tz);
+  // On the two days a year when the clock changes, every time is converted on its own.
+  const plain = localToUtc(date, DAY_MINUTES, req.tz) - midnight === DAY_MINUTES * MINUTE_MS;
+  const utc = (min: number) => (plain ? midnight + min * MINUTE_MS : localToUtc(date, min, req.tz));
+  const seen = new Set<string>();
+  let n = 0;
+  for (const master of plan) {
+    for (const [from, to] of master.spans[wd] as [number, number][]) {
+      if (rng() < EMPTY_SPAN) continue;
+      const chosen = fill(master.services, to - from, LOAD_MIN + rng() * (LOAD_MAX - LOAD_MIN), rng);
+      const busy = chosen.reduce((sum, s) => sum + s.durationMin, 0);
+      const pauses = gaps(to - from - busy, chosen.length + 1, rng);
+      let at = from;
+      chosen.forEach((s, i) => {
+        at += pauses[i] ?? 0;
+        const startAt = utc(at);
+        const endAt = startAt + s.durationMin * MINUTE_MS;
+        at += s.durationMin;
+
+        const woman = rng() < WOMEN_SHARE[req.preset];
+        let no = Math.floor(rng() * POOL);
+        while (seen.has(`${woman}${no}`)) no = (no + 1) % POOL; // nobody comes twice a day
+        seen.add(`${woman}${no}`);
+        const [fate, side, phone, reviewed, stars, delay] = [rng(), rng(), rng(), rng(), rng(), rng()];
+        const status = statusAt(fate, side < 0.75, startAt, endAt, req.now);
+        const b: SyntheticBooking = {
+          id: `syn_${date}_${n++}`,
+          masterId: presetItemId(req.tenantId, "m", master.key),
+          clientId: `${SYN_CLIENT_PREFIX}${woman ? "w" : "m"}${no}`,
+          clientName: clientName(woman, no),
+          startAt,
+          endAt,
+          status,
+          source: phone < 0.25 ? "phone" : "telegram",
+          totalMinor: s.priceMinor,
+          services: [{ id: presetItemId(req.tenantId, "svc", s.key), name: s.name, priceMinor: s.priceMinor, durationMin: s.durationMin }],
+        };
+        const reviewAt = endAt + 2 * HOUR_MS + Math.floor(delay * 20 * 60) * MINUTE_MS;
+        if (status === "completed" && reviewed < REVIEWED && reviewAt <= req.now) b.review = { rating: ratingOf(stars), createdAt: reviewAt };
+        out.push(b);
+      });
+    }
+  }
+}
+
+/** Same input → same output. */
+export function generateDemoBookings(req: SyntheticRequest): SyntheticBooking[] {
+  const plan = planOf(getPreset(req.preset));
+  const out: SyntheticBooking[] = [];
+  for (let d = req.fromDate; d <= req.toDate; d = addDays(d, 1)) generateDay(req, plan, d, out);
+  return out;
 }

@@ -132,14 +132,16 @@
 | Записи, створені відвідувачем | Звичайні таблиці `bookings`, `booking_items`, `scheduled_jobs` | ~10–15 на запис |
 | Tenant, membership, клієнт | Звичайні таблиці | ~8 при першому вході |
 
-Бюджет: перший вхід + 2–3 записи + кілька дій ≈ 50–80 записаних рядків → **понад 1 000 відвідувачів на добу**.
+Бюджет: перший вхід + 2–3 записи + кілька дій ≈ 50–80 записаних рядків. Виміряно (DM-06): повний шлях відвідувача — 70 рядків, подальше видалення його пісочниці — ще 44. Ліміт — **500 нових пісочниць на добу** (≈ 57 000 рядків), решта — на повторні візити й зміни каталогу.
 
 **Скидання.** Не масове. Ледачий підхід:
-- у `tenants.demo_day` — дата останнього скидання; перший запит дня з `demo_day < сьогодні` видаляє збережені записи цього tenant (їх мало) і оновлює дату;
+- у `tenants.demo_day` — дата останнього скидання; демо-день починається о 04:00 за Києвом; перший запит застосунку з `demo_day < сьогодні` одним атомарним batch видаляє збережені дані цього tenant (їх мало), повертає налаштування й каталог пресету і оновлює дату. Ніша, мова й картка самого відвідувача лишаються. Кнопки в чаті скидання не запускають;
 - кнопка «Скинути демо» робить те саме негайно;
-- cron о 04:00 за Києвом пачками (≤ 200 рядків за запуск) видаляє пісочниці, неактивні > 3 днів.
+- cron щохвилини з 04:00 до 07:00 за Києвом, по 3 пісочниці, видаляє неактивні > 3 днів разом з ім'ям і телефоном відвідувача (у `users` лишаються ID і мова).
 
 **Синтетичний генератор** (`generateDemoBookings(preset, seed, fromDate, toDate)`): чиста функція з PRNG (mulberry32 від `seed + дата`), повертає записи з `id = "syn_<дата>_<n>"`, клієнтами з пулу українських імен, послугами пресету, статусами (минулі: 85% completed, 8% cancelled, 7% no_show) і відгуками для частини completed. Сітка: заповнює ~60% робочого часу майстра, не перетинається з перервами. Однаковий вхід → однаковий результат (тест).
+
+Вкладка «Клієнти» показує вигаданих клієнтів лише для перегляду, без телефонів (`syntheticClients`).
 
 **Злиття даних.** Репозиторії мають інтерфейс `DataSource`: `catalog(tenant)`, `busyIntervals(tenant, master, range)`, `bookingsForSchedule(tenant, range)`, `statsInputs(tenant, range)`. Реалізація `ProductionSource` читає лише D1; `DemoSource` зливає D1 + пресет + синтетику + `demo_overrides`. Решта коду не знає, в якому вона режимі.
 
@@ -227,7 +229,7 @@ idx (tenant_id, visible, sort)
 | version | integer | оптимістичне блокування (E21) |
 | created_at, updated_at | integer | |
 
-Індекси: **(tenant_id, master_id, start_at)** — слоти й розклад; (tenant_id, client_id, start_at) — «Мої записи», ліміт активних; (status, hold_until) — протермінування оплат.
+Індекси: **(tenant_id, master_id, start_at)** — слоти й розклад; (client_id, start_at) — «Мої записи», ліміт активних, видалення клієнта без повного перегляду таблиці; (status, hold_until) — протермінування оплат.
 
 **booking_items** — PK(booking_id, position); `service_id, name_uk, name_en, price_minor, duration_min` (знімок на момент запису, E9).
 
@@ -246,7 +248,7 @@ idx (status, created_at) — звірка.
 
 **bot_state** — `tg_id PK, awaiting text (`review_comment`), ref_id, expires_at` — очікування коментаря до відгуку.
 
-**daily_stats** — `day text PK` (дата за Києвом), `errors`, `reported_at null` — лічильник помилок і позначка «звіт за цю добу надіслано». Без `tenant_id`: стосується всього розгортання.
+**daily_stats** — `day text PK` (дата за Києвом), `errors`, `sandboxes`, `reported_at null` — лічильники помилок і нових пісочниць та позначка «звіт за цю добу надіслано». Без `tenant_id`: стосується всього розгортання.
 
 **demo_overrides** — PK(tenant_id, synthetic_id), `status, updated_at`.
 
@@ -267,7 +269,7 @@ idx (status, created_at) — звірка.
 - Валідація тіла й query — zod-схеми з `shared/types.ts`; помилка → `422 VALIDATION`.
 - Відповідь помилки завжди `{ "error": { "code": "...", "details"?: {...} } }`. Тексти для людей формує Mini App за кодом (`04-flows.md`).
 
-**Коди помилок:** `UNAUTHORIZED`, `INIT_DATA_EXPIRED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `SLOT_TAKEN`, `LIMIT_ACTIVE`, `CLIENT_BLOCKED`, `PREPAY_REQUIRED`, `DEADLINE_PASSED`, `OUT_OF_HOURS`, `OVERLAP`, `HAS_BOOKINGS`, `VERSION_CONFLICT`, `PAYMENT_FAILED`, `RATE_LIMITED`, `INTERNAL`.
+**Коди помилок:** `UNAUTHORIZED`, `INIT_DATA_EXPIRED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `SLOT_TAKEN`, `LIMIT_ACTIVE`, `CLIENT_BLOCKED`, `PREPAY_REQUIRED`, `DEADLINE_PASSED`, `OUT_OF_HOURS`, `OVERLAP`, `HAS_BOOKINGS`, `VERSION_CONFLICT`, `PAYMENT_FAILED`, `RATE_LIMITED`, `DEMO_BUSY` (503, `details.links` — контакти розробника), `INTERNAL`.
 
 ### 7.2 Клієнт
 
@@ -354,7 +356,7 @@ idx (status, created_at) — звірка.
 | Автостатус `completed` (через 1 год після кінця, не no_show) | щохвилини | одним UPDATE, ≤ 50 візитів |
 | Планування дайджестів на `digestTime` салону | раз на 5 хв | 2 запити; у демо — лише активні за 24 год |
 | Звіт розробнику за вчора | з 09:00 за Києвом, раз на добу | 6 підзапитів |
-| Прибирання неактивних пісочниць | 04:00 за Києвом | ≤ 200 рядків |
+| Прибирання неактивних пісочниць | щохвилини 04:00–07:00 за Києвом | 3 пісочниці, 4 підзапити |
 
 **Коли створюються завдання:** при записі — `reminder24` (якщо до візиту > 24 год), `reminder2` (якщо > 2 год), `review` (кінець + 2 год), `expire_payment` (якщо оплата), `sheets_sync`. При перенесенні — старі `cancelled`, нові створюються. При скасуванні — усі `cancelled`, крім `sheets_sync`: після кожної зміни запису він планується заново на «зараз» (лише якщо підключено таблицю). `digest` — щодня на `digestTime` для кожного майстра з прив'язаним Telegram.
 
@@ -454,7 +456,7 @@ INSERT INTO scheduled_jobs (...) SELECT ... WHERE EXISTS (SELECT 1 FROM bookings
 | `PUBLIC_URL` | var | `https://slotiva.<subdomain>.workers.dev` |
 | `BOT_USERNAME` | var | `slotiva_bot` |
 | `DEFAULT_TIMEZONE` | var | `Europe/Kyiv` |
-| `CONTACT_LINKS` | var (JSON) | `[{"label":"Telegram","url":"https://t.me/…"},…]` — заповнює автор |
+| `CONTACT_LINKS` | secret (JSON) | `[{"label":"Telegram","url":"https://t.me/…"},…]` — вводить автор. Секрет, бо репозиторій публічний; не дублювати у `vars` |
 | `INITIAL_ADMIN_IDS` | var | продакшн: Telegram ID власника(ів) |
 | `PAYMENT_PROVIDER` | var | `mono` |
 | `DEV_TELEGRAM_ID` | secret | Telegram ID розробника для щоденного звіту (`04-flows.md` F-D6); порожньо = вимкнено. Секрет, бо репозиторій публічний |

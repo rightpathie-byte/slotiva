@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Api } from "grammy";
 import { startText } from "../src/bot";
 import { sendMessage } from "../src/bot/send";
@@ -10,6 +10,9 @@ import type { Env } from "../src/env";
 import { botCommands, langFromTelegram, t } from "../src/texts/i18n";
 import { BOT_TOKEN, bookingBody, call, createTestApi, kyiv, type TestApi } from "./helpers/api";
 import { startFakeTelegram, type ApiCall, type FakeTelegram } from "./helpers/fakeTelegram";
+
+// These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
+vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
 
 let tg: FakeTelegram;
 beforeAll(async () => {

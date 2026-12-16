@@ -130,7 +130,7 @@ export interface ContactLink {
 }
 
 /** CONTACT_LINKS (06-architecture §12): JSON `[{label, url}]`. Bad JSON or items → empty list. */
-export function parseContactLinks(raw: string): ContactLink[] {
+export function parseContactLinks(raw: string | undefined): ContactLink[] {
   try {
     const value: unknown = JSON.parse(raw || "[]");
     if (!Array.isArray(value)) return [];

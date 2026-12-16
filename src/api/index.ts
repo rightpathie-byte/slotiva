@@ -5,6 +5,7 @@ import { logError } from "../core/log";
 import { authenticate, requireAdmin, requireDemo, requireMaster } from "./auth";
 import { adminRoutes } from "./admin";
 import { clientRoutes } from "./client";
+import { demoRoutes } from "./demo";
 import { masterRoutes } from "./master";
 import type { AppEnv } from "./context";
 import { ApiError, errorResponse } from "./errors";
@@ -32,5 +33,6 @@ api.use("/demo/*", requireDemo);
 
 api.route("/admin", adminRoutes);
 api.route("/master", masterRoutes);
+api.route("/demo", demoRoutes);
 
 api.all("*", () => errorResponse("NOT_FOUND"));

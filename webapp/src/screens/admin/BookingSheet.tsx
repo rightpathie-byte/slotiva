@@ -209,7 +209,7 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
             <StatusBadge status={h.status} />
           </div>
         ))}
-        {!b.synthetic && (
+        {(!b.synthetic || c.visits + c.noShows + card.history.length > 0) && (
           <Button variant="ghost" className="-ml-5 self-start" onClick={() => forward(`/admin/clients/${encodeURIComponent(c.id)}`)}>
             {t("adm.cl.card")}
           </Button>

@@ -8,6 +8,8 @@ MONO_TOKEN=
 GOOGLE_SA_KEY=
 # For `npm run setup:bot`: the deployed Worker address, e.g. https://slotiva.<subdomain>.workers.dev
 PUBLIC_URL=
+# «Хочу такого бота» buttons, JSON in single quotes: '[{"label":"Telegram","url":"https://t.me/…"},{"label":"Freelancehunt","url":"https://…"}]'
+CONTACT_LINKS=
 # The developer's daily report (optional): your Telegram id, and a Cloudflare API token «Account Analytics: Read».
 DEV_TELEGRAM_ID=
 CF_ANALYTICS_TOKEN=

@@ -1,5 +1,5 @@
 // Settings (A-11, F-A12). There is no «Зберегти»: a choice is saved by the tap, a text — when its field is left.
-// The niche joins with the demo reset (stage 10): decision 68.
+// Demo: the niche is here too, next to the style; changing it starts the sandbox over.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LANGS, PAYMENT_MODES, PREPAY_TYPES, TIMEZONES, type AdminSettingsDto, type SettingsPatch } from "../../../../shared/types";
 import { usePatchMe } from "../../api/mutations";
@@ -9,6 +9,7 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { ScreenError } from "../../components/QueryState";
+import { NichePicker } from "../../components/RoleSwitcher";
 import { Screen } from "../../components/Screen";
 import { Segmented } from "../../components/Segmented";
 import { Skeleton } from "../../components/Skeleton";
@@ -65,6 +66,12 @@ function Groups({ s }: { s: AdminSettingsDto }) {
 
   return (
     <>
+      {demo && (
+        <Group title={t("demo.niche")}>
+          <NichePicker />
+        </Group>
+      )}
+
       <Group title={t("adm.set.style")}>
         <StylePicker salonName={s.salon.name} onPick={(theme) => save.mutate({ theme })} />
       </Group>

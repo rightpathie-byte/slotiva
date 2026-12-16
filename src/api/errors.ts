@@ -21,6 +21,7 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   PAYMENT_FAILED: 502,
   SHEETS_NO_ACCESS: 422,
   RATE_LIMITED: 429,
+  DEMO_BUSY: 503,
   INTERNAL: 500,
 };
 

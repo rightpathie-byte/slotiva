@@ -88,7 +88,7 @@ export async function cancelFromMessage(ctx: BotContext, tenant: Tenant, id: str
     }
     await ctx.answerCallbackQuery();
     await removeButtons(ctx);
-    if (res.changed) await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant) }, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, { tgId: user.tgId, as: "client" });
+    if (res.changed) await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant, deps.now) }, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, { tgId: user.tgId, as: "client" });
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     await answerStale(ctx);

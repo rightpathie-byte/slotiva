@@ -36,6 +36,10 @@ import { presetNewBooking } from "./NewBooking";
 type View = "agenda" | "grid" | "week";
 /** Survives a trip to another screen. */
 const ui: { view: View; date: string | null; masterId: string | null } = { view: "agenda", date: null, masterId: null };
+/** Demo: after another niche or a reset the chosen master may not exist. */
+export function resetScheduleView(): void {
+  Object.assign(ui, { view: "agenda", date: null, masterId: null });
+}
 
 export function Schedule() {
   const t = useT();

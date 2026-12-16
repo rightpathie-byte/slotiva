@@ -75,7 +75,7 @@ export async function digestMessage({ db, env, now }: SendCtx, job: ScheduledJob
   const evening = localDate(job.runAt, tz);
   if (localDate(now, tz) !== evening) return null; // past midnight «завтра» would be another day
   const tomorrow = dayRangeUtc(addDays(evening, 1), tz);
-  const all = await dataSourceFor(db, tenant).bookingsForSchedule(tenant, tomorrow, masterId);
+  const all = await dataSourceFor(db, tenant, now).bookingsForSchedule(tenant, tomorrow, masterId);
   const visits = all.filter((b) => b.status === "confirmed").sort((a, b) => a.startAt - b.startAt);
 
   const { lang } = user;

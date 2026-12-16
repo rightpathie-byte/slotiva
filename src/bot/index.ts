@@ -1,8 +1,11 @@
 // The Telegram bot (grammY, webhook mode) — 06-architecture §8.2.
 import { Bot } from "grammy";
+import { ApiError } from "../api/errors";
 import { getDb } from "../db/client";
 import type { Env } from "../env";
-import { clock, loadState, type BotContext, type BotDeps } from "./context";
+import { t } from "../texts/i18n";
+import { clock, loadState, reply, type BotContext, type BotDeps } from "./context";
+import { devKeyboard } from "./keyboards";
 import { registerAdmin } from "./handlers/admin";
 import { registerMasterChanged } from "./handlers/masterChanged";
 import { registerCallbacks } from "./handlers/callbacks";
@@ -48,7 +51,13 @@ export function createBot(env: Env, over: Partial<Omit<BotDeps, "env">> = {}): B
     const state = await loadState(ctx, deps);
     if (!state) return; // not a private chat with a person
     ctx.state = state;
-    await next();
+    try {
+      await next();
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== "DEMO_BUSY") throw e;
+      if (ctx.callbackQuery) await ctx.answerCallbackQuery();
+      await reply(ctx, t(state.lang, "msg.demo-busy.text"), { reply_markup: devKeyboard(env, state.lang) });
+    }
   });
 
   registerStart(bot);

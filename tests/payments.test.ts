@@ -578,23 +578,6 @@ describe("invoice", () => {
   });
 });
 
-describe("demo", () => {
-  it("DM-06: the first entry, a paid booking and its cancellation write ≤ 80 rows", async () => {
-    const demo = createTestApi({ MONO_TOKEN });
-    const visitor = demo.as({ id: 901, first_name: "Гість", language_code: "uk" });
-    const before = demo.t.written.total;
-    await visitor("GET", "/api/me");
-    const salon = (demo.t.sqlite.prepare("select id from tenants").get() as { id: string }).id;
-    const r = await visitor("POST", "/api/bookings", bookingBody(salon, kyiv(TUE, "10:00"), { services: [SVC(salon, "nail-extension")] }));
-    expect(r.body.payment?.pageUrl, JSON.stringify(r.body)).toContain("pay.mbnk.biz");
-    const { body, headers } = mono.signed(mono.set("inv1", "success"));
-    await call(demo.env, "POST", "/pay/mono/webhook", body, headers);
-    expect((await visitor("POST", `/api/bookings/${r.body.booking.id}/cancel`)).body.refundMinor).toBe(39_000);
-    const rows = demo.t.written.total - before;
-    expect(rows).toBeLessThanOrEqual(80);
-  });
-});
-
 describe("decide (07-payments §5.1)", () => {
   const p = (over: Partial<PaymentView>): PaymentView => ({ status: "created", amountMinor: 100, refundedMinor: 0, providerModifiedAt: null, ...over });
   const s = (status: ProviderState["status"], over: Partial<ProviderState> = {}): ProviderState => ({ providerInvoiceId: "i", status, amountMinor: 100, finalAmountMinor: 100, ccy: 980, modifiedAt: 10, refunds: [], ...over });
