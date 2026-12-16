@@ -422,7 +422,7 @@ describe("reconciliation", () => {
 
   it("one run never spends more than the free plan's 50 subrequests; the rest is done by the next ones", async () => {
     const list: Awaited<ReturnType<typeof book>>[] = [];
-    for (const [i, t] of ["10:00", "11:00", "14:30", "15:30", "16:30"].entries()) list.push(await book(api.as({ id: 400 + i, first_name: `К${i}` }), t));
+    for (const [i, t] of ["10:00", "11:15", "14:30", "15:45", "17:00"].entries()) list.push(await book(api.as({ id: 400 + i, first_name: `К${i}` }), t));
     mono.set(list[0]!.invoice, "success"); // the dearest case: confirmed by the cron
     mono.set(list[1]!.invoice, "success");
     const spent: number[] = [];

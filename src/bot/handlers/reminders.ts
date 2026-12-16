@@ -2,7 +2,7 @@
 // Mini App straight on the choice of time.
 import type { Bot } from "grammy";
 import { formatDateShort, formatTime, servicesShort } from "../../core/format";
-import { bookingItemsFor, confirmByClient } from "../../db/repos/bookings";
+import { bookingItemsFor, confirmByClient, visitBookings } from "../../db/repos/bookings";
 import { t } from "../../texts/i18n";
 import { tenantOf, type BotContext } from "../context";
 import { myKeyboard } from "../keyboards";
@@ -17,9 +17,15 @@ export function registerReminders(bot: Bot<BotContext>): void {
     const booking = await ownUpcoming(ctx, tenant, id);
     if (!booking) return;
     if (action === "cancel") return askCancel(ctx, tenant, booking, "r");
-    if (action === "yes") return cancelFromMessage(ctx, tenant, id);
+    if (action === "yes") return cancelFromMessage(ctx, tenant, booking, "r");
     if (action === "confirm") {
-      await confirmByClient(deps.db, tenant.id, id, deps.now);
+      const visit = await visitBookings(deps.db, tenant.id, booking);
+      await confirmByClient(
+        deps.db,
+        tenant.id,
+        visit.map((b) => b.id),
+        deps.now,
+      );
       return thankInMessage(ctx, t(lang, "msg.reminder.thanks"));
     }
     // «Залишити»: «завтра» / «через 2 години» may be wrong by now, so the date is named.

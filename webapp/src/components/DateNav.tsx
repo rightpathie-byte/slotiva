@@ -18,9 +18,9 @@ interface Props {
   onToday?: (() => void) | null;
 }
 
-export function DateNav({ title, subtitle, onMove, onPick, right, onToday }: Props) {
+export function DayArrow({ dir, onMove }: { dir: -1 | 1; onMove: (dir: -1 | 1) => void }) {
   const t = useT();
-  const arrow = (dir: -1 | 1) => (
+  return (
     <button
       type="button"
       aria-label={t(dir < 0 ? "adm.prev" : "adm.next_day")}
@@ -33,6 +33,10 @@ export function DateNav({ title, subtitle, onMove, onPick, right, onToday }: Pro
       {dir < 0 ? <ChevronLeft size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}
     </button>
   );
+}
+
+export function DateNav({ title, subtitle, onMove, onPick, right, onToday }: Props) {
+  const t = useT();
   return (
     <div className="flex items-center gap-2 pl-2">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -57,8 +61,8 @@ export function DateNav({ title, subtitle, onMove, onPick, right, onToday }: Pro
       </div>
       {right ?? (
         <>
-          {arrow(-1)}
-          {arrow(1)}
+          <DayArrow dir={-1} onMove={onMove} />
+          <DayArrow dir={1} onMove={onMove} />
         </>
       )}
     </div>

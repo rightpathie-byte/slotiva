@@ -5,7 +5,7 @@ import { approve, salonCancel, type ActionCtx } from "../../api/admin/actions";
 import { resolveRoles } from "../../api/auth";
 import { ApiError } from "../../api/errors";
 import { dataSourceFor } from "../../data/source";
-import { getBooking } from "../../db/repos/bookings";
+import { getBooking, visitBookings } from "../../db/repos/bookings";
 import { redeemInvite } from "../../db/repos/invites";
 import { addMembership, getTenant } from "../../db/repos/tenants";
 import { webAppUrl } from "../../env";
@@ -55,17 +55,19 @@ export function registerAdmin(bot: Bot<BotContext>): void {
     const booking = await getBooking(deps.db, tenant.id, id);
     let answer = t(lang, "msg.adm.stale");
     if (booking) {
+      // The answer is for the whole visit, also when it is to several masters.
+      const syncAll = async () => queueSheetSync({ ...deps, tenant }, (await visitBookings(deps.db, tenant.id, booking)).map((b) => b.id));
       try {
         if (action === "approve") {
           const done = await approve(actx, id, booking.version);
-          await queueSheetSync({ ...deps, tenant }, [id]);
+          await syncAll();
           await notify({ ...deps, tenant, source: actx.source }, { kind: "approved", booking: done }, { tgId: user.tgId, as: "admin" });
           answer = t(lang, "msg.adm.approved");
         } else {
           const res = await salonCancel(actx, id, booking.version, { declined: true });
-          await queueSheetSync({ ...deps, tenant }, [id]);
+          await syncAll();
           const pay = payDeps(deps.env, deps.db, deps.now);
-          await tell(pay, tenant.id, await settleCancelled(pay, tenant.id, id));
+          await tell(pay, tenant.id, await settleCancelled(pay, tenant.id, booking));
           if (res.booking) await notify({ ...deps, tenant, source: actx.source }, { kind: "declined", booking: res.booking, refundMinor: res.refundMinor }, { tgId: user.tgId, as: "admin" });
           answer = t(lang, "msg.adm.declined");
         }

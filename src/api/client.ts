@@ -4,10 +4,13 @@ import type { z } from "zod";
 import {
   availabilityQuerySchema,
   createBookingSchema,
+  createVisitSchema,
   myBookingsQuerySchema,
   nearestQuerySchema,
   patchMeSchema,
+  plansQuerySchema,
   rescheduleSchema,
+  rescheduleVisitSchema,
   reviewSchema,
   slotsQuerySchema,
   type AvailabilityDayDto,
@@ -16,7 +19,7 @@ import {
 import { toHex } from "../core/crypto";
 import { occupiesTime } from "../core/slots";
 import { addDays, dayRangeUtc, diffDays } from "../core/time";
-import { bookingItemsFor, clientBookings } from "../db/repos/bookings";
+import { bookingItemsFor, clientBookings, visitBookings } from "../db/repos/bookings";
 import { normalizePhone } from "../core/phone";
 import { ensureClientForTg, findClientByTg, setClientName, setClientPhone } from "../db/repos/clients";
 import { dropUnpaidBooking } from "../db/repos/payments";
@@ -32,6 +35,7 @@ import { bookingDto, icsUrl, meDto, salonDto } from "./dto";
 import { inBackground, notifyLater, settlePaymentLater, syncSheetLater } from "./background";
 import { fail, validationDetails } from "./errors";
 import { rateLimit } from "./rateLimit";
+import { cancelClientVisit, createClientVisit, rescheduleClientVisit, visitPlans } from "./visits";
 
 /** Request body limit (08-quality §3.3). */
 export const MAX_BODY_BYTES = 32 * 1024;
@@ -161,22 +165,69 @@ clientRoutes.get("/slots", rateLimit("read"), async (c) => {
   return c.json(out);
 });
 
-clientRoutes.post("/bookings", rateLimit("write"), async (c) => {
+// ── Візит до кількох майстрів (decision 113) ────────────────────────────────
+
+clientRoutes.get("/plans", rateLimit("read"), async (c) => c.json({ plans: await visitPlans(c.var.ctx, readQuery(c, plansQuerySchema)) }));
+
+clientRoutes.post("/visits", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
-  const body = await readJson(c, createBookingSchema);
-  const { booking, created } = await createClientBooking(ctx, body);
+  const { bookings, created } = await createClientVisit(ctx, await readJson(c, createVisitSchema));
+  const payment = await finishCreate(c, bookings, created);
+  return c.json({ bookings: await bookingDtos(c, ctx, bookings), payment }, created ? 201 : 200);
+});
+
+clientRoutes.post("/visits/:id/reschedule", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const moves = await rescheduleClientVisit(ctx, c.req.param("id"), await readJson(c, rescheduleVisitSchema));
+  const first = moves[0];
+  if (!first) fail("INTERNAL");
+  await syncSheetLater(c, ...moves.map((m) => m.booking.id));
+  await notifyLater(c, { kind: "rescheduled", ...first, moves }, "client");
+  return c.json({
+    bookings: await bookingDtos(
+      c,
+      ctx,
+      moves.map((m) => m.booking),
+    ),
+  });
+});
+
+clientRoutes.post("/visits/:id/cancel", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const res = await cancelClientVisit(ctx, c.req.param("id"));
+  const first = res.bookings[0];
+  if (res.changed && first) {
+    await syncSheetLater(c, ...res.bookings.map((b) => b.id));
+    await settlePaymentLater(c, first);
+    await notifyLater(c, { kind: "cancelled", booking: first, refundMinor: res.refundMinor, whole: true }, "client");
+  }
+  return c.json({ bookings: await bookingDtos(c, ctx, res.bookings), late: res.late, refundMinor: res.refundMinor });
+});
+
+/** After the booking rows: the bank page (or, if there is none, the rows are removed again), the sheet, the messages. */
+async function finishCreate(c: Context<AppEnv>, bookings: readonly Booking[], created: boolean): Promise<{ pageUrl: string } | null> {
+  const ctx = c.var.ctx;
+  const booking = bookings[0];
+  if (!booking) fail("INTERNAL");
   let payment: { pageUrl: string } | null = null;
   if (booking.status === "pending_payment" && occupiesTime(booking.status, booking.holdUntil, ctx.now)) {
     try {
       payment = { pageUrl: await openInvoice(payDeps(c.env, ctx.db, ctx.now), ctx.tenant, booking, ctx.user.lang) };
     } catch (e) {
       // R7: no bank page → no booking, its time is free again at once.
-      if (created) await dropUnpaidBooking(ctx.db, ctx.tenant.id, booking.id);
+      if (created) await dropUnpaidBooking(ctx.db, ctx.tenant.id, booking);
       throw e;
     }
   }
-  if (created) await syncSheetLater(c, booking.id);
+  if (created) await syncSheetLater(c, ...bookings.map((b) => b.id));
   if (created) await notifyLater(c, { kind: "created", booking }, "client");
+  return payment;
+}
+
+clientRoutes.post("/bookings", rateLimit("write"), async (c) => {
+  const ctx = c.var.ctx;
+  const { booking, created } = await createClientBooking(ctx, await readJson(c, createBookingSchema));
+  const payment = await finishCreate(c, [booking], created);
   return c.json({ booking: await oneBookingDto(c, ctx, booking), payment }, created ? 201 : 200);
 });
 
@@ -202,7 +253,7 @@ clientRoutes.post("/bookings/:id/pay-onsite", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
   const { booking, client } = await ownBooking(ctx, c.req.param("id"));
   const fresh = await payOnsite(payDeps(c.env, ctx.db, ctx.now), ctx.tenant, booking, client);
-  await syncSheetLater(c, fresh.id);
+  await syncSheetLater(c, ...(await visitBookings(ctx.db, ctx.tenant.id, fresh)).map((b) => b.id));
   await notifyLater(c, { kind: "created", booking: fresh }, "client");
   return c.json({ booking: await oneBookingDto(c, ctx, fresh) });
 });
@@ -226,9 +277,12 @@ clientRoutes.post("/bookings/:id/reschedule", rateLimit("write"), async (c) => {
 
 clientRoutes.post("/bookings/:id/cancel", rateLimit("write"), async (c) => {
   const ctx = c.var.ctx;
+  // One service of a visit can be given up only once the visit is paid for: the invoice is for all of them.
+  const own = (await ownBooking(ctx, c.req.param("id"))).booking;
+  if (own.groupId && own.status === "pending_payment") fail("VALIDATION", { fields: ["status"] });
   const res = await cancelClientBooking(ctx, c.req.param("id"));
   if (res.changed) await syncSheetLater(c, res.booking.id);
-  if (res.changed) await settlePaymentLater(c, res.booking.id);
+  if (res.changed) await settlePaymentLater(c, res.booking);
   if (res.changed) await notifyLater(c, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, "client");
   return c.json({ booking: await oneBookingDto(c, ctx, res.booking), late: res.late, refundMinor: res.refundMinor });
 });

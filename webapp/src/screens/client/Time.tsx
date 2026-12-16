@@ -26,12 +26,14 @@ import { SlotsSkeleton, Skeleton } from "../../components/Skeleton";
 import { QuickSlots, SlotChip } from "../../components/SlotChip";
 import { Summary } from "../../components/Summary";
 import { toast } from "../../components/Toast";
-import { mastersFor, pickServices, servicesShort, shownMaster, totals } from "../../lib/booking";
-import { getDraft, resetDraft, updateDraft, useDraft } from "../../lib/draft";
+import { bookingServices, mastersFor, pickServices, servicesShort, shownMaster, totals } from "../../lib/booking";
+import { closePart, getDraft, resetDraft, updateDraft, useDraft } from "../../lib/draft";
 import { dateRange, dateShort, dateShortOf, dayCell, dayWord, deviceTime, deviceTzDiffers, price, slotLabel, slotPhrase, time, timeRange, todayIn, tzCity } from "../../lib/format";
 import { back, forward } from "../../lib/nav";
 import { haptic } from "../../lib/telegram";
+import { meets, needsSplit, partMs } from "../../lib/visit";
 import { useT } from "../../texts";
+import { Plans } from "./Plans";
 
 /** The API gives at most 31 days per request (availabilityQuerySchema). */
 const MAX_DAYS = 31;
@@ -39,7 +41,16 @@ const BARS = 6;
 /** Above this the day's times are split into morning / afternoon / evening. */
 const GROUP_FROM = 12;
 
+/** The services need several masters → timetables (S-PLANS); one part of such a visit, or one master → this screen. */
 export function Time() {
+  const draft = useDraft();
+  const s = useSalon().data;
+  const part = draft.part !== null && !!draft.parts?.[draft.part];
+  if (!part && (draft.visit !== null || (s && draft.reschedule === null && needsSplit(s, draft.services)))) return <Plans />;
+  return <OneTime key={part ? draft.part : "one"} />;
+}
+
+function OneTime() {
   const t = useT();
   const lang = t.lang;
   const salon = useSalon();
@@ -49,9 +60,11 @@ export function Time() {
   const today = todayIn(tz);
   const horizon = Math.min(s?.rules.horizonDays ?? 30, MAX_DAYS);
   const resch = draft.reschedule !== null;
+  const part = draft.part !== null ? draft.parts?.[draft.part] : undefined;
+  const services = part?.services ?? draft.services;
   const me = useMe();
-  const upcoming = useMyBookings("upcoming", resch);
-  const moving = resch ? upcoming.data?.find((b) => b.id === draft.reschedule) : undefined;
+  const upcoming = useMyBookings("upcoming", resch || draft.visit !== null);
+  const moving = upcoming.data?.find((b) => b.id === (part ? part.bookingId : draft.reschedule));
   const move = useRescheduleBooking();
   const [reschOpen, setReschOpen] = useState(false);
   const [alternatives, setAlternatives] = useState<SlotDto[] | null>(null);
@@ -60,23 +73,34 @@ export function Time() {
 
   useEffect(() => updateDraft({ step: "/book/time" }), []);
   useEffect(() => {
-    if (draft.services.length === 0) back("/book/services");
-  }, [draft.services.length]);
+    if (services.length === 0) back("/book/services");
+  }, [services.length]);
 
-  const masters = s ? mastersFor(s, draft.services) : [];
-  const nobody = !!s && !resch && draft.services.length > 0 && masters.length === 0;
+  const masters = s ? mastersFor(s, services) : [];
+  const nobody = !!s && !resch && services.length > 0 && masters.length === 0;
   const asked = s && !nobody ? today : null;
-  const avail = useAvailability(draft.services, draft.master, asked, horizon);
-  const tips = useTips(draft.services, draft.master, tz, asked, horizon);
+  const avail = useAvailability(services, draft.master, asked, horizon);
+  const suggested = useTips(services, draft.master, tz, asked, horizon);
+  // The client's other masters of the same visit: no one can be in two places at once.
+  const lengthMs = moving ? moving.endAt - moving.startAt : totals(s ? pickServices(s, services) : []).minutes * 60_000;
+  const others = part
+    ? (draft.parts ?? []).flatMap((p, i) => (i === draft.part || !p.startAt ? [] : [{ startAt: p.startAt, endAt: p.startAt + partMs(p, s?.services ?? [], upcoming.data ?? []) }]))
+    : moving?.groupId
+      ? (upcoming.data ?? []).filter((b) => b.groupId === moving.groupId && b.id !== moving.id)
+      : [];
+  const open = (x: { startAt: number }) => !others.some((o) => meets(o, { startAt: x.startAt, endAt: x.startAt + lengthMs }));
+  const tips = suggested?.filter((x) => open(x.slot)) ?? null;
   const freeDays = useMemo(() => new Map(avail.data?.map((d) => [d.date, d.free]) ?? []), [avail.data]);
   const maxFree = Math.max(1, ...freeDays.values());
   const firstFree = avail.data?.find((d) => d.free > 0)?.date ?? null;
 
-  // Selected day: the draft's, if still bookable; else the first day with free time.
-  const date = draft.date && freeDays.get(draft.date) ? draft.date : avail.data ? firstFree : draft.date;
+  // Selected day: the draft's, if still bookable; else the first day with free time. A part of a visit opened again
+  // («Змінити») comes with its time only.
+  const wanted = draft.date ?? (draft.startAt ? utcToLocal(draft.startAt, tz).date : null);
+  const date = wanted && freeDays.get(wanted) ? wanted : avail.data ? firstFree : wanted;
   useEffect(() => {
-    if (avail.data && date !== draft.date) updateDraft({ date, startAt: null });
-  }, [avail.data, date, draft.date]);
+    if (avail.data && date !== draft.date) updateDraft({ date, ...(date === wanted ? {} : { startAt: null }) });
+  }, [avail.data, date, draft.date, wanted]);
 
   // First arrival (or another master): the earliest time is ready to go. A day picked by hand stays without a time.
   // A reschedule never starts with a time nobody chose.
@@ -87,7 +111,7 @@ export function Time() {
     updateDraft({ date: utcToLocal(earliest, tz).date, startAt: earliest });
   }, [earliest, resch, touched, tz]);
 
-  const slots = useDaySlots(draft.services, draft.master, nobody ? null : date);
+  const slots = useDaySlots(services, draft.master, nobody ? null : date);
 
   // Six bars from the first free day; they move along when the chosen day is outside.
   const [from, setFrom] = useState<string | null>(null);
@@ -99,6 +123,7 @@ export function Time() {
   }, [date, firstFree]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goBack = () => {
+    if (part) return back(closePart(false) && !draft.visit ? "/book/confirm" : "/book/parts");
     if (!resch) return back("/book/services");
     resetDraft();
     back("/my");
@@ -126,12 +151,10 @@ export function Time() {
   }
 
   const items = (dates: string[]): DayItem[] => dates.map((d) => ({ ...dayCell(d, lang), date: d, free: avail.data ? (freeDays.get(d) ?? 0) : null }));
-  const master = s ? shownMaster(s, draft.services, draft.master) : null;
+  const master = s ? shownMaster(s, services, draft.master) : null;
   const indexOf = (id: string) => Math.max(0, s?.masters.findIndex((m) => m.id === id) ?? 0);
-  const picked = s ? pickServices(s, draft.services) : [];
+  const picked = s ? pickServices(s, services) : [];
   const sum = totals(picked);
-  // A moved visit keeps its length even if a service is hidden now.
-  const lengthMs = moving ? moving.endAt - moving.startAt : sum.minutes * 60_000;
 
   const pickDay = (d: string) => {
     haptic.select();
@@ -152,9 +175,9 @@ export function Time() {
 
   const day = slots.data;
   const groups = [
-    { key: "morning", label: t("s.time.morning"), list: day?.morning ?? [] },
-    { key: "afternoon", label: t("s.time.afternoon"), list: day?.afternoon ?? [] },
-    { key: "evening", label: t("s.time.evening"), list: day?.evening ?? [] },
+    { key: "morning", label: t("s.time.morning"), list: (day?.morning ?? []).filter(open) },
+    { key: "afternoon", label: t("s.time.afternoon"), list: (day?.afternoon ?? []).filter(open) },
+    { key: "evening", label: t("s.time.evening"), list: (day?.evening ?? []).filter(open) },
   ].filter((g) => g.list.length > 0);
   const total = groups.reduce((n, g) => n + g.list.length, 0);
   const nextFree = date ? (avail.data?.find((d) => d.free > 0 && d.date > date)?.date ?? null) : null;
@@ -255,7 +278,7 @@ export function Time() {
           summary={
             picked.length > 0 ? (
               <Summary
-                left={servicesShort(picked.map((x) => x.name[lang]))}
+                left={moving ? bookingServices(moving, lang) : servicesShort(picked.map((x) => x.name[lang]))}
                 tail={draft.startAt ? t("s.time.until", { time: time(draft.startAt + lengthMs, tz, lang) }) : ""}
                 price={price(moving?.totalMinor ?? sum.priceMinor, lang)}
               />
@@ -263,7 +286,10 @@ export function Time() {
           }
           onClick={() => {
             if (!draft.startAt) return;
-            if (resch) setReschOpen(true);
+            if (part) {
+              const ready = closePart(true);
+              back(!ready || draft.visit ? "/book/parts" : me.data?.hasPhone ? "/book/confirm" : "/book/contact");
+            } else if (resch) setReschOpen(true);
             else forward(me.data?.hasPhone ? "/book/confirm" : "/book/contact");
           }}
         />

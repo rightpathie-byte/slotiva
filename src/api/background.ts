@@ -3,6 +3,7 @@
 import type { Context } from "hono";
 import { notify, type Actor, type NotifyEvent } from "../bot/notify";
 import { logError } from "../core/log";
+import type { VisitRef } from "../db/repos/bookings";
 import { payDeps, settleCancelled, tell } from "../pay/reconcile";
 import { queueSheetSync } from "../scheduler/enqueue";
 import type { AppEnv } from "./context";
@@ -44,11 +45,11 @@ export function syncSheetLater(c: Context<AppEnv>, ...bookingIds: string[]): Pro
 }
 
 /** The booking was cancelled → its open invoice is closed and the paid money goes back (07-payments §8). */
-export function settlePaymentLater(c: Context<AppEnv>, bookingId: string): Promise<void> {
+export function settlePaymentLater(c: Context<AppEnv>, booking: VisitRef): Promise<void> {
   const { db, tenant, now } = c.var.ctx;
   const deps = payDeps(c.env, db, now);
   return inBackground(
     c,
-    settleCancelled(deps, tenant.id, bookingId).then((events) => tell(deps, tenant.id, events)),
+    settleCancelled(deps, tenant.id, booking).then((events) => tell(deps, tenant.id, events)),
   );
 }

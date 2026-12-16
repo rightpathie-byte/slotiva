@@ -2,6 +2,7 @@
 // blocked time, client search, invites. The role guard (requireAdmin) sits in ../index.ts.
 import { Hono, type Context } from "hono";
 import {
+  adminCancelSchema,
   adminCreateBookingSchema,
   adminRescheduleSchema,
   adminScheduleQuerySchema,
@@ -21,10 +22,11 @@ import { sendMessage } from "../../bot/send";
 import { SYN_CLIENT_PREFIX } from "../../core/demo/synthetic";
 import { newId } from "../../core/ids";
 import { dayRangeUtc, diffDays, MINUTE_MS } from "../../core/time";
-import { bookingItemsFor, clientHistory, getBooking } from "../../db/repos/bookings";
+import { bookingItemsFor, clientHistory, getBooking, visitBookings } from "../../db/repos/bookings";
 import { addTimeOff, deleteTimeOff, timeOffFor } from "../../db/repos/catalog";
 import { clientCardRows, clientRow, resetClientCounters, searchClients, setClientBlocked, type ClientRow } from "../../db/repos/clients";
 import { createInvite } from "../../db/repos/invites";
+import type { Booking } from "../../db/schema";
 import { botStartLink } from "../../env";
 import { masterNameOf, type SyntheticClient } from "../../data/types";
 import { buildReminder } from "../../scheduler/jobs/reminder";
@@ -114,15 +116,21 @@ adminRoutes.get("/bookings/:id", async (c) => {
         ? syntheticClientDto(who)
         : { id: syn.clientId, name: syn.clientName, phone: null, username: null, hasTelegram: true, visits: 0, noShows: 0, lateCancels: 0, blocked: false, synthetic: true },
       history: (who?.bookings ?? []).filter((h) => h.id !== id).slice(0, 10),
+      visit: [],
     };
     return c.json(card);
   }
   const b = await getBooking(ctx.db, ctx.tenant.id, id);
   if (!b) fail("NOT_FOUND");
+  const others = (await visitBookings(ctx.db, ctx.tenant.id, b)).filter((x) => x.id !== b.id);
   const [row, history, items] = await Promise.all([
     clientRow(ctx.db, ctx.tenant.id, b.clientId),
     clientHistory(ctx.db, ctx.tenant.id, b.clientId),
-    bookingItemsFor(ctx.db, ctx.tenant.id, [b.id]),
+    bookingItemsFor(
+      ctx.db,
+      ctx.tenant.id,
+      [b, ...others].map((x) => x.id),
+    ),
   ]);
   if (!row) fail("NOT_FOUND");
   const card: AdminBookingCardDto = {
@@ -132,6 +140,16 @@ adminRoutes.get("/bookings/:id", async (c) => {
       .filter((h) => h.id !== b.id)
       .slice(0, 10)
       .map((h) => ({ id: h.id, startAt: h.startAt, status: h.status, masterId: h.masterId, services: h.services })),
+    visit: others.map((x) => ({
+      id: x.id,
+      startAt: x.startAt,
+      endAt: x.endAt,
+      status: x.status,
+      masterId: x.masterId,
+      services: (items.get(x.id) ?? []).map((i) => ({ uk: i.nameUk, en: i.nameEn })),
+      totalMinor: x.totalMinor,
+      prepayMinor: x.prepayMinor,
+    })),
   };
   return c.json(card);
 });
@@ -152,6 +170,13 @@ async function freshDto(c: Context<AppEnv>, id: string) {
   return bookingRowDto(b, items.get(b.id) ?? [], row);
 }
 
+/** Rows of the whole visit: cancelling or approving may have changed all of them. A demo visit has no row. */
+async function syncVisitLater(c: Context<AppEnv>, b: Booking | null): Promise<void> {
+  if (!b) return;
+  const { db, tenant } = c.var.ctx;
+  await syncSheetLater(c, ...(await visitBookings(db, tenant.id, b)).map((x) => x.id));
+}
+
 adminRoutes.post("/bookings/:id/arrived", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await markVisit(c.var.ctx, c.req.param("id"), "arrived", version);
@@ -167,19 +192,19 @@ adminRoutes.post("/bookings/:id/no-show", async (c) => {
 });
 
 adminRoutes.post("/bookings/:id/cancel", async (c) => {
-  const { version } = await readJson(c, versionSchema);
-  const res = await salonCancel(c.var.ctx, c.req.param("id"), version);
-  await syncSheetLater(c, c.req.param("id"));
-  if (res.booking) await settlePaymentLater(c, res.booking.id);
-  if (res.booking) await notifyLater(c, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, "admin");
+  const { version, scope } = await readJson(c, adminCancelSchema);
+  const res = await salonCancel(c.var.ctx, c.req.param("id"), version, { visit: scope === "visit" });
+  await syncVisitLater(c, res.booking);
+  if (res.booking) await settlePaymentLater(c, res.booking);
+  if (res.booking) await notifyLater(c, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor, whole: res.whole }, "admin");
   return c.json({ booking: await freshDto(c, c.req.param("id")), refundMinor: res.refundMinor });
 });
 
 adminRoutes.post("/bookings/:id/decline", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const res = await salonCancel(c.var.ctx, c.req.param("id"), version, { declined: true });
-  await syncSheetLater(c, c.req.param("id"));
-  if (res.booking) await settlePaymentLater(c, res.booking.id);
+  await syncVisitLater(c, res.booking);
+  if (res.booking) await settlePaymentLater(c, res.booking);
   if (res.booking) await notifyLater(c, { kind: "declined", booking: res.booking, refundMinor: res.refundMinor }, "admin");
   return c.json({ booking: await freshDto(c, c.req.param("id")) });
 });
@@ -187,7 +212,7 @@ adminRoutes.post("/bookings/:id/decline", async (c) => {
 adminRoutes.post("/bookings/:id/approve", async (c) => {
   const { version } = await readJson(c, versionSchema);
   const booking = await approve(c.var.ctx, c.req.param("id"), version);
-  await syncSheetLater(c, booking.id);
+  await syncVisitLater(c, booking);
   await notifyLater(c, { kind: "approved", booking }, "admin");
   return c.json({ booking: await freshDto(c, booking.id) });
 });

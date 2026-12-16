@@ -1,8 +1,9 @@
 // Bookings: the conditional insert against double booking (06-architecture §9.3), reads for slots, schedule and stats.
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { TIME_HOLDING_STATUSES, type BookingSource, type BookingStatus, type PaymentMode } from "../../../shared/types";
 import { BOOKING_TIME_JOBS } from "../../core/jobs";
 import { newId } from "../../core/ids";
+import { paidShare } from "../../core/pricing";
 import { MINUTE_MS } from "../../core/time";
 import type { ScheduleBooking, StatsBooking, StatsReview, TimeWindow } from "../../data/types";
 import { chunk, inIds, rawBatch, rowsPerInsert, valuesList } from "../batch";
@@ -38,6 +39,20 @@ export interface NewBookingItem {
   durationMin: number;
 }
 
+/** A booking of a visit: the visit is all bookings with the same `groupId`, or the booking alone. */
+export type VisitRef = Pick<Booking, "id" | "groupId">;
+
+/** SQL: the rows of the visit this booking belongs to. `alias` as in `from bookings <alias>`. */
+export const ofVisit = (b: VisitRef, alias = "bookings") => (b.groupId ? sql`${sql.raw(alias)}.group_id = ${b.groupId}` : sql`${sql.raw(alias)}.id = ${b.id}`);
+
+export interface NewBookingPart {
+  booking: NewBookingInput;
+  items: readonly NewBookingItem[];
+  jobs: readonly PlannedJob[];
+}
+
+export type CreateVisitResult = { result: "created" | "duplicate"; bookings: Booking[] } | { result: "slot_taken" };
+
 export type CreateBookingResult =
   | { result: "created"; booking: Booking }
   /** Same idempotency key seen before (E7, OV-03): the booking made the first time. */
@@ -59,51 +74,92 @@ export async function createBooking(
   jobs: readonly PlannedJob[],
   opts: { now: number; bufferMin: number },
 ): Promise<CreateBookingResult> {
+  const r = await createVisit(db, tenantId, [{ booking: b, items, jobs }], opts);
+  return r.result === "slot_taken" ? r : { result: r.result, booking: r.bookings[0] as Booking };
+}
+
+/** `with v as (…)`: a short list of rows bound as ONE JSON parameter. */
+const rowsAsV = (rows: readonly Record<string, string | number>[]): SQL => {
+  const cols = Object.keys(rows[0] ?? {});
+  return sql`with v as (select ${sql.raw(cols.map((c) => `json_extract(value, '$.${c}') as ${c}`).join(", "))} from json_each(${JSON.stringify(rows)}))`;
+};
+
+/** SQL: some row of `v` (master_id, start_at, end_at) meets another time-holding booking of its master, buffer included. */
+const overlaps = (tenantId: string, opts: { now: number; bufferMin: number }, exceptOurs: SQL = sql``): SQL => {
   const bufferMs = opts.bufferMin * MINUTE_MS;
-  const insertBooking = sql`
+  // `cross join` keeps the order: for each of the few rows of v, one look into the master's index.
+  return sql`exists (select 1 from v cross join bookings o
+      where o.tenant_id = ${tenantId} and o.master_id = v.master_id
+        and o.status in (${HOLDING}) and (o.status <> 'pending_payment' or o.hold_until > ${opts.now})
+        and o.start_at < v.end_at + ${bufferMs} and o.end_at + ${bufferMs} > v.start_at ${exceptOurs})`;
+};
+
+/**
+ * Bookings of one client made together: all of them or none. One INSERT checks every part, so half a visit can never
+ * appear. Two parts or more get the same `group_id`, the id of the first one, which also carries the client's
+ * idempotency key.
+ */
+export async function createVisit(db: Db, tenantId: string, parts: readonly NewBookingPart[], opts: { now: number; bufferMin: number }): Promise<CreateVisitResult> {
+  const lead = parts[0]?.booking;
+  if (!lead) throw new Error("createVisit: no parts");
+  const groupId = parts.length > 1 ? lead.id : null;
+  const v = rowsAsV(
+    parts.map(({ booking: b }) => ({
+      id: b.id,
+      master_id: b.masterId,
+      start_at: b.startAt,
+      end_at: b.endAt,
+      total_minor: b.totalMinor,
+      prepay_minor: b.prepayMinor,
+      cancel_deadline_at: b.cancelDeadlineAt,
+      idempotency_key: b.idempotencyKey,
+    })),
+  );
+  const insertBookings = sql`
     insert into bookings (id, tenant_id, location_id, client_id, master_id, start_at, end_at, status, source,
       total_minor, prepay_minor, payment_mode, cancel_deadline_at, hold_until, client_confirmed_at, late_cancel,
-      cancel_reason, idempotency_key, version, created_at, updated_at)
-    select ${b.id}, ${tenantId}, ${b.locationId}, ${b.clientId}, ${b.masterId}, ${b.startAt}, ${b.endAt}, ${b.status}, ${b.source},
-      ${b.totalMinor}, ${b.prepayMinor}, ${b.paymentMode}, ${b.cancelDeadlineAt}, ${b.holdUntil}, null, 0,
-      null, ${b.idempotencyKey}, 1, ${opts.now}, ${opts.now}
+      cancel_reason, idempotency_key, version, created_at, updated_at, group_id)
+    ${v}
+    select v.id, ${tenantId}, ${lead.locationId}, ${lead.clientId}, v.master_id, v.start_at, v.end_at, ${lead.status}, ${lead.source},
+      v.total_minor, v.prepay_minor, ${lead.paymentMode}, v.cancel_deadline_at, ${lead.holdUntil}, null, 0,
+      null, v.idempotency_key, 1, ${opts.now}, ${opts.now}, ${groupId}
+    from v
     where not exists (
-      select 1 from bookings where tenant_id = ${tenantId} and idempotency_key = ${b.idempotencyKey}
-    ) and not exists (
-      select 1 from bookings
-      where tenant_id = ${tenantId} and master_id = ${b.masterId}
-        and status in (${HOLDING})
-        and (status <> 'pending_payment' or hold_until > ${opts.now})
-        and start_at < ${b.endAt + bufferMs}
-        and end_at + ${bufferMs} > ${b.startAt}
-    )`;
+      select 1 from bookings where tenant_id = ${tenantId} and idempotency_key = ${lead.idempotencyKey}
+    ) and not ${overlaps(tenantId, opts)}`;
 
-  const inserted = sql`exists (select 1 from bookings where id = ${b.id} and tenant_id = ${tenantId})`;
+  const inserted = sql`exists (select 1 from bookings where id = ${lead.id} and tenant_id = ${tenantId})`;
   const itemCols = ["booking_id", "position", "service_id", "name_uk", "name_en", "price_minor", "duration_min"];
-  const itemRows = items.map((i, position) => [b.id, position, i.serviceId, i.nameUk, i.nameEn, i.priceMinor, i.durationMin]);
+  const itemRows = parts.flatMap(({ booking: b, items }) => items.map((i, position) => [b.id, position, i.serviceId, i.nameUk, i.nameEn, i.priceMinor, i.durationMin]));
   const insertItems = chunk(itemRows, rowsPerInsert(itemCols.length, 2)).map(
     (part) => sql`insert into booking_items (${sql.raw(itemCols.join(", "))}) select * from (values ${valuesList(part)}) where ${inserted}`,
   );
+  await rawBatch(db, [insertBookings, ...insertItems, ...parts.flatMap((p) => guardedJobInserts(tenantId, p.booking.id, p.jobs, inserted, 2))]);
 
-  await rawBatch(db, [insertBooking, ...insertItems, ...guardedJobInserts(tenantId, b.id, jobs, inserted, 2)]);
+  const row = await findBookingByIdempotencyKey(db, tenantId, lead.idempotencyKey);
+  if (!row) return { result: "slot_taken" };
+  return { result: row.id === lead.id ? "created" : "duplicate", bookings: await visitBookings(db, tenantId, row) };
+}
 
-  const row = await db
+/** Every booking of the visit, in time order (an ordinary booking is returned as it is, without a query). */
+export async function visitBookings(db: Db, tenantId: string, b: Booking): Promise<Booking[]> {
+  if (!b.groupId) return [b];
+  return db
     .select()
     .from(bookings)
-    .where(and(eq(bookings.tenantId, tenantId), eq(bookings.idempotencyKey, b.idempotencyKey)))
-    .get();
-  if (!row) return { result: "slot_taken" };
-  return row.id === b.id ? { result: "created", booking: row } : { result: "duplicate", booking: row };
+    .where(and(eq(bookings.tenantId, tenantId), eq(bookings.groupId, b.groupId)))
+    .orderBy(asc(bookings.startAt))
+    .all();
 }
 
 export async function getBooking(db: Db, tenantId: string, bookingId: string): Promise<Booking | null> {
   return (await db.select().from(bookings).where(and(eq(bookings.tenantId, tenantId), eq(bookings.id, bookingId))).get()) ?? null;
 }
 
-/** The client's future bookings that hold time — the active limit (RU-01). */
+/** The client's future visits that hold time — the active limit (RU-01). A visit to several masters counts once. */
 export async function activeBookingCount(db: Db, tenantId: string, clientId: string, now: number): Promise<number> {
   const row = await db
-    .select({ n: sql<number>`count(*)` })
+    .select({ n: sql<number>`count(distinct coalesce(${bookings.groupId}, ${bookings.id}))` })
     .from(bookings)
     .where(
       and(
@@ -205,6 +261,9 @@ export async function statsRows(db: Db, tenantId: string, window: TimeWindow): P
         holdUntil: bookings.holdUntil,
         source: bookings.source,
         totalMinor: bookings.totalMinor,
+        prepayMinor: bookings.prepayMinor,
+        lateCancel: bookings.lateCancel,
+        groupId: bookings.groupId,
       })
       .from(bookings)
       .where(inWindow),
@@ -218,11 +277,11 @@ export async function statsRows(db: Db, tenantId: string, window: TimeWindow): P
       .from(reviews)
       .where(and(eq(reviews.tenantId, tenantId), gte(reviews.createdAt, window.from), lt(reviews.createdAt, window.to))),
     db
-      .select({ bookingId: payments.bookingId, minor: sql<number>`sum(${payments.amountMinor} - ${payments.refundedMinor})` })
-      .from(payments)
-      .innerJoin(bookings, eq(bookings.id, payments.bookingId))
+      .select({ bookingId: bookings.id, minor: sql<number>`sum(${payments.amountMinor} - ${payments.refundedMinor})` })
+      .from(bookings)
+      .innerJoin(payments, sql`${payments.bookingId} = coalesce(${bookings.groupId}, ${bookings.id})`)
       .where(and(inWindow, eq(payments.status, "success")))
-      .groupBy(payments.bookingId),
+      .groupBy(bookings.id),
   ]);
   const servicesOf = new Map<string, StatsBooking["services"]>();
   for (const i of items) {
@@ -232,7 +291,12 @@ export async function statsRows(db: Db, tenantId: string, window: TimeWindow): P
   }
   const paidOf = new Map(paid.map((p) => [p.bookingId, Number(p.minor)]));
   return {
-    bookings: rows.map((r) => ({ ...r, synthetic: false, paidMinor: paidOf.get(r.id) ?? 0, services: servicesOf.get(r.id) ?? [] })),
+    bookings: rows.map(({ prepayMinor, lateCancel, groupId, ...r }) => ({
+      ...r,
+      synthetic: false,
+      paidMinor: paidShare({ groupId, status: r.status, lateCancel, prepayMinor }, paidOf.get(r.id) ?? 0),
+      services: servicesOf.get(r.id) ?? [],
+    })),
     reviews: revs,
   };
 }
@@ -380,7 +444,7 @@ export interface CancelChange {
 export async function cancelBooking(
   db: Db,
   tenantId: string,
-  booking: Pick<Booking, "id" | "clientId" | "version">,
+  booking: Pick<Booking, "id" | "groupId" | "clientId" | "version">,
   change: CancelChange,
   now: number,
 ): Promise<boolean> {
@@ -394,10 +458,94 @@ export async function cancelBooking(
     statements.push(sql`update clients set late_cancel_count = late_cancel_count + ${change.lateCancelDelta}
       where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done}`);
   }
-  if (change.refundMinor > 0) statements.push(requestRefund(tenantId, booking.id, done, now));
+  if (change.refundMinor > 0) statements.push(requestRefund(tenantId, booking, change.refundMinor, done, now));
   statements.push(sql`update scheduled_jobs set status = 'cancelled'
     where tenant_id = ${tenantId} and ref_id = ${booking.id} and status = 'pending' and ${done}`);
   const results = await rawBatch(db, statements);
+  return (results[0]?.meta.changes ?? 0) > 0;
+}
+
+/**
+ * Cancels several bookings of one visit in ONE batch, like cancelBooking: all of them or none. The late-cancel counter
+ * grows by one at most: it was one visit. false = one of them has changed meanwhile.
+ */
+export async function cancelVisit(
+  db: Db,
+  tenantId: string,
+  visit: readonly (Pick<Booking, "id" | "groupId" | "clientId" | "version"> & { lateCancel: boolean })[],
+  change: { status: BookingStatus; lateCancelDelta: 0 | 1; refundMinor: number },
+  now: number,
+): Promise<boolean> {
+  const lead = visit[0];
+  if (!lead) return false;
+  const v = rowsAsV(visit.map((b) => ({ id: b.id, version: b.version, late: b.lateCancel ? 1 : 0 })));
+  const ids = JSON.stringify(visit.map((b) => b.id));
+  const update = sql`${v} update bookings set status = ${change.status}, late_cancel = (select late from v where v.id = bookings.id),
+      version = version + 1, updated_at = ${now}
+    where tenant_id = ${tenantId} and id in (select id from v)
+      and (select count(*) from v join bookings b on b.id = v.id and b.version = v.version where b.tenant_id = ${tenantId}) = ${visit.length}`;
+  const done = sql`exists (select 1 from bookings where tenant_id = ${tenantId} and id = ${lead.id}
+    and version = ${lead.version + 1} and status = ${change.status} and updated_at = ${now})`;
+  const statements = [update];
+  if (change.lateCancelDelta > 0) {
+    statements.push(sql`update clients set late_cancel_count = late_cancel_count + 1 where tenant_id = ${tenantId} and id = ${lead.clientId} and ${done}`);
+  }
+  if (change.refundMinor > 0) statements.push(requestRefund(tenantId, lead, change.refundMinor, done, now));
+  statements.push(sql`update scheduled_jobs set status = 'cancelled'
+    where tenant_id = ${tenantId} and ref_id in (select value from json_each(${ids})) and status = 'pending' and ${done}`);
+  const results = await rawBatch(db, statements);
+  return (results[0]?.meta.changes ?? 0) > 0;
+}
+
+/** The salon approves the whole visit at once, from the version the screen showed. false = changed meanwhile. */
+export async function approveVisit(db: Db, tenantId: string, b: Pick<Booking, "id" | "groupId" | "version">, now: number): Promise<boolean> {
+  const [r] = await rawBatch(db, [
+    sql`update bookings set status = 'confirmed', version = version + 1, updated_at = ${now}
+      where tenant_id = ${tenantId} and ${ofVisit(b)} and status = 'pending_approval'
+        and exists (select 1 from bookings x where x.tenant_id = ${tenantId} and x.id = ${b.id} and x.version = ${b.version} and x.status = 'pending_approval')`,
+  ]);
+  return (r?.meta.changes ?? 0) > 0;
+}
+
+/**
+ * Moves several bookings of one visit in ONE batch: all of them or none (a version changed or a new time is taken → none).
+ * Their own old times do not count as taken. Jobs as in rescheduleBooking.
+ */
+export async function rescheduleVisit(
+  db: Db,
+  tenantId: string,
+  moves: readonly { booking: Pick<Booking, "id" | "version">; to: MoveTo; jobs: readonly PlannedJob[] }[],
+  opts: { now: number; bufferMin: number },
+): Promise<boolean> {
+  const lead = moves[0];
+  if (!lead) return false;
+  const v = rowsAsV(
+    moves.map(({ booking: b, to }) => ({ id: b.id, version: b.version, master_id: to.masterId, start_at: to.startAt, end_at: to.endAt, deadline: to.cancelDeadlineAt })),
+  );
+  const ids = JSON.stringify(moves.map((m) => m.booking.id));
+  const update = sql`${v} update bookings set
+      master_id = (select master_id from v where v.id = bookings.id), start_at = (select start_at from v where v.id = bookings.id),
+      end_at = (select end_at from v where v.id = bookings.id), cancel_deadline_at = (select deadline from v where v.id = bookings.id),
+      client_confirmed_at = null, version = version + 1, updated_at = ${opts.now}
+    where tenant_id = ${tenantId} and id in (select id from v)
+      and (select count(*) from v join bookings b on b.id = v.id and b.version = v.version where b.tenant_id = ${tenantId}) = ${moves.length}
+      and not ${overlaps(tenantId, opts, sql`and o.id not in (select id from v)`)}`;
+  const moved = sql`exists (select 1 from bookings where tenant_id = ${tenantId} and id = ${lead.booking.id}
+    and version = ${lead.booking.version + 1} and start_at = ${lead.to.startAt} and updated_at = ${opts.now})`;
+  const results = await rawBatch(db, [
+    update,
+    // Planned anew below; a reminder that no longer makes sense stays cancelled.
+    sql`update scheduled_jobs set status = 'cancelled'
+      where tenant_id = ${tenantId} and ref_id in (select value from json_each(${ids})) and status = 'pending'
+        and kind in (select value from json_each(${JSON.stringify(BOOKING_TIME_JOBS)})) and ${moved}`,
+    ...moves.flatMap((m) =>
+      m.jobs.map(
+        (j) => sql`insert into scheduled_jobs (id, tenant_id, kind, ref_id, run_at, status, attempts)
+      select ${newId()}, ${tenantId}, ${j.kind}, ${m.booking.id}, ${j.runAt}, 'pending', 0 where ${moved}
+      on conflict (kind, ref_id) do update set run_at = excluded.run_at, status = 'pending', attempts = 0`,
+      ),
+    ),
+  ]);
   return (results[0]?.meta.changes ?? 0) > 0;
 }
 
@@ -437,11 +585,11 @@ export async function markAttendance(
 }
 
 /** «Підтверджую» under the reminder (F-C4). The version stays: nothing the admin is editing has changed. */
-export async function confirmByClient(db: Db, tenantId: string, bookingId: string, now: number): Promise<void> {
+export async function confirmByClient(db: Db, tenantId: string, bookingIds: readonly string[], now: number): Promise<void> {
   await db
     .update(bookings)
     .set({ clientConfirmedAt: now })
-    .where(and(eq(bookings.tenantId, tenantId), eq(bookings.id, bookingId), isNull(bookings.clientConfirmedAt)));
+    .where(and(eq(bookings.tenantId, tenantId), inIds(bookings.id, bookingIds), isNull(bookings.clientConfirmedAt)));
 }
 
 export interface HistoryRow {

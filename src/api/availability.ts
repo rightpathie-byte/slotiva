@@ -43,7 +43,7 @@ export interface Load {
 }
 
 /** Busy time and time off of the request's masters around [from, to). */
-export async function loadBusy(ctx: ApiCtx, req: SlotRequest, from: number, to: number): Promise<Load> {
+export async function loadBusy(ctx: ApiCtx, req: Pick<SlotRequest, "masters">, from: number, to: number): Promise<Load> {
   const ids = req.masters.map((m) => m.id);
   // A booking just outside the window still blocks its buffer inside it.
   const pad = ctx.settings.bufferMin * MINUTE_MS + 24 * 60 * MINUTE_MS;
@@ -52,22 +52,27 @@ export async function loadBusy(ctx: ApiCtx, req: SlotRequest, from: number, to: 
   return { busy, timeOff };
 }
 
-/** computeSlots for one local day. `ignoreBusy`: only working hours, breaks and time off (to tell OUT_OF_HOURS apart). */
-export function daySlots(ctx: ApiCtx, req: SlotRequest, load: Load, date: string, opts: { ignoreBusy?: boolean } = {}): { slots: Slot[]; masters: SlotMaster[] } {
+/** The masters' day as the slot algorithm needs it: hours, breaks, time off and bookings. */
+export function slotMasters(ctx: ApiCtx, catalog: Catalog, masters: readonly CatalogMaster[], load: Load, date: string, opts: { ignoreBusy?: boolean } = {}): SlotMaster[] {
   const wd = weekday(date);
   const day = dayRangeUtc(date, ctx.tenant.timezone);
-  const masters: SlotMaster[] = req.masters.map((m) => {
+  return masters.map((m) => {
     const busy = load.busy.filter((b) => b.masterId === m.id);
     return {
       id: m.id,
-      hours: req.catalog.hours.filter((h) => h.masterId === m.id && h.weekday === wd).map((h) => ({ startMin: h.startMin, endMin: h.endMin })),
-      breaks: req.catalog.breaks.filter((b) => b.masterId === m.id && b.weekday === wd).map((b) => ({ startMin: b.startMin, endMin: b.endMin })),
+      hours: catalog.hours.filter((h) => h.masterId === m.id && h.weekday === wd).map((h) => ({ startMin: h.startMin, endMin: h.endMin })),
+      breaks: catalog.breaks.filter((b) => b.masterId === m.id && b.weekday === wd).map((b) => ({ startMin: b.startMin, endMin: b.endMin })),
       timeOff: load.timeOff.filter((o) => o.masterId === m.id).map((o) => ({ startAt: o.startAt, endAt: o.endAt })),
       busy: opts.ignoreBusy ? [] : busy.map((b) => ({ startAt: b.startAt, endAt: b.endAt })),
       bookingsToday: busy.filter((b) => b.startAt >= day.from && b.startAt < day.to).length,
       sort: m.sort,
     };
   });
+}
+
+/** computeSlots for one local day. `ignoreBusy`: only working hours, breaks and time off (to tell OUT_OF_HOURS apart). */
+export function daySlots(ctx: ApiCtx, req: SlotRequest, load: Load, date: string, opts: { ignoreBusy?: boolean } = {}): { slots: Slot[]; masters: SlotMaster[] } {
+  const masters = slotMasters(ctx, req.catalog, req.masters, load, date, opts);
   const s = ctx.settings;
   const slots = computeSlots({
     date,

@@ -74,7 +74,7 @@ export function Services() {
   const toggle = (id: string) => {
     if (selected.includes(id)) {
       haptic.select();
-      updateDraft({ services: selected.filter((x) => x !== id), startAt: null });
+      updateDraft({ services: selected.filter((x) => x !== id), startAt: null, parts: null, part: null });
       return;
     }
     if (full) {
@@ -83,7 +83,7 @@ export function Services() {
       return;
     }
     haptic.select();
-    updateDraft({ services: [...selected, id], startAt: null });
+    updateDraft({ services: [...selected, id], startAt: null, parts: null, part: null });
   };
 
   const picked = s ? pickServices(s, selected) : [];

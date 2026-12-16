@@ -40,9 +40,11 @@ export const SYN_CLIENT_PREFIX = "syn_c_";
 
 const STEP = 15;
 /** A free half-day now and then: room for long services. The rest is fuller, so the average stays at ~60%. */
-const EMPTY_SPAN = 0.1;
+const EMPTY_SPAN = 0.15;
 const LOAD_MIN = 0.62;
 const LOAD_MAX = 0.82;
+/** How often the free time of a span is one window. */
+const ONE_WINDOW = 0.9;
 /** Past visits: 85% completed, 8% cancelled, 7% no-show. */
 const COMPLETED = 0.85;
 const CANCELLED = 0.93;
@@ -122,11 +124,18 @@ function fill(services: PlanMaster["services"], length: number, load: number, rn
   }
 }
 
-/** Splits `free` minutes into `parts` uneven gaps of whole steps. */
+/**
+ * Splits `free` minutes into `parts` gaps of whole steps; between two visits at least one step: the master's break.
+ * What is left usually stays together, as in a real diary: a window someone can book, not crumbs nobody can.
+ */
 function gaps(free: number, parts: number, rng: Rng): number[] {
-  const steps = Math.floor(free / STEP);
+  const inner = Math.max(0, parts - 2);
+  const rest = free >= inner * STEP ? STEP : 0;
+  const steps = Math.floor((free - inner * rest) / STEP);
+  const one = Math.floor(rng() * parts);
+  if (rng() < ONE_WINDOW) return Array.from({ length: parts }, (_, i) => (i === one ? steps * STEP : 0) + (i > 0 && i < parts - 1 ? rest : 0));
   const cuts = Array.from({ length: parts - 1 }, () => Math.floor(rng() * (steps + 1))).sort((a, b) => a - b);
-  return [...cuts, steps].map((c, i) => (c - (cuts[i - 1] ?? 0)) * STEP);
+  return [...cuts, steps].map((c, i) => (c - (cuts[i - 1] ?? 0)) * STEP + (i > 0 && i < parts - 1 ? rest : 0));
 }
 
 function statusAt(fate: number, byClient: boolean, startAt: number, endAt: number, now: number): BookingStatus {

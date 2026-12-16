@@ -3,12 +3,13 @@
 import { Bell, CalendarDays, ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import type { AdminBookingDto } from "../../../../shared/types";
-import { localToUtc, MINUTE_MS } from "../../../../src/core/time";
+import { addDays, localToUtc, MINUTE_MS } from "../../../../src/core/time";
 import { useAdminAhead, useAdminWeek } from "../../api/admin";
 import { useSalon } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
 import { CalendarSheet } from "../../components/CalendarSheet";
 import { Card } from "../../components/Card";
+import { DayArrow, SwipeArea } from "../../components/DateNav";
 import { IconTile } from "../../components/IconTile";
 import { Chevron, InfoRow } from "../../components/InfoRow";
 import { ScreenError } from "../../components/QueryState";
@@ -74,17 +75,20 @@ export function Today() {
 
   return (
     <Screen>
-      <div className="flex flex-col gap-2.5 px-3 pb-2 pt-3">
+      {/* A swipe or an arrow leads to the neighbour day in «Увесь день», where days go on in the same way. */}
+      <SwipeArea onMove={(dir) => toDay(addDays(today, dir))} className="flex flex-col gap-2.5 px-3 pb-2 pt-3">
         <header className="flex items-center justify-between gap-3 pl-2">
-          <div className="flex min-w-0 flex-col">
-            <h1 className="t-display">{t("rel.today")}</h1>
-            <button type="button" aria-label={t("adm.calendar")} onClick={() => setCalendar(true)} className="t-callout -my-2 flex min-h-11 items-center gap-1 text-left text-text-muted">
+          <h1 className="t-display min-w-0 truncate">{t("rel.today")}</h1>
+          <RoleSwitcher className="shrink-0" />
+        </header>
+        <div className="-mt-1 flex items-center gap-2 pl-2">
+            <button type="button" aria-label={t("adm.calendar")} onClick={() => setCalendar(true)} className="t-callout flex min-h-11 min-w-0 flex-1 items-center gap-1 text-left text-text-muted">
               {dateFull(localToUtc(today, 720, tz), tz, lang)}
               <ChevronDown size={16} aria-hidden="true" />
             </button>
-          </div>
-          <RoleSwitcher className="shrink-0" />
-        </header>
+          <DayArrow dir={-1} onMove={(dir) => toDay(addDays(today, dir))} />
+          <DayArrow dir={1} onMove={(dir) => toDay(addDays(today, dir))} />
+        </div>
 
         {error && !view ? (
           <ScreenError error={error} onRetry={() => (salon.error ? salon.refetch() : week.refetch())} />
@@ -145,7 +149,7 @@ export function Today() {
             )}
           </>
         )}
-      </div>
+      </SwipeArea>
 
       <AttentionSheet open={waitingOpen} onClose={() => setWaitingOpen(false)} list={waiting} masters={s?.masters ?? []} tz={tz} />
       <CalendarSheet open={calendar} onClose={() => setCalendar(false)} selected={today} today={today} onSelect={toDay} />

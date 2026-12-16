@@ -1,5 +1,5 @@
 // Booking sum, payment mode and prepayment (02-prd §4, 08-quality §2.4). Kopiyky only, no fractions.
-import type { PaymentMode, PrepayType, ServicePaymentMode } from "../../shared/types";
+import type { BookingStatus, PaymentMode, PrepayType, ServicePaymentMode } from "../../shared/types";
 import { ceilToUah, MINOR_PER_UAH } from "./money";
 
 export interface PricedItem {
@@ -33,6 +33,38 @@ export function resolvePaymentMode(items: readonly Pick<PricedItem, "paymentMode
   }
   if (forcePrepay && mode === "onsite") mode = "deposit";
   return mode;
+}
+
+/**
+ * One prepayment for a visit to several masters → each booking's share, in proportion to its price: whole hryvnias,
+ * together exactly `prepayMinor`, never more than the booking costs.
+ */
+export function splitPrepay(prepayMinor: number, totals: readonly number[]): number[] {
+  const sum = totals.reduce((a, b) => a + b, 0);
+  if (sum <= 0 || prepayMinor <= 0) return totals.map(() => 0);
+  for (const unit of [MINOR_PER_UAH, 1]) {
+    let done = 0;
+    let shared = 0;
+    const out = totals.map((t, i) => {
+      done += t;
+      const upTo = i === totals.length - 1 ? prepayMinor : Math.min(prepayMinor, Math.round((prepayMinor * done) / sum / unit) * unit);
+      const share = upTo - shared;
+      shared = upTo;
+      return share;
+    });
+    if (out.every((s, i) => s >= 0 && s <= (totals[i] ?? 0))) return out;
+  }
+  return [...totals]; // only when everything is prepaid
+}
+
+/**
+ * What of the payment with the salon now belongs to this booking. `paymentMinor` = the sum of the booking's own payment
+ * or of the one for the whole visit, refunds taken off.
+ */
+export function paidShare(b: { groupId: string | null; status: BookingStatus; lateCancel: boolean; prepayMinor: number }, paymentMinor: number): number {
+  if (b.groupId === null) return paymentMinor;
+  const refunded = (b.status === "cancelled_client" || b.status === "cancelled_salon" || b.status === "expired") && !b.lateCancel;
+  return refunded ? 0 : Math.min(b.prepayMinor, paymentMinor);
 }
 
 export interface PrepayRule {

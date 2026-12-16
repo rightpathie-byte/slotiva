@@ -35,8 +35,8 @@ export interface SendCtx {
 const SEND_COST = 4;
 /** The same plus the master's schedule (demo: with the admin's changes to the made-up visits). */
 const DIGEST_COST = SEND_COST + 2;
-/** Reading the due jobs and the visits, masters and salons behind them; closing the skipped ones. */
-const LOAD_COST = 6;
+/** Reading the due jobs and the visits, masters and salons behind them (+2: visits to several masters); closing the skipped ones. */
+const LOAD_COST = 8;
 const MAX_TRIES = 5;
 
 export async function runMessages(ctx: SendCtx, counter: Counter): Promise<void> {

@@ -16,7 +16,7 @@ export function registerMasterChanged(bot: Bot<BotContext>): void {
     const booking = await ownUpcoming(ctx, tenant, id);
     if (!booking) return;
     if (action === "ask") return askCancel(ctx, tenant, booking, "mc");
-    if (action === "cancel") return cancelFromMessage(ctx, tenant, id);
+    if (action === "cancel") return cancelFromMessage(ctx, tenant, booking, "mc");
     const thanks = t(lang, "msg.master-changed.thanks");
     if (action === "ok") return thankInMessage(ctx, thanks, new InlineKeyboard().webApp(t(lang, "msg.booked.my"), webAppUrl(deps.env, "/my")));
     await ctx.answerCallbackQuery({ text: thanks });

@@ -5,8 +5,8 @@ import type { NotifyEvent } from "../bot/notify";
 import { formatDateShort, formatTime } from "../core/format";
 import { newId } from "../core/ids";
 import { logError } from "../core/log";
-import { bookingItemsFor, getBooking } from "../db/repos/bookings";
-import { CHECK_INTERVAL_MS, claimCheck, dropPayment, PAYABLE, paymentsOf, reserveInvoice, setInvoice, switchToOnsite } from "../db/repos/payments";
+import { bookingItemsFor, getBooking, visitBookings } from "../db/repos/bookings";
+import { CHECK_INTERVAL_MS, claimCheck, dropPayment, PAYABLE, payKey, paymentsOf, reserveInvoice, setInvoice, switchToOnsite } from "../db/repos/payments";
 import type { Booking, Client, Payment, Tenant } from "../db/schema";
 import { t, type Lang } from "../texts/i18n";
 import { ProviderError } from "./provider";
@@ -20,27 +20,35 @@ const payable = (list: readonly Payment[]) => list.find((p) => PAYABLE.includes(
 
 /**
  * The page where the booking can be paid: the open invoice, or a new one for the rest of the hold. The sum comes
- * from the booking, never from the request. PAYMENT_FAILED = the provider is unavailable.
+ * from the booking (all bookings of the visit: one invoice for everything), never from the request. PAYMENT_FAILED = the provider is unavailable.
  */
 export async function openInvoice(deps: PayDeps, tenant: Tenant, booking: Booking, lang: Lang): Promise<string> {
   const { db, env, now, provider } = deps;
   if (!isHeld(booking, now)) fail("VALIDATION", { fields: ["status"] });
-  const open = payable(await paymentsOf(db, tenant.id, booking.id));
+  const open = payable(await paymentsOf(db, tenant.id, booking));
   if (open?.pageUrl) return open.pageUrl;
   if (!provider) fail("PAYMENT_FAILED");
 
   const id = newId();
   const kind = booking.paymentMode === "full" ? "full" : "deposit";
-  if (!(await reserveInvoice(db, tenant.id, { id, bookingId: booking.id, provider: provider.id, kind, amountMinor: booking.prepayMinor }, now))) fail("RATE_LIMITED");
-  const items = (await bookingItemsFor(db, tenant.id, [booking.id])).get(booking.id) ?? [];
+  const visit = await visitBookings(db, tenant.id, booking);
+  const amountMinor = visit.reduce((n, b) => n + b.prepayMinor, 0);
+  if (!(await reserveInvoice(db, tenant.id, { id, bookingId: payKey(booking), provider: provider.id, kind, amountMinor }, now))) fail("RATE_LIMITED");
+  const itemsOf = await bookingItemsFor(
+    db,
+    tenant.id,
+    visit.map((b) => b.id),
+  );
+  const items = visit.flatMap((b) => itemsOf.get(b.id) ?? []);
+  const startAt = visit[0]?.startAt ?? booking.startAt;
   const base = env.PUBLIC_URL.replace(/\/+$/, "");
   try {
     const invoice = await provider.createInvoice({
       paymentId: id,
-      amountMinor: booking.prepayMinor,
+      amountMinor,
       // Plain text for the bank: joined here, because t() escapes values for HTML.
-      description: `${t(lang, kind === "full" ? "pay.purpose.full" : "pay.purpose.deposit")}: ${items.map((i) => (lang === "en" ? i.nameEn : i.nameUk)).join(", ")}, ${formatDateShort(booking.startAt, tenant.timezone, lang)} ${formatTime(booking.startAt, tenant.timezone, lang)}`.slice(0, MAX_DESCRIPTION),
-      redirectUrl: `${base}/pay/return?b=${encodeURIComponent(booking.id)}&l=${lang}`,
+      description: `${t(lang, kind === "full" ? "pay.purpose.full" : "pay.purpose.deposit")}: ${items.map((i) => (lang === "en" ? i.nameEn : i.nameUk)).join(", ")}, ${formatDateShort(startAt, tenant.timezone, lang)} ${formatTime(startAt, tenant.timezone, lang)}`.slice(0, MAX_DESCRIPTION),
+      redirectUrl: `${base}/pay/return?b=${encodeURIComponent(payKey(booking))}&l=${lang}`,
       webhookUrl: `${base}/pay/${provider.id}/webhook`,
       validitySec: Math.ceil(((booking.holdUntil as number) - now) / 1000),
     });
@@ -59,7 +67,7 @@ export async function paymentState(deps: PayDeps, tenant: Tenant, booking: Booki
   const { db, now } = deps;
   const events: NotifyEvent[] = [];
   let b = booking;
-  let list = await paymentsOf(db, tenant.id, b.id);
+  let list = await paymentsOf(db, tenant.id, b);
   if (b.status === "pending_payment") {
     const open = payable(list);
     if (!isHeld(b, now)) {
@@ -69,7 +77,7 @@ export async function paymentState(deps: PayDeps, tenant: Tenant, booking: Booki
       events.push(...((await checkPayment(deps, open)) ?? []));
     }
     b = (await getBooking(db, tenant.id, b.id)) ?? b;
-    list = await paymentsOf(db, tenant.id, b.id);
+    list = await paymentsOf(db, tenant.id, b);
   }
   const last = list[0];
   return {
@@ -87,10 +95,10 @@ export async function paymentState(deps: PayDeps, tenant: Tenant, booking: Booki
 
 export async function payOnsite(deps: PayDeps, tenant: Tenant, booking: Booking, client: Client): Promise<Booking> {
   const { db, now } = deps;
-  const list = await paymentsOf(db, tenant.id, booking.id);
+  const list = await paymentsOf(db, tenant.id, booking);
   if (!mayPayOnsite(booking, list[0]?.status, client, tenant, now)) fail("PREPAY_REQUIRED");
   const manual = parseSettings(tenant.settings).manualApproval;
-  if (!(await switchToOnsite(db, tenant.id, booking.id, manual ? "pending_approval" : "confirmed", now))) fail("VERSION_CONFLICT");
+  if (!(await switchToOnsite(db, tenant.id, booking, manual ? "pending_approval" : "confirmed", now))) fail("VERSION_CONFLICT");
   await closeInvoices(deps, tenant.id, list);
   const fresh = await getBooking(db, tenant.id, booking.id);
   if (!fresh) fail("NOT_FOUND");

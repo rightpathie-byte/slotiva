@@ -59,7 +59,7 @@ const langs = [
 
 for (const { lang, code } of langs) {
   await call("setMyCommands", { commands: botCommands(lang, mode), ...code }, `setMyCommands (${lang})`);
-  // The BotFather texts in docs/03-brand.md §2 describe the demo; a real salon's texts are set in stage 13.
+  // The BotFather texts in docs/03-brand.md §2 describe the demo; a real salon's texts are set in stage 14.
   if (mode === "demo") {
     await call("setMyName", { name: t(lang, "bot.name"), ...code }, `setMyName (${lang})`, { optional: true });
     await call("setMyShortDescription", { short_description: t(lang, "bot.about"), ...code }, `setMyShortDescription (${lang})`);

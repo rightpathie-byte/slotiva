@@ -38,6 +38,7 @@ describe("Mini App launch", () => {
 
 const booking = (id: string, startAt: number, extra: Partial<BookingDto> = {}): BookingDto => ({
   id,
+  groupId: null,
   status: "confirmed",
   masterId: "m1",
   masterName: "Оксана",

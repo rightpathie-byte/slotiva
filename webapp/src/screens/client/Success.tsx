@@ -14,10 +14,12 @@ import { InfoRow } from "../../components/InfoRow";
 import { MainButton } from "../../components/MainButton";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
+import { BigRange, MasterAvatar, VisitPartRow } from "../../components/VisitParts";
 import { bookingServices, mapsUrl } from "../../lib/booking";
-import { dateLong, duration, price, time } from "../../lib/format";
+import { dateLong, duration, price } from "../../lib/format";
 import { jump } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
+import { days, span, visitOf, visitWhen } from "../../lib/visit";
 import { useT } from "../../texts";
 
 const HOUR_MS = 3_600_000;
@@ -27,9 +29,12 @@ export function Success() {
   const lang = t.lang;
   const { id } = useParams<{ id: string }>();
   const salon = useSalon();
-  const cached = queryClient.getQueryData<BookingDto>(["booking", id]);
+  const one = queryClient.getQueryData<BookingDto>(["booking", id]);
+  // All masters of the visit (decision 113); a single booking is a visit of one.
+  const cached = queryClient.getQueryData<BookingDto[]>(["visit", id]) ?? (one && !one.groupId ? [one] : undefined);
   const upcoming = useMyBookings("upcoming", !cached);
-  const b = cached ?? upcoming.data?.find((x) => x.id === id);
+  const visit = cached ?? (upcoming.data ? visitOf(upcoming.data, id ?? "") : undefined);
+  const b = visit?.[0];
   const reduce = useReducedMotion();
 
   useEffect(() => haptic.success(), []);
@@ -65,19 +70,40 @@ export function Success() {
           <h1 className="text-[34px] font-bold leading-[38px] tracking-[-0.02em]">{t(b?.status === "pending_approval" ? "s.success.pending" : "s.success.title")}</h1>
         </div>
 
-        {b && s ? (
+        {visit && b && s ? (
           <motion.div className="flex flex-col gap-2.5" initial={{ y: reduce ? 0 : 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.2, delay: reduce ? 0 : 0.35 }}>
             <Card className="flex flex-col gap-3 p-4">
-              <div>
-                <p className="t-body text-text-muted">{dateLong(b.startAt, s.timezone, lang)}</p>
-                <p className="t-hero tnum">{time(b.startAt, s.timezone, lang)}</p>
-              </div>
+              {days(visit, s.timezone).length > 1 ? (
+                <p className="t-title">{visitWhen(visit, s.timezone, lang)}</p>
+              ) : (
+                <div>
+                  <p className="t-body text-text-muted">{dateLong(b.startAt, s.timezone, lang)}</p>
+                  <BigRange {...span(visit)} tz={s.timezone} />
+                </div>
+              )}
+              {visit.length > 1 ? (
+                <div className="-mb-3 divide-y divide-border border-t border-border">
+                  {visit.map((x) => (
+                    <VisitPartRow
+                      key={x.id}
+                      avatar={<MasterAvatar salon={s} id={x.masterId} name={x.masterName} size={48} />}
+                      startAt={x.startAt}
+                      endAt={x.endAt}
+                      tz={s.timezone}
+                      withDate={days(visit, s.timezone).length > 1}
+                      services={bookingServices(x, lang)}
+                      note={`${x.masterName} · ${price(x.totalMinor, lang)}`}
+                    />
+                  ))}
+                </div>
+              ) : (
               <InfoRow
                 className="border-t border-border pt-3"
                 left={<Avatar name={b.masterName} photo={s.masters.find((m) => m.id === b.masterId)?.photo ?? null} size={48} index={Math.max(0, s.masters.findIndex((m) => m.id === b.masterId))} />}
                 value={bookingServices(b, lang)}
                 note={`${b.masterName} · ${duration((b.endAt - b.startAt) / 60_000, lang)} · ${price(b.totalMinor, lang)}`}
               />
+              )}
               {s.address && <InfoRow className="border-t border-border pt-3" left={<IconTile icon={MapPin} />} value={s.address[lang]} />}
               {(b.icsUrl || route) && (
                 <div className="flex gap-2">

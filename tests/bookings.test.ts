@@ -53,6 +53,7 @@ describe("OV-01: two parallel POST /api/bookings for the same slot", () => {
 
   it("E1: alternatives are the free times nearest to the one asked for", async () => {
     const { api, tenantId } = await prodApi();
+    await updateTenantSettings(api.t.db, tenantId, { ...DEFAULT_SETTINGS, bufferMin: 0 });
     const startAt = kyiv(TUE, "11:00");
     expect((await api.as(ANNA)("POST", "/api/bookings", bookingBody(tenantId, startAt))).status).toBe(201);
     const r = await api.as(IRA)("POST", "/api/bookings", bookingBody(tenantId, startAt));
@@ -74,8 +75,11 @@ describe("OV-02: buffer between bookings", () => {
     expect((await api.as(IRA)("POST", "/api/bookings", bookingBody(tenantId, kyiv(TUE, "11:15")))).status).toBe(201);
   });
 
+  it("OV-02: a new salon has 10 minutes between bookings from the start", () => expect(DEFAULT_SETTINGS.bufferMin).toBe(10));
+
   it("without a buffer back-to-back is allowed", async () => {
     const { api, tenantId } = await prodApi();
+    await updateTenantSettings(api.t.db, tenantId, { ...DEFAULT_SETTINGS, bufferMin: 0 });
     expect((await api.as(ANNA)("POST", "/api/bookings", bookingBody(tenantId, kyiv(TUE, "10:00")))).status).toBe(201);
     expect((await api.as(IRA)("POST", "/api/bookings", bookingBody(tenantId, kyiv(TUE, "11:00")))).status).toBe(201);
   });

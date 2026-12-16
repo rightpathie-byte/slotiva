@@ -124,7 +124,7 @@ export type SalonSettings = z.infer<typeof settingsSchema>;
 
 export const DEFAULT_SETTINGS: SalonSettings = {
   slotStepMin: 15,
-  bufferMin: 0,
+  bufferMin: 10,
   horizonDays: 30,
   minLeadMin: 60,
   cancelDeadlineH: 3,
@@ -241,6 +241,33 @@ export const createBookingSchema = z.object({
   idempotencyKey: z.string().min(8).max(64),
 });
 
+/** Timetables for a visit to several masters: for these services, or for the client's own visit to be moved. */
+export const plansQuerySchema = z
+  .object({ services: servicesCsv.optional(), visit: idString.optional() })
+  .refine((q) => (q.services === undefined) !== (q.visit === undefined));
+
+const partServices = z.array(idString).min(1).max(MAX_SERVICES_PER_VISIT);
+
+/** One client, one visit, several masters: all parts are booked or none. */
+export const createVisitSchema = z
+  .object({
+    parts: z.array(z.object({ services: partServices, master: masterChoice, startAt: z.number().int().positive() })).min(2).max(MAX_SERVICES_PER_VISIT),
+    name: createBookingSchema.shape.name,
+    payOnSite: z.boolean().optional(),
+    idempotencyKey: createBookingSchema.shape.idempotencyKey,
+  })
+  .refine(
+    ({ parts }) => {
+      const all = parts.flatMap((p) => p.services);
+      return all.length <= MAX_SERVICES_PER_VISIT && new Set(all).size === all.length;
+    },
+    { path: ["parts"] },
+  );
+
+export const rescheduleVisitSchema = z.object({
+  parts: z.array(z.object({ bookingId: idString, startAt: z.number().int().positive(), master: masterChoice.optional() })).min(1).max(MAX_SERVICES_PER_VISIT),
+});
+
 export const rescheduleSchema = z.object({ startAt: z.number().int().positive(), master: masterChoice.optional() });
 
 export const myBookingsQuerySchema = z.object({ tab: z.enum(["upcoming", "past"]).default("upcoming") });
@@ -317,8 +344,18 @@ export interface BookingItemDto {
   durationMin: number;
 }
 
+/** A ready-made timetable (decision 113). */
+export interface PlanDto {
+  kind: "one_day" | "weekend" | "afternoon" | "morning" | "two_days" | "other_day";
+  waitMin: number;
+  /** In time order. */
+  parts: { bookingId: string | null; services: string[]; masterId: string; startAt: number; endAt: number }[];
+}
+
 export interface BookingDto {
   id: string;
+  /** The same in all bookings of one visit to several masters. */
+  groupId: string | null;
   status: BookingStatus;
   masterId: string;
   masterName: string;
@@ -360,6 +397,9 @@ export const adminScheduleQuerySchema = z.object({ from: dateString, to: dateStr
 
 /** Every admin action on a booking carries the version the screen showed (E21, OV-08). */
 export const versionSchema = z.object({ version: versionField });
+
+/** `visit`: cancel the client's whole visit, not only this master's part. */
+export const adminCancelSchema = z.object({ version: versionField, scope: z.enum(["one", "visit"]).default("one") });
 
 export const adminRescheduleSchema = z.object({ version: versionField, startAt: momentField, master: idString.optional() });
 
@@ -519,6 +559,8 @@ export interface AdminBookingCardDto {
   client: AdminClientDto;
   /** The client's other bookings, newest first (≤ 10). */
   history: { id: string; startAt: number; status: BookingStatus; masterId: string; services: Localized[] }[];
+  /** The other bookings of the same visit to several masters, in time order. */
+  visit: { id: string; startAt: number; endAt: number; status: BookingStatus; masterId: string; services: Localized[]; totalMinor: number; prepayMinor: number }[];
 }
 
 export interface InviteDto {

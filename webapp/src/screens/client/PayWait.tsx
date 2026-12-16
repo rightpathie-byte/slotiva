@@ -13,10 +13,11 @@ import { ScreenError } from "../../components/QueryState";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { toast } from "../../components/Toast";
-import { dateShort, price, time } from "../../lib/format";
+import { price } from "../../lib/format";
 import { clockLeft, payStage, TEST_CARD } from "../../lib/payment";
 import { jump } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
+import { visitOf, visitWhen } from "../../lib/visit";
 import { useT } from "../../texts";
 
 /** Milliseconds left, counted down from the server's answer (the phone's clock may be wrong). */
@@ -41,7 +42,8 @@ export function PayWait() {
   const { id = "" } = useParams<{ id: string }>();
   const lang = t.lang;
   const tz = useSalon().data?.timezone;
-  const b = useMyBookings("upcoming").data?.find((x) => x.id === id);
+  // One payment for all masters of the visit (decision 113).
+  const visit = visitOf(useMyBookings("upcoming").data, id);
   const state = usePayment(id);
   const pay = useOpenPayment();
   const onsite = usePayOnsite();
@@ -63,7 +65,7 @@ export function PayWait() {
   const toMy = () => jump("/my");
   const openPage = () =>
     s?.pageUrl ? openLink(s.pageUrl) : pay.mutate(id, { onSuccess: (r) => openLink(r.pageUrl), onError: (e) => errorToast(e) });
-  const drop = () => cancel.mutate(id, { onSuccess: () => (toast("success", t("t.cancelled")), jump("/my", { replace: true })) });
+  const drop = () => cancel.mutate({ id, whole: visit.length > 1 }, { onSuccess: () => (toast("success", t("t.cancelled")), jump("/my", { replace: true })) });
   const payThere = () => onsite.mutate(id, { onSuccess: () => jump(`/book/success/${id}`, { replace: true }), onError: (e) => (errorToast(e), void state.refetch()) });
 
   if (state.error && !s) {
@@ -106,7 +108,7 @@ export function PayWait() {
           <p className="tnum text-[60px] font-bold leading-[66px] tracking-[-0.02em]" role="timer">
             {clockLeft(left)}
           </p>
-          {b && tz && <p className="t-body">{t("s.when", { day: dateShort(b.startAt, tz, lang), time: time(b.startAt, tz, lang) })}</p>}
+          {visit.length > 0 && tz && <p className="t-body">{visitWhen(visit, tz, lang)}</p>}
         </div>
 
         <div aria-live="polite">
@@ -118,7 +120,16 @@ export function PayWait() {
           ) : (
             <Card className="flex flex-col gap-1.5 px-4 py-5">
               <h1 className="text-[20px] font-bold leading-[25px]">{t("s.pay.title")}</h1>
-              {b && <p className="t-body text-text-muted">{t("s.pay.text", { prepay: price(b.prepayMinor, lang) })}</p>}
+              {visit.length > 0 && (
+                <p className="t-body text-text-muted">
+                  {t("s.pay.text", {
+                    prepay: price(
+                      visit.reduce((n, b) => n + b.prepayMinor, 0),
+                      lang,
+                    ),
+                  })}
+                </p>
+              )}
             </Card>
           )}
         </div>

@@ -37,8 +37,15 @@ export function useAdminAhead(today: string, horizonDays: number | undefined): A
   });
 }
 
+const cardQuery = (id: string | null) => ({ queryKey: ["admin", "booking", id], queryFn: () => get<AdminBookingCardDto>(`/admin/bookings/${enc(id ?? "")}`), enabled: id !== null });
+
 export function useAdminCard(id: string | null) {
-  return useQuery({ queryKey: ["admin", "booking", id], queryFn: () => get<AdminBookingCardDto>(`/admin/bookings/${enc(id ?? "")}`), enabled: id !== null, staleTime: 0 });
+  return useQuery({ ...cardQuery(id), staleTime: 0 });
+}
+
+/** The other bookings of a visit, loaded ahead: the next slide is ready when it comes into view. */
+export function usePreloadCards(ids: readonly string[]): void {
+  useQueries({ queries: ids.map((id) => ({ ...cardQuery(id), staleTime: 60_000 })) });
 }
 
 export function useClientSearch(q: string, enabled: boolean) {
@@ -87,7 +94,7 @@ export type BookingAction = "arrived" | "no-show" | "cancel" | "approve" | "decl
 /** An action on a booking; `as` picks the admin or the master route. */
 export function useBookingAction(as: "admin" | "master", ctx: { tz?: string; master?: string } = {}) {
   return useMutation({
-    mutationFn: (v: { id: string; action: BookingAction; version: number; startAt?: number; master?: string }) => {
+    mutationFn: (v: { id: string; action: BookingAction; version: number; startAt?: number; master?: string; scope?: "one" | "visit" }) => {
       const { id, action, ...body } = v;
       return post<{ booking: AdminBookingDto; noShows?: number | null }>(`/${as}/bookings/${enc(id)}/${action}`, body);
     },

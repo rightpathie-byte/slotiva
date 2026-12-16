@@ -58,6 +58,7 @@ export const uk = {
   "msg.booked.calendar": "🗓 Додати в календар",
   "msg.cancelled.text": "Будемо раді бачити вас іншим разом.",
   "msg.cancelled.refund": "Передоплату <b>{prepay}</b> повернемо на картку протягом кількох хвилин.",
+  "msg.cancelled.refund.part": "Передоплата була за весь візит. Частку цієї послуги, <b>{prepay}</b>, повернемо на картку протягом кількох хвилин; <b>{rest}</b> лишаються за інші послуги.",
   "msg.cancelled.again": "Записатися знову",
   "msg.salon-cancel.title": "На жаль, салон скасував ваш запис",
   "msg.salon-cancel.refund": "Передоплату <b>{prepay}</b> повернемо.",
@@ -134,6 +135,7 @@ export const uk = {
   // Notifications to admins (F-A9) and the master (§4)
   "msg.adm.demo": "<i>Демо: так отримає адміністратор.</i>",
   "msg.m.demo": "<i>Демо: так отримає майстер.</i>",
+  "msg.m.demo.name": "<i>Демо: так отримає майстер {master}.</i>",
   "msg.adm.open": "Відкрити",
   "msg.adm.new": "🆕 Новий запис: {client}",
   "msg.adm.pending": "🕓 Запис чекає підтвердження: {client}",

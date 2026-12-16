@@ -49,7 +49,7 @@ export interface Slot {
   masterIds: string[];
 }
 
-type Span = [number, number];
+export type Span = [number, number];
 
 /** `ranges` minus `cuts`; both lists of [start, end). Result sorted, empty pieces dropped. */
 export function subtractRanges(ranges: readonly Span[], cuts: readonly Span[]): Span[] {
@@ -85,6 +85,75 @@ export function busyFromBookings(
   return rows.filter((b) => occupiesTime(b.status, b.holdUntil, now)).map((b) => ({ startAt: b.startAt, endAt: b.endAt }));
 }
 
+interface DayFrame {
+  /** 24 h; false on the two days a year when the clock changes. */
+  regularDay: boolean;
+  localMinute(t: number): number;
+  toUtc(minute: number): number;
+}
+
+function dayFrame(date: string, tz: string): DayFrame {
+  const dayStart = localToUtc(date, 0, tz);
+  const dayEnd = localToUtc(addDays(date, 1), 0, tz);
+  // An ordinary day is exactly 24 h: local minute = minutes since local midnight. DST days (23/25 h) ask the zone.
+  const regularDay = dayEnd - dayStart === 24 * 60 * MINUTE_MS;
+  const localMinute = (t: number): number => (regularDay ? Math.floor((t - dayStart) / MINUTE_MS) : utcToLocal(t, tz).minute);
+  const toUtc = (minute: number): number => (regularDay ? dayStart + minute * MINUTE_MS : localToUtc(date, minute, tz));
+  return { regularDay, localMinute, toUtc };
+}
+
+/** When the master works on this day: hours − breaks − time off, UTC (DST-safe, E15). */
+function workSpans(master: Pick<SlotMaster, "hours" | "breaks" | "timeOff">, f: DayFrame): Span[] {
+  const local = subtractRanges(
+    master.hours.map((h) => [h.startMin, h.endMin]),
+    master.breaks.map((b) => [b.startMin, b.endMin]),
+  );
+  return subtractRanges(
+    local.map(([s, e]) => [f.toUtc(s), f.toUtc(e)]),
+    master.timeOff.map((o) => [o.startAt, o.endAt]),
+  );
+}
+
+/** First moment ≥ `from` on the local grid (xx:00, xx:15…). */
+function toGrid(from: number, stepMin: number, f: DayFrame): number {
+  const t = Math.ceil(from / MINUTE_MS) * MINUTE_MS;
+  const rem = f.localMinute(t) % stepMin;
+  return rem === 0 ? t : t + (stepMin - rem) * MINUTE_MS;
+}
+
+export interface FreeDay {
+  /** Master id → free time: a visit fits if it lies inside one of the spans (breaks between bookings are cut off). */
+  free: Map<string, Span[]>;
+  /** The same without any bookings: working time only. */
+  work: Map<string, Span[]>;
+  grid(from: number): number;
+  localMinute(t: number): number;
+}
+
+/** Free time of several masters on one day — for planning a visit to several of them. Empty outside the bookable days. */
+export function freeDay(input: Omit<SlotInput, "durationMin">): FreeDay {
+  const { date, tz, now, rules } = input;
+  const f = dayFrame(date, tz);
+  const ahead = diffDays(localDate(now, tz), date);
+  const open = ahead >= 0 && ahead <= rules.horizonDays;
+  const earliest = now + rules.minLeadMin * MINUTE_MS;
+  const bufferMs = rules.bufferMin * MINUTE_MS;
+  const free = new Map<string, Span[]>();
+  const work = new Map<string, Span[]>();
+  for (const m of input.masters) {
+    const spans = open ? subtractRanges(workSpans(m, f), [[0, earliest]]) : [];
+    work.set(m.id, spans);
+    free.set(
+      m.id,
+      subtractRanges(
+        spans,
+        m.busy.map((b) => [b.startAt - bufferMs, b.endAt + bufferMs]),
+      ),
+    );
+  }
+  return { free, work, grid: (from) => toGrid(from, rules.stepMin, f), localMinute: f.localMinute };
+}
+
 export function computeSlots(input: SlotInput): Slot[] {
   const { date, tz, now, rules } = input;
 
@@ -92,12 +161,8 @@ export function computeSlots(input: SlotInput): Slot[] {
   const ahead = diffDays(localDate(now, tz), date);
   if (ahead < 0 || ahead > rules.horizonDays) return [];
 
-  const dayStart = localToUtc(date, 0, tz);
-  const dayEnd = localToUtc(addDays(date, 1), 0, tz);
-  // An ordinary day is exactly 24 h: local minute = minutes since local midnight. DST days (23/25 h) ask the zone.
-  const regularDay = dayEnd - dayStart === 24 * 60 * MINUTE_MS;
-  const localMinute = (t: number): number => (regularDay ? Math.floor((t - dayStart) / MINUTE_MS) : utcToLocal(t, tz).minute);
-  const toUtc = (minute: number): number => (regularDay ? dayStart + minute * MINUTE_MS : localToUtc(date, minute, tz));
+  const frame = dayFrame(date, tz);
+  const { regularDay, localMinute } = frame;
 
   const durationMs = input.durationMin * MINUTE_MS;
   const bufferMs = rules.bufferMin * MINUTE_MS;
@@ -107,26 +172,14 @@ export function computeSlots(input: SlotInput): Slot[] {
   const byStart = new Map<number, string[]>();
 
   for (const master of input.masters) {
-    // 2.1 Working intervals of the day = hours − breaks (minutes of the day).
-    const local = subtractRanges(
-      master.hours.map((h) => [h.startMin, h.endMin]),
-      master.breaks.map((b) => [b.startMin, b.endMin]),
-    );
-    // 2.2 To UTC (DST-safe, E15).
-    const utc: Span[] = local.map(([s, e]) => [toUtc(s), toUtc(e)]);
-    // 2.3 Minus time off.
-    const work = subtractRanges(
-      utc,
-      master.timeOff.map((o) => [o.startAt, o.endAt]),
-    );
+    // 2.1–2.3 Working intervals of the day = hours − breaks − time off, in UTC.
+    const work = workSpans(master, frame);
     // 2.4 Each booking takes [startAt, endAt + buffer).
     const busy: Span[] = master.busy.map((b) => [b.startAt, b.endAt + bufferMs]);
 
     for (const [ws, we] of work) {
       // 2.5 First candidate: not before the interval or `earliest`, rounded up to the local grid (xx:00, xx:15…).
-      let t = Math.ceil(Math.max(ws, earliest) / MINUTE_MS) * MINUTE_MS;
-      const rem = localMinute(t) % rules.stepMin;
-      if (rem !== 0) t += (rules.stepMin - rem) * MINUTE_MS;
+      let t = toGrid(Math.max(ws, earliest), rules.stepMin, frame);
 
       // 2.6 [t, t + D) inside the interval; [t, t + D + buffer) free of every busy range; t ≥ earliest (by construction).
       for (; t + durationMs <= we; t += stepMs) {

@@ -96,7 +96,8 @@ class Harness {
     if (!list) {
       const rows = this.sqlite.prepare(`select l.name, l.partial, m.sql from pragma_index_list('${table}') l left join sqlite_master m on m.name = l.name`).all() as { name: string; partial: number; sql: string | null }[];
       list = rows.map((r) => ({
-        onInsert: r.name !== "payments_refund_idx", // a new payment has no refund yet
+        // A new payment has no refund yet; an ordinary booking has no group.
+        onInsert: r.name !== "payments_refund_idx" && r.name !== "bookings_group_idx",
         columns: (this.sqlite.prepare(`select name from pragma_index_info('${r.name}')`).all() as { name: string }[]).map((c) => c.name),
         where: /\bwhere\b([\s\S]*)$/i.exec(r.sql ?? "")?.[1] ?? "",
       }));

@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import type { BookingDto, Lang, MeDto } from "../../../shared/types";
 import { toast } from "../components/Toast";
 import { movedBooking, reviewedBooking, withoutBooking } from "../lib/booking";
+import { visitOf } from "../lib/visit";
 import { errorKey } from "../components/QueryState";
 import { getLang, setLang, text } from "../texts";
 import { ApiError, patch, post } from "./client";
@@ -49,15 +50,44 @@ export interface CreateBody {
   idempotencyKey: string;
 }
 
+/** Free time has changed: it must be asked again. */
+const forgetTimes = () => ["slots", "availability", "plans"].forEach((key) => queryClient.removeQueries({ queryKey: [key] }));
+
+const onCreated = () => {
+  refreshBookings();
+  queryClient.invalidateQueries({ queryKey: keys.me });
+  forgetTimes();
+};
+
 export function useCreateBooking() {
   return useMutation({
     mutationFn: (body: CreateBody) => post<{ booking: BookingDto; payment: { pageUrl: string } | null }>("/bookings", body),
-    onSuccess: () => {
+    onSuccess: onCreated,
+  });
+}
+
+// ---------- A visit to several masters (decision 113) ----------
+
+export interface CreateVisitBody {
+  parts: { services: string[]; master: string; startAt: number }[];
+  name: string;
+  payOnSite?: boolean;
+  idempotencyKey: string;
+}
+
+export function useCreateVisit() {
+  return useMutation({
+    mutationFn: (body: CreateVisitBody) => post<{ bookings: BookingDto[]; payment: { pageUrl: string } | null }>("/visits", body),
+    onSuccess: onCreated,
+  });
+}
+
+export function useMoveVisit() {
+  return useMutation({
+    mutationFn: (v: { id: string; parts: { bookingId: string; startAt: number; master: string }[] }) => post<{ bookings: BookingDto[] }>(`/visits/${v.id}/reschedule`, { parts: v.parts }).then((r) => r.bookings),
+    onSettled: () => {
       refreshBookings();
-      queryClient.invalidateQueries({ queryKey: keys.me });
-      // The slot is gone now: availability must be asked again.
-      queryClient.removeQueries({ queryKey: ["slots"] });
-      queryClient.removeQueries({ queryKey: ["availability"] });
+      forgetTimes();
     },
   });
 }
@@ -81,21 +111,37 @@ export function usePayOnsite() {
 
 // ---------- Cancel (D-CANCEL) ----------
 
+/** One booking, or with `whole` all that is left of the visit it belongs to. */
+export interface CancelWhat {
+  id: string;
+  whole: boolean;
+}
+const sendCancel = (v: CancelWhat) => post<{ late: boolean; refundMinor: number }>(`/${v.whole ? "visits" : "bookings"}/${v.id}/cancel`);
+const hideCancelled = (v: CancelWhat) =>
+  optimistic((list, tab) => {
+    if (tab !== "upcoming") return list;
+    const gone = v.whole ? visitOf(list, v.id) : [];
+    return gone.length > 0 ? list.filter((b) => !gone.includes(b)) : withoutBooking(list, v.id);
+  });
+
 export function useCancelBooking() {
   return useMutation({
-    mutationFn: (id: string) => post<{ booking: BookingDto; late: boolean; refundMinor: number }>(`/bookings/${id}/cancel`),
-    onMutate: (id) => ({ saved: optimistic((list, tab) => (tab === "upcoming" ? withoutBooking(list, id) : list)) }),
-    onError: (err, id, ctx) => {
+    mutationFn: sendCancel,
+    onMutate: (v) => ({ saved: hideCancelled(v) }),
+    onError: (err, v, ctx) => {
       rollback(ctx?.saved);
-      errorToast(err, () => retryCancel(id));
+      errorToast(err, () => retryCancel(v));
     },
-    onSettled: refreshBookings,
+    onSettled: () => {
+      refreshBookings();
+      forgetTimes();
+    },
   });
 }
 // A retry from a toast runs outside React: plain request with the same optimistic steps.
-function retryCancel(id: string): void {
-  const saved = optimistic((list, tab) => (tab === "upcoming" ? withoutBooking(list, id) : list));
-  post(`/bookings/${id}/cancel`)
+function retryCancel(v: CancelWhat): void {
+  const saved = hideCancelled(v);
+  sendCancel(v)
     .then(() => toast("success", text(getLang(), "t.cancelled")))
     .catch((err) => {
       rollback(saved);
@@ -115,8 +161,7 @@ export function useRescheduleBooking() {
     onError: (_err, _v, ctx) => rollback(ctx?.saved),
     onSettled: () => {
       refreshBookings();
-      queryClient.removeQueries({ queryKey: ["slots"] });
-      queryClient.removeQueries({ queryKey: ["availability"] });
+      forgetTimes();
     },
   });
 }

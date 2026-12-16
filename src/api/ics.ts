@@ -6,7 +6,7 @@ import { buildIcs, verifyIcsToken } from "../core/ics";
 import { dataSourceFor } from "../data/source";
 import { masterNameOf } from "../data/types";
 import { getDb } from "../db/client";
-import { bookingItemsFor, findBookingForIcs } from "../db/repos/bookings";
+import { bookingItemsFor, findBookingForIcs, visitBookings } from "../db/repos/bookings";
 import { getTenant } from "../db/repos/tenants";
 import type { Env } from "../env";
 import { clock } from "./context";
@@ -26,19 +26,26 @@ export async function icsHandler(c: Context<{ Bindings: Env }>): Promise<Respons
   if (!booking || NO_CALENDAR.has(booking.status)) return errorResponse("NOT_FOUND");
   const tenant = await getTenant(db, booking.tenantId);
   if (!tenant) return errorResponse("NOT_FOUND");
-  const [items, catalog] = await Promise.all([bookingItemsFor(db, tenant.id, [booking.id]), dataSourceFor(db, tenant, clock.now()).catalog(tenant)]);
-
-  const services = (items.get(booking.id) ?? []).map((i) => (lang === "en" ? i.nameEn : i.nameUk));
-  const master = masterNameOf(catalog, booking.masterId) || null;
-  const ics = buildIcs({
-    uid: booking.id,
-    startAt: booking.startAt,
-    endAt: booking.endAt,
-    stamp: clock.now(),
-    summary: `${services.join(", ")} — ${tenant.name}`,
-    location: localAddress(tenant, lang),
-    description: master,
-  });
+  const visit = (await visitBookings(db, tenant.id, booking)).filter((b) => !NO_CALENDAR.has(b.status));
+  const [items, catalog] = await Promise.all([
+    bookingItemsFor(
+      db,
+      tenant.id,
+      visit.map((b) => b.id),
+    ),
+    dataSourceFor(db, tenant, clock.now()).catalog(tenant),
+  ]);
+  const ics = buildIcs(
+    ...visit.map((b) => ({
+      uid: b.id,
+      startAt: b.startAt,
+      endAt: b.endAt,
+      stamp: clock.now(),
+      summary: `${(items.get(b.id) ?? []).map((i) => (lang === "en" ? i.nameEn : i.nameUk)).join(", ")} — ${tenant.name}`,
+      location: localAddress(tenant, lang),
+      description: masterNameOf(catalog, b.masterId) || null,
+    })),
+  );
   return new Response(ics, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",

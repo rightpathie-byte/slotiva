@@ -2,14 +2,12 @@
 // a prepayment), free-cancellation rule, MainButton that says what happens.
 // E1: SLOT_TAKEN → bottom sheet with 3 nearest free times + «Інша дата». E7: one idempotency key per visit
 // of this screen, so a double tap makes one booking. E9: the price the server fixed differs → toast.
-import { MapPin, UsersRound } from "lucide-react";
+import { UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SlotDto } from "../../../../shared/types";
-import { prepayAmount, resolvePaymentMode } from "../../../../src/core/pricing";
 import { utcToLocal } from "../../../../src/core/time";
-import { ApiError } from "../../api/client";
-import { errorToast, useCreateBooking } from "../../api/mutations";
-import { keys, queryClient, useMe, useMyBookings, useSalon } from "../../api/queries";
+import { useCreateBooking } from "../../api/mutations";
+import { queryClient, useMe, useMyBookings, useSalon } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
@@ -23,17 +21,24 @@ import { Screen, StepHeader } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { SlotChip } from "../../components/SlotChip";
 import { toast } from "../../components/Toast";
+import { BigRange } from "../../components/VisitParts";
 import { pickServices, servicesShort, shownMaster, totals } from "../../lib/booking";
 import { resetDraft, updateDraft, useDraft } from "../../lib/draft";
-import { dateLong, dateShort, duration, price, slotLabel, time, timeRange } from "../../lib/format";
+import { dateLong, duration, price, slotLabel, time } from "../../lib/format";
 import { back, forward } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
 import { useT } from "../../texts";
-import { DemoCard } from "./PayWait";
+import { paymentOf, PriceAndRules, refused } from "./confirmShared";
+import { VisitConfirm } from "./VisitConfirm";
 
-const HOUR_MS = 3_600_000;
-
+/** One master or several; decided once, so that clearing the draft after the booking changes nothing here. */
 export function Confirm() {
+  const draft = useDraft();
+  const [visit] = useState(() => draft.parts !== null);
+  return visit ? <VisitConfirm /> : <OneConfirm />;
+}
+
+function OneConfirm() {
   const t = useT();
   const lang = t.lang;
   const salon = useSalon();
@@ -83,15 +88,9 @@ export function Confirm() {
   const master = shownMaster(s, draft.services, draft.master);
   const name = draft.name ?? m.clientName ?? m.firstName;
 
-  // C-13: over the no-show threshold «pay on site» is not offered (T-PREPAY-REQUIRED).
-  const usual = resolvePaymentMode(picked, s.rules.paymentMode);
-  const mode = resolvePaymentMode(picked, s.rules.paymentMode, m.mustPrepay);
-  const prepay = prepayAmount(sum.priceMinor, mode, s.rules);
-  const forced = m.mustPrepay && usual === "onsite" && mode !== "onsite";
+  const { mode, prepay, forced } = paymentOf(s, m, picked, sum.priceMinor);
   const total = price(sum.priceMinor, lang);
   const cta = prepay === 0 ? t("s.confirm.cta", { time: time(startAt, tz, lang) }) : mode === "full" ? t("s.confirm.cta.full", { price: total }) : t("s.confirm.cta.prepay", { prepay: price(prepay, lang) });
-  const deadline = startAt - s.rules.cancelDeadlineH * HOUR_MS;
-  const range = timeRange(startAt, startAt + sum.minutes * 60_000, tz, lang);
 
   const submit = () => {
     if (create.isPending || !name.trim()) return;
@@ -108,21 +107,7 @@ export function Confirm() {
             if (payment) openLink(payment.pageUrl);
           } else forward(`/book/success/${booking.id}`, { replace: true });
         },
-        onError: (err) => {
-          if (!(err instanceof ApiError)) return errorToast(err);
-          haptic.error();
-          if (err.code === "SLOT_TAKEN") {
-            const alt = (err.details.alternatives as SlotDto[] | undefined) ?? [];
-            queryClient.removeQueries({ queryKey: ["slots"] });
-            queryClient.removeQueries({ queryKey: ["availability"] });
-            setTaken(alt);
-          } else if (err.code === "LIMIT_ACTIVE") toast("error", t("t.limit_active", { n: upcoming.data?.length ?? 3 }));
-          else if (err.code === "CLIENT_BLOCKED") toast("error", t("s.blocked"));
-          else if (err.code === "PREPAY_REQUIRED") {
-            toast("error", t("t.prepay_required"));
-            queryClient.invalidateQueries({ queryKey: keys.me });
-          } else errorToast(err, submit);
-        },
+        onError: (err) => refused(err, t, upcoming.data, (e) => setTaken((e.details.alternatives as SlotDto[] | undefined) ?? []), submit),
       },
     );
   };
@@ -134,7 +119,7 @@ export function Confirm() {
 
         <div className="relative rounded-lg bg-tint p-[18px]">
           <p className="t-body pr-12 font-semibold">{dateLong(startAt, tz, lang)}</p>
-          <p className={`tnum whitespace-nowrap ${range.length > 11 ? "text-[32px] font-bold leading-[48px] tracking-[-0.02em]" : "t-hero"}`}>{range}</p>
+          <BigRange startAt={startAt} endAt={startAt + sum.minutes * 60_000} tz={tz} />
           <RoundButton label={t("s.confirm.edit")} onClick={goBack} className="absolute right-3 top-3" />
         </div>
 
@@ -157,42 +142,7 @@ export function Confirm() {
           />
         </Card>
 
-        <Card className="divide-y divide-border px-4">
-          {s.address && <InfoRow className="py-3.5" left={<IconTile icon={MapPin} />} label={t("s.confirm.where")} value={s.address[lang]} />}
-          {prepay === 0 ? (
-            <div className="flex items-center justify-between gap-3 py-3">
-              <span className="flex flex-col">
-                <span className="t-body font-semibold">{t("s.confirm.price")}</span>
-                <span className="t-footnote text-text-muted">{t("s.confirm.onsite")}</span>
-              </span>
-              <span className="t-title tnum whitespace-nowrap">{total}</span>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1.5 py-3.5">
-              <p className="flex items-center justify-between gap-3">
-                <span className="t-body font-bold">{t("s.confirm.now")}</span>
-                <span className="t-title tnum">{price(prepay, lang)}</span>
-              </p>
-              {prepay < sum.priceMinor && (
-                <p className="t-body flex justify-between gap-3 text-text-muted">
-                  {t("s.confirm.rest")}
-                  <span className="tnum">{price(sum.priceMinor - prepay, lang)}</span>
-                </p>
-              )}
-              <p className="t-body flex justify-between gap-3">
-                {t("s.confirm.price")}
-                <span className="tnum font-bold">{total}</span>
-              </p>
-            </div>
-          )}
-        </Card>
-
-        {forced && <p className="t-footnote rounded-lg bg-wait-bg px-4 py-3 text-wait-text">{t("t.prepay_required")}</p>}
-        {prepay > 0 && <DemoCard />}
-        <p className="t-footnote px-2 text-text-muted">
-          {/* A visit so soon that the deadline has passed already: never promise a time in the past. */}
-          {deadline > Date.now() ? t("s.confirm.rule", { deadline_date: dateShort(deadline, tz, lang), deadline_time: time(deadline, tz, lang) }) : t("s.confirm.rule.late", { N: s.rules.cancelDeadlineH })}
-        </p>
+        <PriceAndRules s={s} total={sum.priceMinor} prepay={prepay} forced={forced} firstAt={startAt} />
       </div>
 
       {/* The native button lies over a sheet: no two big buttons at once. */}

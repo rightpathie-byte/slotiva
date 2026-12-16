@@ -11,16 +11,18 @@ import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { toast } from "../../components/Toast";
 import { jump } from "../../lib/nav";
+import { visitOf } from "../../lib/visit";
 import { getLang, text } from "../../texts";
 import { startRebook, startReschedule } from "./MyBookings";
 
-async function findBooking(id: string): Promise<BookingDto | undefined> {
+/** The booking and, when it is part of a visit to several masters, the rest of that visit. */
+async function findVisit(id: string): Promise<BookingDto[]> {
   for (const tab of ["upcoming", "past"] as const) {
     const list = await queryClient.fetchQuery({ queryKey: keys.my(tab), queryFn: () => get<{ bookings: BookingDto[] }>(`/bookings/my?tab=${tab}`).then((r) => r.bookings) });
-    const hit = list.find((b) => b.id === id);
-    if (hit) return hit;
+    const hit = visitOf(list, id);
+    if (hit.length > 0) return hit;
   }
-  return undefined;
+  return [];
 }
 
 export function Go() {
@@ -36,8 +38,9 @@ export function Go() {
     if (!m) return jump("/");
     const [, kind, id] = m as unknown as [string, "rebook" | "resch" | "bk", string];
     if (kind === "bk") return jump("/my");
-    findBooking(id)
-      .then((b) => {
+    findVisit(id)
+      .then((visit) => {
+        const b = visit[0];
         if (!b) {
           // The demo text explains a refreshed sandbox; in production the list itself is the answer.
           if (!demo) return jump("/my");
@@ -46,8 +49,8 @@ export function Go() {
         }
         // Replace this transit screen in history: «Назад» must not land here again.
         history.replaceState(null, "", "#/");
-        if (kind === "rebook") startRebook(b, s);
-        else if (b.startAt > Date.now()) startReschedule(b, s);
+        if (kind === "rebook") startRebook(visit, s);
+        else if (b.startAt > Date.now()) startReschedule(visit, s);
         else jump("/my");
       })
       .catch((err) => {

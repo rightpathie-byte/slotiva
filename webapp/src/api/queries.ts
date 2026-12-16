@@ -1,6 +1,6 @@
 // TanStack Query hooks over the client API (06-architecture §7.2).
 import { QueryClient, useQuery } from "@tanstack/react-query";
-import type { AvailabilityDayDto, BookingDto, DaySlotsDto, MeDto, PaymentStateDto, SalonDto } from "../../../shared/types";
+import type { AvailabilityDayDto, BookingDto, DaySlotsDto, MeDto, PaymentStateDto, PlanDto, SalonDto } from "../../../shared/types";
 import { pickTips, tipDays, type Tip } from "../lib/tips";
 import { ApiError, get } from "./client";
 
@@ -73,6 +73,12 @@ export function useDaySlots(services: string[], master: string, date: string | n
     queryFn: () => get<DaySlotsDto>(`/slots?${qs({ services: s, master, date: date ?? "" })}`),
     enabled: services.length > 0 && !!date,
   });
+}
+
+/** Timetables for a visit to several masters: for these services, or for a visit to be moved. */
+export function usePlans(of: { services: string } | { visit: string }) {
+  const q = qs(of as Record<string, string>);
+  return useQuery({ queryKey: ["plans", q], queryFn: () => get<{ plans: PlanDto[] }>(`/plans?${q}`).then((r) => r.plans) });
 }
 
 /** «Найраніше», «Після обіду», «У вихідний» for the services and master. Null while loading. */

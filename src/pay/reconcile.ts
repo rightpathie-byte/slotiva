@@ -9,17 +9,20 @@ import { mustPrepay } from "../core/rules";
 import { MINUTE_MS } from "../core/time";
 import { dataSourceFor } from "../data/source";
 import type { Db } from "../db/client";
-import { getBooking } from "../db/repos/bookings";
+import { splitPrepay } from "../core/pricing";
+import { getBooking, visitBookings, type VisitRef } from "../db/repos/bookings";
 import { getClient } from "../db/repos/clients";
 import {
   applySuccess,
   claimCheck,
   expirePayments,
   expireUnpaid,
+  finishRefund,
   getPayment,
   movePayment,
   PAYABLE,
   paymentsOf,
+  refundSum,
   retakeRefund,
   setRefund,
 } from "../db/repos/payments";
@@ -42,8 +45,8 @@ export function payDeps(env: Env, db: Db, now: number): PayDeps {
   return { env, db, now, provider: paymentProvider(env) };
 }
 
-/** Refund calls without an answer before a person has to do it. */
-const MAX_REFUND_TRIES = 5;
+/** Refund calls of one payment (repeats without an answer, services cancelled one by one) before a person has to do it. */
+const MAX_REFUND_TRIES = 8;
 /** The hold is over but the provider does not answer: wait this long, then release the booking anyway. */
 const EXPIRE_PATIENCE_MS = 5 * MINUTE_MS;
 
@@ -64,7 +67,7 @@ export async function applyPaymentState(deps: PayDeps, payment: Payment, state: 
   if (!booking || !tenant) return []; // the demo sandbox is gone
 
   if (d.do === "refunded") {
-    await movePayment(db, payment.tenantId, payment, { status: "success", refundedMinor: d.refundedMinor, ...at }, now);
+    await movePayment(db, payment.tenantId, payment, { status: "success", ...(refundOpen(payment) ? {} : { refundedMinor: d.refundedMinor }), ...at }, now);
     return refundNews(deps, payment, state);
   }
 
@@ -76,12 +79,18 @@ export async function applyPaymentState(deps: PayDeps, payment: Payment, state: 
 
   if (d.to === "success") {
     const settings = parseSettings(tenant.settings);
-    const moved = await applySuccess(db, payment.tenantId, payment, booking, {
+    const rows = await visitBookings(db, payment.tenantId, booking);
+    const shares = splitPrepay(payment.amountMinor, rows.map((b) => b.totalMinor));
+    const visit = rows.map((b, i) => ({
+      booking: b,
+      prepayMinor: rows.length === 1 ? payment.amountMinor : (shares[i] ?? 0),
+      jobs: planBookingJobs({ startAt: b.startAt, endAt: b.endAt, now, reviewDelayH: settings.reviewDelayH, holdUntil: null }),
+    }));
+    const moved = await applySuccess(db, payment.tenantId, payment, visit, {
       now,
       providerModifiedAt: state.modifiedAt,
       bufferMin: settings.bufferMin,
       confirmAs: settings.manualApproval ? "pending_approval" : "confirmed",
-      jobs: planBookingJobs({ startAt: booking.startAt, endAt: booking.endAt, now, reviewDelayH: settings.reviewDelayH, holdUntil: null }),
     });
     if (!moved) return []; // a parallel webhook or poll did it
     return afterSuccess(deps, tenant, payment);
@@ -89,7 +98,7 @@ export async function applyPaymentState(deps: PayDeps, payment: Payment, state: 
 
   if (d.to === "reversed") {
     const moved = await movePayment(db, payment.tenantId, payment, { status: "reversed", refundedMinor: payment.amountMinor, refundStatus: "done", ...at }, now);
-    if (moved) await queueSheetSync({ env: deps.env, db, tenant, now }, [booking.id]);
+    if (moved) await syncVisit(deps, tenant, booking);
     return [];
   }
 
@@ -111,24 +120,31 @@ export function mayPayOnsite(booking: Booking, lastPayment: PaymentStatus | unde
   return held && booking.paymentMode === "deposit" && lastPayment === "failure" && !mustPrepay(client, parseSettings(tenant.settings).prepayThreshold);
 }
 
+/** The spreadsheet rows of every booking of the visit. */
+async function syncVisit(deps: PayDeps, tenant: Tenant, b: Booking): Promise<void> {
+  const ids = (await visitBookings(deps.db, tenant.id, b)).map((x) => x.id);
+  await queueSheetSync({ env: deps.env, db: deps.db, tenant, now: deps.now }, ids);
+}
+
 async function afterSuccess(deps: PayDeps, tenant: Tenant, before: Payment): Promise<NotifyEvent[]> {
-  const { db, now } = deps;
+  const { db } = deps;
   const [booking, payment] = await Promise.all([getBooking(db, tenant.id, before.bookingId), getPayment(db, tenant.id, before.id)]);
   if (!booking || !payment) return [];
-  await queueSheetSync({ env: deps.env, db, tenant, now }, [booking.id]);
+  await syncVisit(deps, tenant, booking);
   if (payment.refundStatus !== "requested") return [{ kind: "paid", booking, amountMinor: payment.amountMinor }];
   // The money confirmed nothing: back it goes.
   return [{ kind: "paidTooLate", booking, amountMinor: payment.amountMinor }, ...(await sendRefund(deps, payment))];
 }
 
+const refundOpen = (p: Payment) => p.refundStatus === "processing" || p.refundStatus === "requested";
+
 /** Our refund, as the provider sees it now. */
 async function refundNews(deps: PayDeps, payment: Payment, state: ProviderState): Promise<NotifyEvent[]> {
-  if (payment.refundStatus !== "processing" && payment.refundStatus !== "requested") return [];
+  if (!refundOpen(payment)) return [];
   const ours = state.refunds.find((r) => r.extRef === payment.refundExtRef);
-  if (state.status === "reversed" || ours?.status === "success" || (state.status === "success" && state.finalAmountMinor === 0)) {
-    await setRefund(deps.db, payment.tenantId, payment, { refundStatus: "done", refundedMinor: payment.amountMinor }, deps.now);
-    return [];
-  }
+  const gone = state.status === "reversed" ? payment.amountMinor : payment.amountMinor - state.finalAmountMinor;
+  const total = payment.refundedMinor + refundSum(payment);
+  if (state.status === "reversed" || ours?.status === "success" || (state.status === "success" && gone >= total)) return refundDone(deps, payment, Math.max(total, gone));
   if (ours?.status === "failure") return refundFailed(deps, payment);
   return [];
 }
@@ -170,7 +186,7 @@ export async function expireBooking(deps: PayDeps, booking: Booking): Promise<No
   const { db, now } = deps;
   if (booking.status !== "pending_payment" || (booking.holdUntil ?? 0) > now) return [];
   const tenantId = booking.tenantId;
-  const open = (await paymentsOf(db, tenantId, booking.id)).filter((p) => PAYABLE.includes(p.status));
+  const open = (await paymentsOf(db, tenantId, booking)).filter((p) => PAYABLE.includes(p.status));
   const events: NotifyEvent[] = [];
   for (const p of open) {
     const news = await checkPayment(deps, p);
@@ -178,21 +194,21 @@ export async function expireBooking(deps: PayDeps, booking: Booking): Promise<No
     // A failed try is no news any more: the time is up anyway.
     events.push(...(news ?? []).filter((e) => e.kind !== "payFailed"));
   }
-  const left = open.length > 0 ? (await paymentsOf(db, tenantId, booking.id)).filter((p) => PAYABLE.includes(p.status)) : [];
+  const left = open.length > 0 ? (await paymentsOf(db, tenantId, booking)).filter((p) => PAYABLE.includes(p.status)) : [];
   // Released first, so that a parallel run or poll stops here; then the bank page is closed. Paid just now → nothing to release.
-  if (!(await expireUnpaid(db, tenantId, booking.id, now))) return events;
+  if (!(await expireUnpaid(db, tenantId, booking, now))) return events;
   await closeInvoices(deps, tenantId, left);
   const [fresh, tenant] = await Promise.all([getBooking(db, tenantId, booking.id), getTenant(db, tenantId)]);
   if (!fresh || !tenant) return events;
-  await queueSheetSync({ env: deps.env, db, tenant, now }, [booking.id]);
+  await syncVisit(deps, tenant, booking);
   return [...events, { kind: "payExpired", booking: fresh }];
 }
 
 // ---------- refunds (§8) ----------
 
 /** After any cancellation: closes unpaid invoices, sends the refund the cancel batch asked for. */
-export async function settleCancelled(deps: PayDeps, tenantId: string, bookingId: string): Promise<NotifyEvent[]> {
-  const list = await paymentsOf(deps.db, tenantId, bookingId);
+export async function settleCancelled(deps: PayDeps, tenantId: string, b: VisitRef): Promise<NotifyEvent[]> {
+  const list = await paymentsOf(deps.db, tenantId, b);
   if (list.length === 0) return [];
   await closeInvoices(deps, tenantId, list);
   const events: NotifyEvent[] = [];
@@ -204,9 +220,10 @@ export async function settleCancelled(deps: PayDeps, tenantId: string, bookingId
 async function sendRefund(deps: PayDeps, payment: Payment): Promise<NotifyEvent[]> {
   if (!deps.provider || !payment.providerInvoiceId || !payment.refundExtRef) return refundFailed(deps, payment);
   try {
-    const { status } = await deps.provider.refund(payment.providerInvoiceId, payment.amountMinor, payment.refundExtRef);
+    const { status } = await deps.provider.refund(payment.providerInvoiceId, refundSum(payment), payment.refundExtRef);
     if (status === "failure") return refundFailed(deps, payment);
-    await setRefund(deps.db, payment.tenantId, payment, status === "success" ? { refundStatus: "done", refundedMinor: payment.amountMinor } : { refundStatus: "processing" }, deps.now);
+    if (status === "success") return refundDone(deps, payment, payment.refundedMinor + refundSum(payment));
+    await setRefund(deps.db, payment.tenantId, payment, "processing", deps.now);
     return [];
   } catch (e) {
     if (!(e instanceof ProviderError)) throw e;
@@ -215,10 +232,18 @@ async function sendRefund(deps: PayDeps, payment: Payment): Promise<NotifyEvent[
   }
 }
 
+/** The money has arrived; if another service of the visit was cancelled meanwhile, its share follows now. */
+async function refundDone(deps: PayDeps, payment: Payment, refundedMinor: number): Promise<NotifyEvent[]> {
+  const next = await finishRefund(deps.db, payment.tenantId, payment, Math.min(refundedMinor, payment.amountMinor), deps.now);
+  return next?.refundStatus === "requested" ? sendRefund(deps, next) : [];
+}
+
 async function refundFailed(deps: PayDeps, payment: Payment): Promise<NotifyEvent[]> {
-  if (!(await setRefund(deps.db, payment.tenantId, payment, { refundStatus: "failed" }, deps.now))) return [];
-  const booking = await getBooking(deps.db, payment.tenantId, payment.bookingId);
-  return booking ? [{ kind: "refundFailed", booking, amountMinor: payment.amountMinor }] : [];
+  if (!(await setRefund(deps.db, payment.tenantId, payment, "failed", deps.now))) return [];
+  const [booking, fresh] = await Promise.all([getBooking(deps.db, payment.tenantId, payment.bookingId), getPayment(deps.db, payment.tenantId, payment.id)]);
+  // All that is still owed: a person does it now, in one go.
+  const owed = fresh ? Math.max(refundSum(fresh), fresh.refundDueMinor - fresh.refundedMinor) : refundSum(payment);
+  return booking ? [{ kind: "refundFailed", booking, amountMinor: owed }] : [];
 }
 
 /** Cron: where is our refund? A request that never reached the provider is sent again — after asking, never blindly. */
@@ -234,7 +259,7 @@ export async function checkRefund(deps: PayDeps, payment: Payment): Promise<Noti
     return [];
   }
   const events = await applyPaymentState(deps, payment, state);
-  const known = state.status === "reversed" || state.finalAmountMinor < payment.amountMinor || state.refunds.some((r) => r.extRef === payment.refundExtRef);
+  const known = state.status === "reversed" || state.finalAmountMinor < payment.amountMinor - payment.refundedMinor || state.refunds.some((r) => r.extRef === payment.refundExtRef);
   if (payment.refundStatus !== "requested" || known) return events;
   const n = Number(/_(\d+)$/.exec(payment.refundExtRef ?? "")?.[1] ?? 1) + 1;
   if (n > MAX_REFUND_TRIES) return refundFailed(deps, payment);

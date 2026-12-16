@@ -12,9 +12,9 @@ const MAX_CHECKS = 5;
 /** The dearest outcome of one payment (confirmed, with messages to the client, admin and master): measured in tests. */
 export const PAYMENT_COST = 24;
 
-/** Telegram messages are not counted one by one: at most 4 per event. */
+/** Telegram messages are not counted one by one: at most 4 per event, 6 for a visit to several masters. */
 async function announce(deps: PayDeps, counter: Counter, tenantId: string, events: readonly NotifyEvent[]): Promise<void> {
-  counter.n += events.length * 4;
+  counter.n += events.reduce((n, e) => n + (e.booking.groupId ? 6 : 4), 0);
   await tell(deps, tenantId, events);
 }
 

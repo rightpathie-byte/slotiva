@@ -49,6 +49,7 @@ export const en: Record<TextKey, string> = {
   "msg.booked.calendar": "🗓 Add to calendar",
   "msg.cancelled.text": "Hope to see you another time.",
   "msg.cancelled.refund": "Your <b>{prepay}</b> deposit will be refunded within minutes.",
+  "msg.cancelled.refund.part": "The deposit was for the whole visit. This service's share, <b>{prepay}</b>, will be refunded within minutes; <b>{rest}</b> stays for the other services.",
   "msg.cancelled.again": "Book again",
   "msg.salon-cancel.title": "Unfortunately, the salon cancelled your booking",
   "msg.salon-cancel.refund": "Your <b>{prepay}</b> deposit will be refunded.",
@@ -124,6 +125,7 @@ export const en: Record<TextKey, string> = {
 
   "msg.adm.demo": "<i>Demo: this is what the admin receives.</i>",
   "msg.m.demo": "<i>Demo: this is what the pro receives.</i>",
+  "msg.m.demo.name": "<i>Demo: this is what {master} receives.</i>",
   "msg.adm.open": "Open",
   "msg.adm.new": "🆕 New booking: {client}",
   "msg.adm.pending": "🕓 Booking awaiting approval: {client}",

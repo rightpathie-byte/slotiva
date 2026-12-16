@@ -134,7 +134,29 @@ describe("NT-04: demo — the visitor gets the admin and master messages with a 
     expect(texts).toHaveLength(3);
     expect(texts[0]).toContain("✅ Ви записані в ");
     expect(texts[1]).toMatch(/^🆕 Новий запис: [^]+\n\nДемо: так отримає адміністратор\.$/);
-    expect(texts[2]).toMatch(/^🆕 До вас записалися: [^]+\n\nДемо: так отримає майстер\.$/);
+    expect(texts[2]).toMatch(/^🆕 До вас записалися: [^]+\n\nДемо: так отримає майстер Оксана Коваль\.$/);
+  });
+});
+
+describe("NT-07: demo — a visit to several masters", () => {
+  it("the visitor sees what each of the three masters gets, only their own part; no wrong «Мій день» button", async () => {
+    const demo = createTestApi();
+    const VISITOR = { id: 402, first_name: "Віка", language_code: "uk" };
+    const me = demo.as(VISITOR);
+    expect((await me("GET", "/api/me")).status).toBe(200);
+    const body = (await me("GET", "/api/salon")).body;
+    const salon = body.salon ?? body;
+    const id = (uk: string) => salon.services.find((s: { name: { uk: string } }) => s.name.uk.startsWith(uk)).id as string;
+    const plans = await me("GET", `/api/plans?services=${["Манікюр класичний", "Корекція", "Жіноча"].map((x) => encodeURIComponent(id(x))).join(",")}`);
+    const parts = plans.body.plans[0].parts as { services: string[]; masterId: string; startAt: number }[];
+    defaultTelegram().calls.length = 0;
+    const r = await me("POST", "/api/visits", { parts: parts.map((p) => ({ services: p.services, master: p.masterId, startAt: p.startAt })), name: "Віка", payOnSite: true, idempotencyKey: "nt-07-key" });
+    expect(r.status).toBe(201);
+    const nameOf = (mid: string) => salon.masters.find((m: { id: string }) => m.id === mid).name as string;
+    const own = parts.filter((p) => p.masterId.endsWith(":oksana")).length;
+    const masters = to(VISITOR.id).filter((m) => m.text.startsWith("🆕 До вас"));
+    expect(masters.map((m) => /майстер (.+)\.$/.exec(m.text)?.[1]).sort()).toEqual(parts.map((p) => nameOf(p.masterId)).sort());
+    expect(defaultTelegram().calls.filter((c) => JSON.stringify(c).includes("До вас") && JSON.stringify(c).includes("inline_keyboard"))).toHaveLength(own);
   });
 });
 

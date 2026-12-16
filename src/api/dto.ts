@@ -18,6 +18,7 @@ export async function icsUrl(env: Pick<Env, "LINK_SECRET" | "PUBLIC_URL">, booki
 export function bookingDto(b: Booking, items: readonly BookingItem[], catalog: Catalog, extra: { reviewed: boolean; icsUrl: string | null }): BookingDto {
   return {
     id: b.id,
+    groupId: b.groupId,
     status: b.status,
     masterId: b.masterId,
     masterName: masterNameOf(catalog, b.masterId),

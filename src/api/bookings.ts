@@ -2,7 +2,7 @@
 // Double booking is prevented ONLY by the conditional insert/update in the repository batch (06-architecture §9.3);
 // the checks here (hours, synthetics, limits) just give the right error code early.
 import type { z } from "zod";
-import type { createBookingSchema, PaymentMode, rescheduleSchema, reviewSchema } from "../../shared/types";
+import type { createBookingSchema, PaymentMode, rescheduleSchema, reviewSchema, ServicePaymentMode } from "../../shared/types";
 import { planBookingJobs } from "../core/jobs";
 import { newId } from "../core/ids";
 import { prepayAmount, resolvePaymentMode, totals } from "../core/pricing";
@@ -17,6 +17,7 @@ import {
   findBookingByIdempotencyKey,
   getBooking,
   rescheduleBooking,
+  visitBookings,
   type NewBookingItem,
 } from "../db/repos/bookings";
 import { ensureClientForTg, findClientByTg, setClientName } from "../db/repos/clients";
@@ -57,7 +58,7 @@ async function loadDay(ctx: ApiCtx, req: SlotRequest, startAt: number): Promise<
 }
 
 /** What acting on one's own booking needs — the bot has no initData or roles. */
-type OwnCtx = Pick<ApiCtx, "db" | "tenant" | "user" | "now">;
+export type OwnCtx = Pick<ApiCtx, "db" | "tenant" | "user" | "now">;
 
 /** The client's own booking, or 404 (also for another client's or another sandbox's id: AC-05). */
 export async function ownBooking(ctx: OwnCtx, bookingId: string): Promise<{ booking: Booking; client: Client }> {
@@ -72,32 +73,46 @@ function isActive(b: Booking, now: number): boolean {
 
 export type CreateInput = z.infer<typeof createBookingSchema>;
 
+/** E7: the same key again → the booking made the first time, before any other check. */
+export async function repeated(ctx: ApiCtx, idempotencyKey: string): Promise<{ booking: Booking | null; client: Client | null }> {
+  const [booking, client] = await Promise.all([findBookingByIdempotencyKey(ctx.db, ctx.tenant.id, idempotencyKey), findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId)]);
+  if (booking && booking.clientId !== client?.id) fail("VALIDATION", { fields: ["idempotencyKey"] });
+  return { booking, client };
+}
+
+/** The sender as a client of this salon, under the name typed on S-CONFIRM. */
+export async function bookingClient(ctx: ApiCtx, known: Client | null, name: string): Promise<Client> {
+  const { db, tenant, now } = ctx;
+  const client = known ?? (await ensureClientForTg(db, tenant.id, { tgId: ctx.user.tgId, name, phone: ctx.user.phone, now }));
+  if (client.name === name) return client;
+  await setClientName(db, tenant.id, client.id, name);
+  return { ...client, name };
+}
+
+/**
+ * How the visit is paid, or the reason why this client may not book. Over the no-show threshold "pay on site" is
+ * refused (RU-03); the client confirms prepayment by sending payOnSite: false, which turns onsite into deposit.
+ */
+export async function checkLimits(ctx: ApiCtx, client: Client, services: readonly { paymentMode: ServicePaymentMode }[], payOnSite?: boolean): Promise<PaymentMode> {
+  const { db, tenant, settings, now } = ctx;
+  const forcePrepay = payOnSite === false && mustPrepay(client, settings.prepayThreshold);
+  const paymentMode = resolvePaymentMode(services, settings.payment.mode, forcePrepay);
+  const activeCount = await activeBookingCount(db, tenant.id, client.id, now);
+  const denied = checkCanBook({ client, activeCount, settings, paymentMode, byAdmin: false });
+  if (denied) fail(denied);
+  return paymentMode;
+}
+
 export async function createClientBooking(ctx: ApiCtx, input: CreateInput): Promise<{ booking: Booking; created: boolean }> {
   const { db, tenant, settings, now } = ctx;
-
-  // E7: the same key again → the booking made the first time, before any other check.
-  const [previous, known] = await Promise.all([findBookingByIdempotencyKey(db, tenant.id, input.idempotencyKey), findClientByTg(db, tenant.id, ctx.user.tgId)]);
-  if (previous) {
-    if (known && previous.clientId === known.id) return { booking: previous, created: false };
-    fail("VALIDATION", { fields: ["idempotencyKey"] });
-  }
-
-  let client = known ?? (await ensureClientForTg(db, tenant.id, { tgId: ctx.user.tgId, name: input.name, phone: ctx.user.phone, now }));
-  if (client.name !== input.name) {
-    await setClientName(db, tenant.id, client.id, input.name);
-    client = { ...client, name: input.name };
-  }
+  const seen = await repeated(ctx, input.idempotencyKey);
+  if (seen.booking) return { booking: seen.booking, created: false };
+  const client = await bookingClient(ctx, seen.client, input.name);
 
   const catalog = await ctx.source.catalog(tenant);
   const req = slotRequest(catalog, input.services, input.master);
 
-  // Payment mode. Over the no-show threshold "pay on site" is refused (RU-03); the client confirms prepayment
-  // by sending payOnSite: false, which turns onsite into deposit.
-  const forcePrepay = input.payOnSite === false && mustPrepay(client, settings.prepayThreshold);
-  const paymentMode: PaymentMode = resolvePaymentMode(req.services, settings.payment.mode, forcePrepay);
-  const activeCount = await activeBookingCount(db, tenant.id, client.id, now);
-  const denied = checkCanBook({ client, activeCount, settings, paymentMode, byAdmin: false });
-  if (denied) fail(denied);
+  const paymentMode = await checkLimits(ctx, client, req.services, input.payOnSite);
 
   const load = await loadDay(ctx, req, input.startAt);
   const candidates = candidatesAt(ctx, req, load, input.startAt);
@@ -173,6 +188,9 @@ export async function rescheduleClientBooking(ctx: ApiCtx, bookingId: string, in
   if (candidates.length === 0) return slotTaken(ctx, req, input.startAt);
 
   const endAt = input.startAt + durationMin * MINUTE_MS;
+  // Part of a visit to several masters: the client cannot be with two of them at once.
+  const others = (await visitBookings(db, tenant.id, booking)).filter((b) => b.id !== booking.id && occupiesTime(b.status, b.holdUntil, now));
+  if (others.some((b) => b.startAt < endAt && b.endAt > input.startAt)) return slotTaken(ctx, req, input.startAt);
   // New reminders for the new time; the payment hold (if any) is not moved.
   const jobs = planBookingJobs({ startAt: input.startAt, endAt, now, reviewDelayH: settings.reviewDelayH, holdUntil: null });
   for (const masterId of candidates) {
@@ -206,7 +224,7 @@ export async function cancelClientBooking(
     by: "client",
     now,
     cancelDeadlineAt: booking.cancelDeadlineAt,
-    paidMinor: await paidMinorOf(db, tenant.id, booking.id),
+    paidMinor: await paidMinorOf(db, tenant.id, booking),
     unpaid: booking.status === "pending_payment",
   });
   const ok = await cancelBooking(db, tenant.id, booking, outcome, now);

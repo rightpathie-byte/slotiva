@@ -2,7 +2,7 @@
 import { InlineKeyboard, type Bot } from "grammy";
 import { ApiError } from "../../api/errors";
 import { dataSourceFor } from "../../data/source";
-import { getBooking } from "../../db/repos/bookings";
+import { getBooking, visitBookings } from "../../db/repos/bookings";
 import { getClient } from "../../db/repos/clients";
 import { payOnsite } from "../../pay/invoice";
 import { payDeps } from "../../pay/reconcile";
@@ -21,7 +21,11 @@ export function registerPayments(bot: Bot<BotContext>): void {
       if (!booking || !client || client.tgId !== user.tgId) throw new ApiError("NOT_FOUND");
       const fresh = await payOnsite(payDeps(deps.env, deps.db, deps.now), tenant, booking, client);
       await ctx.answerCallbackQuery();
-      await queueSheetSync({ ...deps, tenant }, [fresh.id]);
+      const visit = await visitBookings(deps.db, tenant.id, fresh);
+      await queueSheetSync(
+        { ...deps, tenant },
+        visit.map((b) => b.id),
+      );
       await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant, deps.now) }, { kind: "created", booking: fresh }, { tgId: user.tgId, as: "client" });
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;

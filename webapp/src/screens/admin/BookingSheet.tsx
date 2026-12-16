@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 import type { AdminBookingCardDto, AdminMasterDto } from "../../../../shared/types";
 import { MINUTE_MS, utcToLocal } from "../../../../src/core/time";
 import { ApiError } from "../../api/client";
-import { useAdminCard, useBookingAction, useRemindNow, type BookingAction } from "../../api/admin";
+import { useAdminCard, useBookingAction, usePreloadCards, useRemindNow, type BookingAction } from "../../api/admin";
 import { useMe } from "../../api/queries";
+import { Avatar } from "../../components/Avatar";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
@@ -18,6 +19,7 @@ import { Skeleton } from "../../components/Skeleton";
 import { SlotChip } from "../../components/SlotChip";
 import { StatusBadge } from "../../components/StatusBadge";
 import { SummaryRow } from "../../components/SummaryRow";
+import { VisitCarousel } from "../../components/VisitCarousel";
 import { dateShort, dayWord, price, time, timeRange } from "../../lib/format";
 import { forward } from "../../lib/nav";
 import { holdsTime } from "../../lib/schedule";
@@ -65,10 +67,15 @@ interface Props {
 export function BookingSheet({ id, masters, tz, onClose }: Props) {
   // The last card stays while the sheet slides away.
   const [shown, setShown] = useState<string | null>(id);
+  /** Another booking of the same visit: the slide in view. */
+  const [other, setOther] = useState<string | null>(null);
   useEffect(() => {
-    if (id) setShown(id);
+    if (id) {
+      setShown(id);
+      setOther(null);
+    }
   }, [id]);
-  const card = useAdminCard(id ?? shown);
+  const card = useAdminCard(other ?? id ?? shown);
   const t = useT();
   const missing = card.error instanceof ApiError && card.error.code === "NOT_FOUND";
   return (
@@ -78,7 +85,7 @@ export function BookingSheet({ id, masters, tz, onClose }: Props) {
       ) : card.error ? (
         <ScreenError error={card.error} onRetry={() => card.refetch()} />
       ) : card.data ? (
-        <CardBody key={card.data.booking.id} card={card.data} masters={masters} tz={tz} onClose={onClose} />
+        <CardBody key={card.data.booking.id} card={card.data} masters={masters} tz={tz} onClose={onClose} onOpen={setOther} />
       ) : (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-7 w-2/3" />
@@ -90,7 +97,7 @@ export function BookingSheet({ id, masters, tz, onClose }: Props) {
   );
 }
 
-function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; masters: AdminMasterDto[]; tz: string; onClose: () => void }) {
+function CardBody({ card, masters, tz, onClose, onOpen }: { card: AdminBookingCardDto; masters: AdminMasterDto[]; tz: string; onClose: () => void; onOpen: (id: string) => void }) {
   const t = useT();
   const lang = t.lang;
   const now = useNow();
@@ -100,23 +107,33 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
   const [date, setDate] = useState(() => utcToLocal(Math.max(b.startAt, Date.now()), tz).date);
   const [startAt, setStartAt] = useState<number | null>(null);
 
+  usePreloadCards(card.visit.map((v) => v.id));
   const nameOf = (mid: string) => masters.find((m) => m.id === mid)?.name ?? "";
   const action = useBookingAction("admin", { tz, master: nameOf(masterId) });
   const remind = useRemindNow();
   const demo = useMe().data?.mode === "demo";
   const busy = action.isPending ? action.variables?.action : null;
-  const run = (a: BookingAction, extra: { startAt?: number; master?: string } = {}, close = false) =>
+  const run = (a: BookingAction, extra: { startAt?: number; master?: string; scope?: "one" | "visit" } = {}, close = false) =>
     action.mutate({ id: b.id, action: a, version: b.version, ...extra }, { onSuccess: close ? onClose : undefined });
 
   const when = { date: dateShort(b.startAt, tz, lang), time: time(b.startAt, tz, lang) };
+
+  // The client's other masters of the same visit (decision 113) that can still be cancelled together with this one.
+  const ahead = card.visit.filter((v) => v.startAt > now && holdsTime(v));
 
   if (mode === "cancel") {
     return (
       <div className="flex flex-col gap-4">
         <p className="t-body px-2">{t(b.source === "phone" ? "d.adm_cancel.phone" : b.prepayMinor > 0 && (b.status === "confirmed" || b.status === "pending_approval") ? "d.adm_cancel.refund" : "d.adm_cancel", { client: b.clientName, ...when })}</p>
-        <Button size="lg" variant="danger" block loading={busy === "cancel"} onClick={() => run("cancel", {}, true)}>
-          {t("d.cancel.cta")}
+        <Button size="lg" variant="danger" block loading={busy === "cancel" && action.variables?.scope !== "visit"} disabled={action.isPending} onClick={() => run("cancel", {}, true)}>
+          {t(ahead.length > 0 && b.status === "confirmed" ? "d.adm_cancel.one" : "d.cancel.cta")}
         </Button>
+        {/* An unpaid visit is one invoice: the server cancels all of it anyway. */}
+        {ahead.length > 0 && b.status === "confirmed" && (
+          <Button size="lg" variant="danger" block loading={busy === "cancel" && action.variables?.scope === "visit"} disabled={action.isPending} onClick={() => run("cancel", { scope: "visit" }, true)}>
+            {t("d.adm_cancel.all")}
+          </Button>
+        )}
         <Button size="lg" variant="soft" block onClick={() => setMode("main")}>
           {t("d.cancel.keep")}
         </Button>
@@ -184,8 +201,32 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
   const started = b.startAt <= now;
   const going = started && b.endAt > now && b.status === "confirmed";
   const future = !started && holdsTime(b);
-  const total = price(b.totalMinor, lang);
-  const payment = b.prepayMinor <= 0 ? t("adm.b.pay_onsite", { total }) : b.prepayMinor >= b.totalMinor ? t("adm.b.pay_full", { total }) : t("adm.b.pay_prepay", { total, prepay: price(b.prepayMinor, lang) });
+  const paymentOf = (v: { totalMinor: number; prepayMinor: number }) => {
+    const total = price(v.totalMinor, lang);
+    return v.prepayMinor <= 0 ? t("adm.b.pay_onsite", { total }) : v.prepayMinor >= v.totalMinor ? t("adm.b.pay_full", { total }) : t("adm.b.pay_prepay", { total, prepay: price(v.prepayMinor, lang) });
+  };
+  const slides = [...card.visit, { ...b, services: b.items.map((i) => i.name) }].sort((x, y) => x.startAt - y.startAt);
+  const slide = (id: string) => {
+    const v = slides.find((x) => x.id === id);
+    if (!v) return null;
+    return (
+      <span className="flex flex-col gap-3">
+        <span className="flex items-center gap-3">
+          <MasterFace id={v.masterId} masters={masters} />
+          <span className="t-headline min-w-0 flex-1 truncate">{nameOf(v.masterId)}</span>
+          {!holdsTime(v) && <StatusBadge status={v.status} />}
+        </span>
+        <span className="flex flex-col">
+          <span className="t-callout text-text-muted">{dayWord(v.startAt, tz, lang, now)}</span>
+          <span className="t-title tnum">{timeRange(v.startAt, v.endAt, tz, lang)}</span>
+        </span>
+        <span className="flex flex-col">
+          <span className="t-callout">{v.services.map((x) => x[lang]).join(", ")}</span>
+          <span className="t-footnote tnum text-text-muted">{paymentOf(v)}</span>
+        </span>
+      </span>
+    );
+  };
   const hasCard = !b.synthetic || c.visits + c.noShows + card.history.length > 0;
   return (
     <div className="flex flex-col gap-2.5">
@@ -206,6 +247,12 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
 
       <ContactLinks phone={c.phone} username={c.username} />
 
+      {slides.length > 1 ? (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="t-headline px-2 pt-1.5">{t("adm.b.visit", { n: Math.max(2, new Set(slides.map((v) => v.masterId)).size) })}</h3>
+          <VisitCarousel ids={slides.map((v) => v.id)} selected={b.id} onSelect={onOpen} label={t("adm.b.visit", { n: slides.length })} render={slide} />
+        </section>
+      ) : (
       <Card className="divide-y divide-border px-4 py-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3">
           <span className="t-title tnum">{timeRange(b.startAt, b.endAt, tz, lang)}</span>
@@ -213,9 +260,10 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
         </div>
         <SummaryRow label={t("adm.b.services")} value={b.items.map((i) => i.name[lang]).join(", ")} />
         <SummaryRow label={t("adm.b.master")} value={nameOf(b.masterId)} />
-        <SummaryRow label={t("adm.b.payment")} value={<span className="tnum">{payment}</span>} />
+        <SummaryRow label={t("adm.b.payment")} value={<span className="tnum">{paymentOf(b)}</span>} />
         <SummaryRow label={t("adm.b.source")} value={t(b.source === "phone" ? "adm.b.source.phone" : "adm.b.source.telegram")} />
       </Card>
+      )}
 
       {hasCard && (
         <Card onClick={() => forward(`/admin/clients/${encodeURIComponent(c.id)}`)} className="px-4 py-3">
@@ -261,6 +309,11 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
       {started && b.status === "confirmed" && <p className="t-footnote px-2 text-text-muted">{t("adm.b.mark_note")}</p>}
     </div>
   );
+}
+
+function MasterFace({ id, masters }: { id: string; masters: AdminMasterDto[] }) {
+  const i = masters.findIndex((m) => m.id === id);
+  return <Avatar name={masters[i]?.name ?? ""} photo={masters[i]?.photo ?? null} size={40} index={Math.max(0, i)} />;
 }
 
 /** «Прийшов» / «Не прийшов»: the mark already made is not offered again, the other one can fix a mistake. */

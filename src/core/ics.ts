@@ -57,13 +57,8 @@ export function foldIcsLine(line: string): string {
   return parts.join("\r\n ");
 }
 
-export function buildIcs(e: IcsEvent): string {
+function eventLines(e: IcsEvent): string[] {
   const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Slotiva//Booking//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${e.uid}@slotiva`,
     `DTSTAMP:${utcStamp(e.stamp)}`,
@@ -74,6 +69,12 @@ export function buildIcs(e: IcsEvent): string {
   if (e.location) lines.push(`LOCATION:${escapeIcsText(e.location)}`);
   if (e.description) lines.push(`DESCRIPTION:${escapeIcsText(e.description)}`);
   if (e.url) lines.push(`URL:${e.url}`);
-  lines.push("END:VEVENT", "END:VCALENDAR");
+  lines.push("END:VEVENT");
+  return lines;
+}
+
+/** One file; a visit to several masters has an event for each. */
+export function buildIcs(...events: readonly IcsEvent[]): string {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Slotiva//Booking//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...events.flatMap(eventLines), "END:VCALENDAR"];
   return lines.map(foldIcsLine).join("\r\n") + "\r\n";
 }

@@ -228,6 +228,8 @@ export const bookings = sqliteTable(
     version: integer("version").notNull(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
+    /** One visit to several masters: the id of its first booking, the same in all of them. null = an ordinary booking. */
+    groupId: text("group_id"),
   },
   (t) => [
     uniqueIndex("bookings_tenant_idem_uq").on(t.tenantId, t.idempotencyKey),
@@ -237,6 +239,8 @@ export const bookings = sqliteTable(
     index("bookings_status_hold_idx").on(t.status, t.holdUntil),
     // Partial: visits still to be completed, so that the every-minute auto-status does not read all the others.
     index("bookings_confirmed_end_idx").on(t.endAt).where(sql`status = 'confirmed'`),
+    // Partial: an ordinary booking is not in it and costs no extra write.
+    index("bookings_group_idx").on(t.groupId).where(sql`group_id is not null`),
   ],
 );
 
@@ -260,6 +264,7 @@ export const payments = sqliteTable(
   {
     id: text("id").primaryKey(),
     tenantId: text("tenant_id").notNull().references(() => tenants.id),
+    /** A visit to several masters is paid with one invoice: the booking whose id is the group's id. */
     bookingId: text("booking_id").notNull().references(() => bookings.id),
     provider: text("provider").notNull(),
     providerInvoiceId: text("provider_invoice_id").unique(),
@@ -274,6 +279,10 @@ export const payments = sqliteTable(
     lastCheckedAt: integer("last_checked_at"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
+    /** How much has to go back in all (one service of a visit may be cancelled first, another later). */
+    refundDueMinor: integer("refund_due_minor").notNull().default(0),
+    /** The sum of the refund asked for last (`refundExtRef`). */
+    refundMinor: integer("refund_minor"),
   },
   (t) => [
     index("payments_status_created_idx").on(t.status, t.createdAt),

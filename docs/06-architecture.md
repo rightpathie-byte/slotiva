@@ -139,7 +139,7 @@
 - кнопка «Скинути демо» робить те саме негайно;
 - cron щохвилини з 04:00 до 07:00 за Києвом, по 3 пісочниці, видаляє неактивні > 3 днів разом з ім'ям і телефоном відвідувача (у `users` лишаються ID і мова).
 
-**Синтетичний генератор** (`generateDemoBookings(preset, seed, fromDate, toDate)`): чиста функція з PRNG (mulberry32 від `seed + дата`), повертає записи з `id = "syn_<дата>_<n>"`, клієнтами з пулу українських імен, послугами пресету, статусами (минулі: 85% completed, 8% cancelled, 7% no_show) і відгуками для частини completed. Сітка: заповнює ~60% робочого часу майстра, не перетинається з перервами. Однаковий вхід → однаковий результат (тест).
+**Синтетичний генератор** (`generateDemoBookings(preset, seed, fromDate, toDate)`): чиста функція з PRNG (mulberry32 від `seed + дата`), повертає записи з `id = "syn_<дата>_<n>"`, клієнтами з пулу українських імен, послугами пресету, статусами (минулі: 85% completed, 8% cancelled, 7% no_show) і відгуками для частини completed. Сітка: заповнює ~60% робочого часу майстра, не перетинається з перервами; між візитами щонайменше 15 хв, решта вільного часу здебільшого одним вікном (рішення 118). Однаковий вхід → однаковий результат (тест).
 
 Вкладка «Клієнти» показує вигаданих клієнтів лише для перегляду, без телефонів (`syntheticClients`).
 
@@ -226,6 +226,7 @@ idx (tenant_id, visible, sort)
 | late_cancel | integer | |
 | cancel_reason | text null | |
 | idempotency_key | text | unique(tenant_id, idempotency_key) |
+| group_id | text null | візит до кількох майстрів (рішення 113): id його першого запису; частковий idx, лише де не null |
 | version | integer | оптимістичне блокування (E21) |
 | created_at, updated_at | integer | |
 
@@ -234,7 +235,7 @@ idx (tenant_id, visible, sort)
 **booking_items** — PK(booking_id, position); `service_id, name_uk, name_en, price_minor, duration_min` (знімок на момент запису, E9).
 
 **payments**
-| id | tenant_id | booking_id FK | provider text | provider_invoice_id text unique | kind (`deposit`/`full`) | amount_minor | status (`created`/`processing`/`success`/`failure`/`expired`/`reversed`) | provider_modified_at | refunded_minor | refund_status (`null`/`requested`/`processing`/`done`/`failed`) | refund_ext_ref | page_url | last_checked_at | created_at, updated_at |
+| id | tenant_id | booking_id FK | provider text | provider_invoice_id text unique | kind (`deposit`/`full`) | amount_minor | status (`created`/`processing`/`success`/`failure`/`expired`/`reversed`) | provider_modified_at | refunded_minor | refund_status (`null`/`requested`/`processing`/`done`/`failed`) | refund_ext_ref | refund_due_minor (скільки треба повернути всього) | refund_minor (сума останнього повернення) | page_url | last_checked_at | created_at, updated_at |
 idx (status, created_at) — звірка.
 
 **payment_events** — `id, provider, event_key unique (invoiceId + modifiedDate), received_at` — ідемпотентність вебхуків. Деталі — `07-payments.md`.
@@ -282,6 +283,10 @@ idx (status, created_at) — звірка.
 | `GET /api/slots?services=…&master=…&date=…` | Слоти дня, згруповані ранок/день/вечір | |
 | `GET /api/slots/nearest?services=…&master=…` | 2–3 найближчі слоти для «Найближчі вільні» | |
 | `POST /api/bookings` | `{services, master, startAt, name, payOnSite?, idempotencyKey}` | `201 {booking, payment?}` · `409 SLOT_TAKEN {alternatives}` · `422 LIMIT_ACTIVE / CLIENT_BLOCKED / PREPAY_REQUIRED` |
+| `GET /api/plans?services=a,b` або `?visit=<bookingId>` | До трьох розкладів до кількох майстрів (`core/plan.ts`): для нових послуг або для перенесення візиту | `VALIDATION` |
+| `POST /api/visits` | `{parts: [{services, master, startAt}], name, payOnSite?, idempotencyKey}` — усі або жоден | `201 {bookings, payment?}` · помилки як у `POST /api/bookings` |
+| `POST /api/visits/:id/reschedule` | `{parts: [{bookingId, startAt, master?}]}` — весь візит одразу | `409 SLOT_TAKEN` · `422 DEADLINE_PASSED` |
+| `POST /api/visits/:id/cancel` | Скасувати весь візит (`id` — будь-який його запис) | |
 | `GET /api/bookings/my?tab=upcoming\|past` | «Мої записи» | |
 | `POST /api/bookings/:id/reschedule` | `{startAt, master?}` | `409 SLOT_TAKEN` · `422 DEADLINE_PASSED` |
 | `POST /api/bookings/:id/cancel` | Скасування (пізнє — з `late:true` у відповіді) | |
@@ -428,6 +433,10 @@ INSERT INTO scheduled_jobs (...) SELECT ... WHERE EXISTS (SELECT 1 FROM bookings
 ```
 
 Якщо перший оператор вставив 0 рядків → `409 SLOT_TAKEN` + 3 альтернативи з `computeSlots`. Робочі години, перерви, `time_off` і синтетика демо перевіряються в коді перед вставкою. `idempotencyKey` (unique) захищає від подвійного натискання (E7): повтор повертає вже створений запис.
+
+### 9.3а Візит до кількох майстрів (`core/plan.ts`, рішення 113)
+
+`freeDay` дає вільні проміжки кожного майстра за день, `planVisits` перебирає порядок послуг (до 6) і майстрів і залишає ланцюжок із найменшим очікуванням; день пізніше «коштує» 30 хв очікування, найбільше разом — 90 хв. Запис: один `batch`, у кожній вставці умова про **всі** частини візиту, тому вставляються всі рядки або жоден; так само перенесення. Найгірший випадок — менше 8 мс (MV-06).
 
 ### 9.4 Ліміти клієнта (`core/rules.ts`)
 

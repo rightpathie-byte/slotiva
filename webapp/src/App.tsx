@@ -36,6 +36,7 @@ import { Go } from "./screens/client/Go";
 import { Home } from "./screens/client/Home";
 import { MyBookings } from "./screens/client/MyBookings";
 import { Onboarding } from "./screens/client/Onboarding";
+import { Parts } from "./screens/client/Parts";
 import { PayWait } from "./screens/client/PayWait";
 import { Profile } from "./screens/client/Profile";
 import { Review } from "./screens/client/Review";
@@ -138,6 +139,7 @@ function Routes() {
       {/* The master is chosen on S-TIME now; a draft saved before that may still point here. */}
       <Route path="/book/master" component={Time} />
       <Route path="/book/time" component={Time} />
+      <Route path="/book/parts" component={Parts} />
       <Route path="/book/contact" component={Contact} />
       <Route path="/book/confirm" component={Confirm} />
       <Route path="/book/success/:id" component={Success} />

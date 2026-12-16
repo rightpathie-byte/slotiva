@@ -18,9 +18,10 @@ import { QuickSlots } from "../../components/SlotChip";
 import { TabBar } from "../../components/TabBar";
 import { draftFromBooking, mapsUrl, minPriceByCategory, pickServices, salonRating, servicesShort, totals } from "../../lib/booking";
 import { resetDraft, restorableDraft, type Draft } from "../../lib/draft";
-import { dayWord, duration, price, rating, slotPhrase, time, todayIn } from "../../lib/format";
+import { dayWord, duration, price, rating, slotPhrase, time, timeRange, todayIn } from "../../lib/format";
 import { forward } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
+import { firstDay, groupVisits, span } from "../../lib/visit";
 import { useT } from "../../texts";
 
 const startBooking = (patch: Parameters<typeof resetDraft>[0] = {}) => {
@@ -62,7 +63,10 @@ export function Home() {
     );
   }
 
-  const next = upcoming.data?.[0];
+  const visit = groupVisits(upcoming.data ?? [])[0];
+  const next = visit?.[0];
+  // From the first master of that day to the last.
+  const today = s && visit ? span(firstDay(visit, s.timezone)) : null;
   // What to show depends on the visits: decide once, without the layout jumping.
   const ready = s && !past.isPending && !upcoming.isPending;
 
@@ -124,17 +128,17 @@ export function Home() {
               </Card>
             )}
 
-            {(next || repeat) && (
+            {(visit || repeat) && (
               <div className={`grid gap-2.5 ${next && repeat ? "grid-cols-2" : "grid-cols-1"}`}>
-                {next && (
+                {visit && next && today && (
                   <button type="button" onClick={() => forward("/my")} className={`pressable flex flex-col justify-between gap-2 rounded-lg bg-tint p-4 text-left ${repeat ? "min-h-[148px]" : ""}`}>
                     <CalendarCheck size={24} className="text-tint-accent" aria-hidden="true" />
                     <span className="flex min-w-0 flex-col self-stretch">
                       <span className="t-footnote">{t("s.home.ticket")}</span>
-                      <span className="block text-[20px] font-bold leading-6 first-letter:uppercase">
-                        {dayWord(next.startAt, s.timezone, lang)}, <span className="whitespace-nowrap">{time(next.startAt, s.timezone, lang)}</span>
+                      <span className={`block font-bold first-letter:uppercase ${lang === "en" && repeat ? "text-[17px] leading-[22px]" : "text-[20px] leading-6"}`}>
+                        {dayWord(next.startAt, s.timezone, lang)}, <span className="tnum whitespace-nowrap">{timeRange(today.startAt, today.endAt, s.timezone, lang)}</span>
                       </span>
-                      <span className="t-footnote truncate">{next.masterName}</span>
+                      <span className="t-footnote truncate">{visit.length > 1 ? t.plural("s.home.masters", visit.length) : next.masterName}</span>
                     </span>
                   </button>
                 )}

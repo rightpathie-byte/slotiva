@@ -3,6 +3,7 @@
 import { InlineKeyboard } from "grammy";
 import { parseSettings } from "../../../shared/types";
 import { cancelClientBooking } from "../../api/bookings";
+import { cancelClientVisit, visitCancelOutcome } from "../../api/visits";
 import { ApiError } from "../../api/errors";
 import { formatDateShort, formatPrice, formatTime } from "../../core/format";
 import { cancellationOutcome } from "../../core/rules";
@@ -59,13 +60,22 @@ export async function ownUpcoming(ctx: BotContext, tenant: Tenant, id: string): 
   return null;
 }
 
+/** A reminder speaks of the whole visit, «майстер змінився» — of one master's part of it. */
+const isWhole = (b: Booking, from: "mc" | "r") => from === "r" && b.groupId !== null;
+
 /** The message becomes the question, with what happens to the money. */
 export async function askCancel(ctx: BotContext, tenant: Tenant, b: Booking, from: "mc" | "r"): Promise<void> {
-  const { deps, lang } = ctx.state;
-  const paidMinor = await paidMinorOf(deps.db, tenant.id, b.id);
-  const o = cancellationOutcome({ by: "client", now: deps.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor, unpaid: b.status === "pending_payment" });
+  const { deps, user, lang } = ctx.state;
+  let o: { late: boolean; paidMinor: number; refundMinor: number };
+  if (isWhole(b, from)) o = await visitCancelOutcome({ db: deps.db, tenant, user, now: deps.now }, b);
+  else {
+    const paidMinor = await paidMinorOf(deps.db, tenant.id, b);
+    const one = cancellationOutcome({ by: "client", now: deps.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor, unpaid: b.status === "pending_payment" });
+    o = { late: one.lateCancel, paidMinor, refundMinor: one.refundMinor };
+  }
+  const { paidMinor } = o;
   let text: string;
-  if (o.lateCancel) {
+  if (o.late) {
     const N = parseSettings(tenant.settings).cancelDeadlineH;
     text = paidMinor > 0 ? t(lang, "msg.cancel-ask.late", { N, prepay: formatPrice(paidMinor, lang) }) : t(lang, "msg.cancel-ask.late-free", { N });
   } else {
@@ -77,18 +87,24 @@ export async function askCancel(ctx: BotContext, tenant: Tenant, b: Booking, fro
 }
 
 /** The client gets MSG-CANCELLED, the salon MSG-ADM-CANCEL and the master MSG-M-CANCEL. */
-export async function cancelFromMessage(ctx: BotContext, tenant: Tenant, id: string): Promise<void> {
+export async function cancelFromMessage(ctx: BotContext, tenant: Tenant, b: Booking, from: "mc" | "r"): Promise<void> {
   const { deps, user } = ctx.state;
+  const own = { db: deps.db, tenant, user, now: deps.now };
+  const whole = isWhole(b, from);
   try {
-    const res = await cancelClientBooking({ db: deps.db, tenant, user, now: deps.now }, id);
+    const res = whole ? await cancelClientVisit(own, b.id) : await cancelClientBooking(own, b.id).then((r) => ({ ...r, bookings: [r.booking] }));
+    const booking = res.bookings[0] ?? b;
     if (res.changed) {
-      await queueSheetSync({ ...deps, tenant }, [id]);
+      await queueSheetSync(
+        { ...deps, tenant },
+        res.bookings.map((x) => x.id),
+      );
       const pay = payDeps(deps.env, deps.db, deps.now);
-      await tell(pay, tenant.id, await settleCancelled(pay, tenant.id, id));
+      await tell(pay, tenant.id, await settleCancelled(pay, tenant.id, booking));
     }
     await ctx.answerCallbackQuery();
     await removeButtons(ctx);
-    if (res.changed) await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant, deps.now) }, { kind: "cancelled", booking: res.booking, refundMinor: res.refundMinor }, { tgId: user.tgId, as: "client" });
+    if (res.changed) await notify({ ...deps, tenant, source: dataSourceFor(deps.db, tenant, deps.now) }, { kind: "cancelled", booking, refundMinor: res.refundMinor, whole }, { tgId: user.tgId, as: "client" });
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     await answerStale(ctx);

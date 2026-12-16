@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { botApi } from "../../bot/notify";
 import { sendMessage } from "../../bot/send";
 import { logError } from "../../core/log";
+import { paidShare } from "../../core/pricing";
 import { sheetHeader, sheetLang, sheetRow, type SheetBooking, type SheetCell } from "../../core/sheetRow";
 import { MINUTE_MS } from "../../core/time";
 import type { Catalog } from "../../data/types";
@@ -51,10 +52,11 @@ async function load(db: Db, jobs: readonly ScheduledJob[]): Promise<Map<string, 
       .all(),
     db.select().from(bookingItems).where(inIds(bookingItems.bookingId, ids)).orderBy(bookingItems.position).all(),
     db
-      .select({ bookingId: payments.bookingId, minor: sql<number>`sum(${payments.amountMinor} - ${payments.refundedMinor})` })
-      .from(payments)
-      .where(and(inIds(payments.bookingId, ids), eq(payments.status, "success")))
-      .groupBy(payments.bookingId)
+      .select({ bookingId: bookings.id, minor: sql<number>`sum(${payments.amountMinor} - ${payments.refundedMinor})` })
+      .from(bookings)
+      .innerJoin(payments, sql`${payments.bookingId} = coalesce(${bookings.groupId}, ${bookings.id})`)
+      .where(and(inIds(bookings.id, ids), eq(payments.status, "success")))
+      .groupBy(bookings.id)
       .all(),
   ]);
   const catalogs = new Map<string, Catalog>();
@@ -85,7 +87,7 @@ async function load(db: Db, jobs: readonly ScheduledJob[]): Promise<Map<string, 
         services,
         masterName: preset ? (preset.masters.find((m) => m.id === b.masterId)?.name ?? t(lang, "sheet.master")) : (r.masterName ?? ""),
         totalMinor: b.totalMinor,
-        paidMinor: Number(paid.find((p) => p.bookingId === b.id)?.minor ?? 0),
+        paidMinor: paidShare(b, Number(paid.find((p) => p.bookingId === b.id)?.minor ?? 0)),
         status: b.status,
         source: b.source,
       },

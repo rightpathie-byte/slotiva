@@ -13,14 +13,16 @@ import { adminTimeIssue, type BusyRef } from "../../core/slots";
 import { dayRangeUtc, localDate, MINUTE_MS, weekday } from "../../core/time";
 import type { Catalog, ScheduleBooking, TimeWindow } from "../../data/types";
 import {
+  approveVisit,
   bookingItemsFor,
   cancelBooking,
+  cancelVisit,
   createBooking,
   findBookingByIdempotencyKey,
   getBooking,
   markAttendance,
   rescheduleBooking,
-  updateBookingStatus,
+  visitBookings,
   type NewBookingItem,
 } from "../../db/repos/bookings";
 import { timeOffFor, type TimeOffRow } from "../../db/repos/catalog";
@@ -90,32 +92,43 @@ export async function salonCancel(
   ctx: ActionCtx,
   id: string,
   version: number,
-  opts: { declined?: boolean; master?: string } = {},
-): Promise<{ booking: Booking | null; refundMinor: number }> {
+  opts: { declined?: boolean; master?: string; visit?: boolean } = {},
+): Promise<{ booking: Booking | null; refundMinor: number; whole: boolean }> {
   const syn = await syntheticBooking(ctx, id);
   if (syn) {
     if (opts.master && syn.masterId !== opts.master) fail("NOT_FOUND");
     if (opts.declined || !salonCanChange({ ...syn, holdUntil: null }, ctx.now)) fail("VALIDATION", { fields: ["status"] });
     await setDemoOverride(ctx.db, ctx.tenant.id, id, "cancelled_salon", ctx.now);
-    return { booking: null, refundMinor: 0 };
+    return { booking: null, refundMinor: 0, whole: false };
   }
   const b = await stored(ctx, id, opts.master);
   checkVersion(b, version);
   if (opts.declined ? b.status !== "pending_approval" : !salonCanChange(b, ctx.now)) fail("VALIDATION", { fields: ["status"] });
-  const paidMinor = await paidMinorOf(ctx.db, ctx.tenant.id, b.id);
+  // An unpaid or not yet approved visit to several masters is one thing: one invoice, one answer for all of it.
+  const whole = b.groupId !== null && (opts.visit || opts.declined || b.status !== "confirmed");
+  if (whole) {
+    const rows = (await visitBookings(ctx.db, ctx.tenant.id, b)).filter((x) => salonCanChange(x, ctx.now));
+    let refundMinor = 0;
+    for (const x of rows) refundMinor += await paidMinorOf(ctx.db, ctx.tenant.id, x);
+    const change = { status: "cancelled_salon" as const, lateCancelDelta: 0 as const, refundMinor };
+    if (!(await cancelVisit(ctx.db, ctx.tenant.id, rows.map((x) => ({ ...x, lateCancel: false })), change, ctx.now))) fail("VERSION_CONFLICT");
+    return { booking: await stored(ctx, id), refundMinor, whole };
+  }
+  const paidMinor = await paidMinorOf(ctx.db, ctx.tenant.id, b);
   const outcome = cancellationOutcome({ by: "salon", now: ctx.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor });
   const ok = await cancelBooking(ctx.db, ctx.tenant.id, b, outcome, ctx.now);
   if (!ok) fail("VERSION_CONFLICT");
-  return { booking: await stored(ctx, id), refundMinor: outcome.refundMinor };
+  return { booking: await stored(ctx, id), refundMinor: outcome.refundMinor, whole: false };
 }
 
 // ── Підтвердити ─────────────────────────────────────────────────────────────
 
+/** All bookings of the visit at once: half a visit is of no use to the client. */
 export async function approve(ctx: ActionCtx, id: string, version: number): Promise<Booking> {
   const b = await stored(ctx, id);
   checkVersion(b, version);
   if (b.status !== "pending_approval") fail("VALIDATION", { fields: ["status"] });
-  const ok = await updateBookingStatus(ctx.db, ctx.tenant.id, b.id, b.version, { status: "confirmed" }, ctx.now);
+  const ok = await approveVisit(ctx.db, ctx.tenant.id, b, ctx.now);
   if (!ok) fail("VERSION_CONFLICT");
   return stored(ctx, id);
 }
