@@ -1,7 +1,7 @@
 // Schedule math of the admin screens (08-quality AD-09…AD-11): webapp/src/lib/schedule.ts.
 import { describe, expect, it } from "vitest";
 import type { AdminBookingDto, AdminScheduleDto } from "../shared/types";
-import { agenda, blockLines, dayBookings, dayStats, freeWindows, gridBounds, shortName, timeIssue, timeOptions, weekStart } from "../webapp/src/lib/schedule";
+import { blockLines, dayBookings, dayStats, freeWindows, gridBounds, horizonRanges, needAttention, shortName, timeIssue, timeOptions, todayView, weekStart } from "../webapp/src/lib/schedule";
 import { kyiv } from "./helpers/api";
 
 const TZ = "Europe/Kyiv";
@@ -31,7 +31,6 @@ describe("AD-09: the day", () => {
     expect(freeWindows(s, "a", TUE, TZ, at("12:07"))[0]?.startAt).toBe(at("12:15"));
     const blocked = schedule({ timeOff: [{ id: "t", masterId: "a", startAt: at("14:30"), endAt: at("18:45"), kind: "blocked", note: null }] });
     expect(freeWindows(blocked, "a", TUE, TZ, at("12:00")).map(span)).toEqual([[at("12:00"), at("14:00")]]); // 18:45–19:00 is too short
-    expect(agenda(s, ["a"], TUE, TZ, at("08:00")).map((r) => r.kind)).toEqual(["free", "booking", "free", "free"]);
   });
 
   it("stats: count, expected money without no-shows, load of working time", () => {
@@ -83,5 +82,57 @@ describe("GR-01: a block of the grid never cuts a line in half", () => {
   it("short name", () => {
     expect(shortName("Олександра  Вишневецька")).toBe("Олександра В.");
     expect(shortName("Test")).toBe("Test");
+  });
+});
+
+describe("AD-23: the first screen of the admin", () => {
+  const ids = (list: { id: string }[]) => list.map((b) => b.id);
+  const s = schedule({
+    bookings: [
+      booking("done", "10:00", "11:00", { status: "completed" }),
+      booking("now", "11:00", "12:00"),
+      booking("late", "16:00", "17:00"),
+      booking("soon", "12:00", "13:00"),
+      booking("gone", "15:00", "16:00", { status: "cancelled_client" }),
+      booking("other", "11:00", "12:00", { masterId: "b" }),
+    ],
+  });
+
+  it("now, next by time, the nearest free window of each master", () => {
+    const v = todayView(s, ["a"], TUE, TZ, at("11:20"));
+    expect(ids(v.current)).toEqual(["now"]);
+    expect(ids(v.next)).toEqual(["soon", "late"]);
+    expect(v.free.map(span)).toEqual([[at("13:00"), at("14:00")]]);
+    expect(ids(todayView(s, ["a", "b"], TUE, TZ, at("11:20")).current)).toEqual(["now", "other"]);
+  });
+
+  it("a visit that ends right now is over, one that starts right now is on", () => {
+    const v = todayView(s, ["a"], TUE, TZ, at("12:00"));
+    expect(ids(v.current)).toEqual(["soon"]);
+    expect(ids(v.next)).toEqual(["late"]);
+  });
+
+  it("no-shows are not «now»", () => {
+    expect(todayView(schedule({ bookings: [booking("x", "11:00", "12:00", { status: "no_show" })] }), ["a"], TUE, TZ, at("11:20")).current).toEqual([]);
+  });
+
+  it("waiting: approvals first, then payments, nothing from the past", () => {
+    const list = [
+      booking("pay", "12:00", "13:00", { status: "pending_payment" }),
+      booking("ask-late", "17:00", "18:00", { status: "pending_approval" }),
+      booking("ask", "14:30", "15:00", { status: "pending_approval" }),
+      booking("past", "10:00", "11:00", { status: "pending_approval" }),
+      booking("fine", "15:00", "16:00"),
+    ];
+    expect(ids(needAttention(list, at("11:00")))).toEqual(["ask", "ask-late", "pay"]);
+  });
+
+  it("the horizon is read in ranges of at most 31 days, without gaps", () => {
+    expect(horizonRanges("2026-12-15", 30)).toEqual([{ from: "2026-12-15", to: "2027-01-14" }]);
+    expect(horizonRanges("2026-12-15", 90)).toEqual([
+      { from: "2026-12-15", to: "2027-01-14" },
+      { from: "2027-01-15", to: "2027-02-14" },
+      { from: "2027-02-15", to: "2027-03-15" },
+    ]);
   });
 });

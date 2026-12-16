@@ -1,15 +1,16 @@
 // Date and time for the admin (S-ADM-NEW, move a booking): the master's working day on a 15-minute scale.
-// Busy times are grey but answer a tap with whose booking is there.
+// Busy times are grey but answer a tap with whose booking is there. The days open by «Інший день».
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import type { AdminMasterDto } from "../../../../shared/types";
 import { addDays, diffDays } from "../../../../src/core/time";
 import { useAdminWeek } from "../../api/admin";
 import { DayStrip } from "../../components/DayStrip";
+import { RoundButton } from "../../components/InfoRow";
 import { ScreenError } from "../../components/QueryState";
 import { SlotsSkeleton } from "../../components/Skeleton";
 import { toast } from "../../components/Toast";
-import { dateRange, dayCell, monthTitle, time, timeRange, todayIn } from "../../lib/format";
+import { dateRange, dateShortOf, dayCell, monthTitle, time, timeRange, todayIn } from "../../lib/format";
 import { timeOptions, weekStart } from "../../lib/schedule";
 import { useNow } from "../../lib/useNow";
 import { useT } from "../../texts";
@@ -34,21 +35,29 @@ export function TimePicker({ master, tz, durationMin, ignoreId, date, onDate, va
   const options = week.data ? timeOptions(week.data, { masterId: master.id, date, tz, durationMin, ignoreId }, now) : null;
 
   const shift = (n: -7 | 7) => setStart((d) => (diffDays(today, addDays(d, n)) < 0 ? today : addDays(d, n)));
-  const arrow = "flex h-11 w-11 items-center justify-center rounded-full text-accent disabled:opacity-40";
+  const [choosing, setChoosing] = useState(false);
+  const rel = diffDays(today, date);
+  const title = rel === 0 || rel === 1 ? `${t(rel === 0 ? "rel.today" : "rel.tomorrow")}, ${dateShortOf(date, t.lang)}` : dateShortOf(date, t.lang);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className="t-headline">{monthTitle(start, t.lang)}</span>
-        <span className="flex">
-          <button type="button" aria-label={t("adm.prev")} disabled={start === today} onClick={() => shift(-7)} className={arrow}>
-            <ChevronLeft size={20} aria-hidden="true" />
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="t-headline first-letter:uppercase">{title}</h2>
+        {!choosing && (
+          <button type="button" onClick={() => setChoosing(true)} className="t-callout -my-2.5 min-h-11 shrink-0 font-semibold text-accent">
+            {t("adm.new.other_day")}
           </button>
-          <button type="button" aria-label={t("adm.next_day")} onClick={() => shift(7)} className={arrow}>
-            <ChevronRight size={20} aria-hidden="true" />
-          </button>
-        </span>
+        )}
       </div>
-      <DayStrip selected={date} onSelect={onDate} days={dateRange(start, 7).map((d) => ({ date: d, ...dayCell(d, t.lang), disabled: false, today: d === today }))} />
+      {choosing && (
+        <>
+          <div className="flex items-center gap-1.5">
+            <span className="t-callout flex-1 font-semibold text-text-muted">{monthTitle(start, t.lang)}</span>
+            <RoundButton icon={ChevronLeft} label={t("adm.prev")} disabled={start === today} onClick={() => shift(-7)} />
+            <RoundButton icon={ChevronRight} label={t("adm.next_day")} onClick={() => shift(7)} />
+          </div>
+          <DayStrip selected={date} onSelect={onDate} days={dateRange(start, 7).map((d) => ({ date: d, ...dayCell(d, t.lang), disabled: false, today: d === today }))} />
+        </>
+      )}
       {week.error ? (
         <ScreenError error={week.error} onRetry={() => week.refetch()} />
       ) : !options ? (
@@ -68,8 +77,8 @@ export function TimePicker({ master, tz, durationMin, ignoreId, date, onDate, va
                 onClick={() =>
                   o.busy ? toast("info", t("e.overlap", { client: o.busy.clientName, time_range: timeRange(o.busy.startAt, o.busy.endAt, tz, t.lang) })) : onPick(o.startAt)
                 }
-                className={`pressable tnum h-11 rounded-full t-callout font-semibold ${
-                  on ? "bg-accent text-on-accent" : o.busy ? "bg-fill text-text-muted opacity-60" : "border border-border bg-surface text-text"
+                className={`pressable tnum h-[46px] rounded-[15px] t-callout font-semibold ${
+                  on ? "bg-accent text-on-accent" : o.busy ? "text-text-muted line-through" : "bg-fill text-text"
                 }`}
               >
                 {time(o.startAt, tz, t.lang)}

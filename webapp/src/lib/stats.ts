@@ -41,11 +41,10 @@ export function periodTitle(kind: PeriodKind, p: Period, lang: Lang): string {
   return kind === "month" ? `${monthTitle(p.from, lang)} ${p.from.slice(0, 4)}` : `${dateShortOf(p.from, lang)} – ${dateShortOf(p.to, lang)}`;
 }
 
-/** "+12%", "−8%", "0%"; null = nothing to compare with. */
-export function delta(now: number | null, before: number | null): string | null {
+/** Change in whole percent: 12, −8, 0; null = nothing to compare with. */
+export function delta(now: number | null, before: number | null): number | null {
   if (now === null || before === null || before <= 0) return null;
-  const d = Math.round(((now - before) / before) * 100);
-  return d === 0 ? "0%" : `${d > 0 ? "+" : "−"}${Math.abs(d)}%`;
+  return Math.round(((now - before) / before) * 100);
 }
 
 /** Which days get a caption under the chart: all of a week, every 7th of a longer period. */

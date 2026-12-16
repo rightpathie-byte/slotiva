@@ -60,7 +60,7 @@ export function Hours({ id }: { id: string }) {
 
   return (
     <Screen onBack={() => back(card)}>
-      <div className="flex flex-col gap-5 px-4 pb-6 pt-4">
+      <div className="flex flex-col gap-2.5 px-3 pb-6 pt-3">
         <StepHeader label={catalog.data?.masters.find((m) => m.id === id)?.name} title={t("adm.ms.hours")} />
         {hours.error && !hours.data ? (
           <ScreenError error={hours.error} onRetry={() => hours.refetch()} />
@@ -73,11 +73,11 @@ export function Hours({ id }: { id: string }) {
                 <Day key={i} name={WEEKDAY_FULL[t.lang][i] ?? ""} day={d} onSwitch={(on) => setDays(switchDay(days, i, on))} onChange={(p) => setDay(i, p)} />
               ))}
             </Card>
-            {!week && <p className="t-footnote text-err-text">{t("adm.hr.bad")}</p>}
-            <section className="flex flex-col gap-2">
-              <h2 className="t-headline">{t("adm.hr.except")}</h2>
+            {!week && <p className="t-footnote px-2 text-err-text">{t("adm.hr.bad")}</p>}
+            <section className="flex flex-col gap-2.5 pt-1.5">
+              <h2 className="t-headline px-2">{t("adm.hr.except")}</h2>
               {hours.data.timeOff.length === 0 ? (
-                <p className="t-callout text-text-muted">{t("adm.hr.except.none")}</p>
+                <p className="t-callout px-2 text-text-muted">{t("adm.hr.except.none")}</p>
               ) : (
                 <Card className="divide-y divide-border px-4">
                   {hours.data.timeOff.map((o) => (
@@ -85,7 +85,7 @@ export function Hours({ id }: { id: string }) {
                   ))}
                 </Card>
               )}
-              <Button variant="soft" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>
+              <Button size="lg" variant="soft" block icon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>
                 {t("adm.hr.except.add")}
               </Button>
             </section>
@@ -108,7 +108,7 @@ export function Hours({ id }: { id: string }) {
       </BottomSheet>
       <BottomSheet open={busy !== null} onClose={() => setBusy(null)}>
         <div className="flex flex-col gap-4">
-          <p className="t-body">{t.plural("e.hours.busy", busy ?? 1)}</p>
+          <p className="t-body px-2">{t.plural("e.hours.busy", busy ?? 1)}</p>
           <Button size="lg" block onClick={() => forward(`${card}/away`)}>
             {t("adm.ms.away")}
           </Button>

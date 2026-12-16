@@ -1,10 +1,11 @@
 // Admin and master API hooks (06-architecture §7.3–7.4). Actions carry the version the screen showed: if somebody
 // changed the booking meanwhile, the screen is refreshed and says so (E21).
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import type { AdminBookingCardDto, AdminBookingDto, AdminClientDto, AdminScheduleDto, InviteDto, MasterScheduleDto, TimeOffDto, TimeOffKind } from "../../../shared/types";
 import { addDays } from "../../../src/core/time";
 import { toast } from "../components/Toast";
 import { timeRange } from "../lib/format";
+import { horizonRanges } from "../lib/schedule";
 import { getLang, plural, t } from "../texts";
 import { ApiError, del, get, post } from "./client";
 import { errorToast } from "./mutations";
@@ -21,6 +22,18 @@ export function useAdminWeek(monday: string | null) {
     queryFn: () => get<AdminScheduleDto>(`/admin/schedule?from=${monday}&to=${addDays(monday ?? "", 6)}`),
     enabled: monday !== null,
     refetchInterval: REFRESH_MS,
+  });
+}
+
+/** Every booking clients could have made from today to the horizon: the ones that wait may be weeks away. */
+export function useAdminAhead(today: string, horizonDays: number | undefined): AdminBookingDto[] {
+  return useQueries({
+    queries: horizonDays === undefined ? [] : horizonRanges(today, horizonDays).map(({ from, to }) => ({
+      queryKey: ["admin", "schedule", "ahead", from, to],
+      queryFn: () => get<AdminScheduleDto>(`/admin/schedule?from=${from}&to=${to}`),
+      refetchInterval: REFRESH_MS,
+    })),
+    combine: (all) => all.flatMap((q) => q.data?.bookings ?? []),
   });
 }
 

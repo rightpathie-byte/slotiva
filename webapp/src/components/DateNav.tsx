@@ -1,5 +1,5 @@
 // Day or week switcher of the schedules: arrows, title, «Сьогодні». SwipeArea adds the same by swipe (S-ADM-SCHEDULE).
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useRef, type ReactNode } from "react";
 import { swipeDir } from "../lib/swipe";
@@ -10,11 +10,13 @@ interface Props {
   title: string;
   subtitle?: string;
   onMove: (dir: -1 | 1) => void;
+  /** A tap on the date (a calendar). */
+  onPick?: () => void;
   /** Shown when the current day is not on the screen. */
   onToday?: (() => void) | null;
 }
 
-export function DateNav({ title, subtitle, onMove, onToday }: Props) {
+export function DateNav({ title, subtitle, onMove, onPick, onToday }: Props) {
   const t = useT();
   const arrow = (dir: -1 | 1) => (
     <button
@@ -24,18 +26,25 @@ export function DateNav({ title, subtitle, onMove, onToday }: Props) {
         haptic.select();
         onMove(dir);
       }}
-      className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface"
+      className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fill"
     >
       {dir < 0 ? <ChevronLeft size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}
     </button>
   );
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 pl-2">
       <div className="flex min-w-0 flex-1 flex-col">
         <h1 className="t-display truncate">{title}</h1>
         {(subtitle || onToday) && (
           <span className="t-callout flex items-center gap-2 text-text-muted">
-            {subtitle}
+            {onPick ? (
+              <button type="button" aria-label={t("adm.calendar")} onClick={onPick} className="-my-2 flex min-h-11 items-center gap-1 text-left">
+                {subtitle}
+                <ChevronDown size={16} className="shrink-0" aria-hidden="true" />
+              </button>
+            ) : (
+              subtitle
+            )}
             {onToday && (
               <button type="button" onClick={onToday} className="-my-3 py-3 font-semibold text-accent">
                 {t("rel.today")}

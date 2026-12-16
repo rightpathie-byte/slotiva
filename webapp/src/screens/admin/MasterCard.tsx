@@ -1,5 +1,5 @@
 // The pro's card (F-A6): form, working hours, invite, «Майстер не може працювати». `new` in the route = a new pro.
-import { CalendarClock, ChevronRight, CircleSlash, UserPlus, type LucideIcon } from "lucide-react";
+import { CalendarClock, CircleSlash, UserPlus } from "lucide-react";
 import { useState } from "react";
 import type { AdminCatalogDto, AdminMasterDto } from "../../../../shared/types";
 import { useCatalog, useSaveItem, useUpcoming, type MasterBody } from "../../api/catalog";
@@ -8,6 +8,7 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { EmptyState } from "../../components/EmptyState";
+import { LinkRow } from "../../components/LinkRow";
 import { MainButton } from "../../components/MainButton";
 import { Notice } from "../../components/Notice";
 import { ScreenError } from "../../components/QueryState";
@@ -32,7 +33,7 @@ export function MasterCard({ id }: { id: string }) {
       {catalog.error && !c ? (
         <ScreenError error={catalog.error} onRetry={() => catalog.refetch()} />
       ) : !c ? (
-        <div className="flex flex-col gap-3 px-4 pt-4">
+        <div className="flex flex-col gap-2.5 px-3 pt-3">
           <Skeleton className="h-9 w-2/3" />
           <Skeleton className="h-64 w-full rounded-lg" />
         </div>
@@ -78,8 +79,8 @@ function MasterForm({ master, catalog }: { master: AdminMasterDto | null; catalo
   const toggle = (id: string) => setServices(services.includes(id) ? services.filter((x) => x !== id) : [...services, id]);
 
   return (
-    <div className="flex flex-col gap-6 px-4 pb-6 pt-4">
-      <header className="flex items-center gap-3">
+    <div className="flex flex-col gap-2.5 px-3 pb-6 pt-3">
+      <header className="flex items-center gap-3 px-2 pb-0.5">
         {master && <Avatar name={master.name} photo={master.photo} size={56} index={catalog.masters.indexOf(master)} />}
         <h1 className="t-display min-w-0 [overflow-wrap:anywhere]">{master?.name ?? t("adm.ms.new")}</h1>
       </header>
@@ -92,13 +93,13 @@ function MasterForm({ master, catalog }: { master: AdminMasterDto | null; catalo
         </Card>
       )}
 
-      <section className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-4 p-4">
         <TextField label={t("adm.ms.name")} value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />
         <TextField label={t("adm.ms.title_uk")} value={titleUk} maxLength={80} onChange={(e) => setTitleUk(e.target.value)} />
         <TextField label={t("adm.ms.title_en")} value={titleEn} maxLength={80} onChange={(e) => setTitleEn(e.target.value)} />
-      </section>
+      </Card>
 
-      <section className="flex flex-col gap-3">
+      <Card className="flex flex-col gap-3 p-4">
         <h2 className="t-headline">{t("adm.ms.services")}</h2>
         {services.length === 0 && <Notice text={t("adm.ms.no_services")} />}
         {catalog.categories.map((cat) => {
@@ -114,14 +115,14 @@ function MasterForm({ master, catalog }: { master: AdminMasterDto | null; catalo
             </div>
           );
         })}
-      </section>
+      </Card>
 
-      <div className="flex flex-col gap-3">
+      <Card className="flex flex-col gap-3 px-4 py-2">
         <Toggle label={t("adm.ms.visible")} on={visible} onChange={setVisible} />
         {hiding && (upcoming.data ?? 0) > 0 && <Notice text={t.plural("adm.upcoming", upcoming.data ?? 0)} />}
-      </div>
+      </Card>
       {master && (
-        <Button variant="danger" block onClick={() => setSheet("delete")}>
+        <Button size="lg" variant="danger" block onClick={() => setSheet("delete")}>
           {t("adm.delete")}
         </Button>
       )}
@@ -144,15 +145,5 @@ function MasterForm({ master, catalog }: { master: AdminMasterDto | null; catalo
         </>
       )}
     </div>
-  );
-}
-
-export function LinkRow({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 text-left">
-      <Icon size={20} className="shrink-0 text-accent" aria-hidden="true" />
-      <span className="t-body flex-1 font-semibold">{label}</span>
-      <ChevronRight size={18} className="shrink-0 text-text-muted" aria-hidden="true" />
-    </button>
   );
 }

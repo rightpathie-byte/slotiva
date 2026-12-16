@@ -29,6 +29,7 @@ import { Services as AdminServices } from "./screens/admin/Services";
 import { Settings } from "./screens/admin/Settings";
 import { SheetsConnect } from "./screens/admin/SheetsConnect";
 import { Stats } from "./screens/admin/Stats";
+import { Today } from "./screens/admin/Today";
 import { Confirm } from "./screens/client/Confirm";
 import { Contact } from "./screens/client/Contact";
 import { Go } from "./screens/client/Go";
@@ -147,6 +148,11 @@ function Routes() {
       <Route path="/go/:payload" component={Go} />
       <Route path="/admin">
         <Staff role="admin">
+          <Today />
+        </Staff>
+      </Route>
+      <Route path="/admin/day">
+        <Staff role="admin">
           <Schedule />
         </Staff>
       </Route>
@@ -174,6 +180,13 @@ function Routes() {
         <Staff role="admin">
           <Settings />
         </Staff>
+      </Route>
+      <Route path="/admin/settings/:section">
+        {({ section }) => (
+          <Staff role="admin">
+            <Settings section={section} />
+          </Staff>
+        )}
       </Route>
       <Route path="/admin/sheets">
         <Staff role="admin">

@@ -6,6 +6,7 @@ import { useCatalog, useSaveOrder } from "../../api/catalog";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { IconTile } from "../../components/IconTile";
 import { iconFor } from "../../components/icons";
 import { ScreenError } from "../../components/QueryState";
 import { Screen } from "../../components/Screen";
@@ -28,8 +29,8 @@ export function Services() {
   const close = () => setEditing(null);
   return (
     <Screen onBack={() => back("/admin/more")}>
-      <div className="flex flex-col gap-6 px-4 pb-10 pt-4">
-        <header className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-2.5 px-3 pb-10 pt-3">
+        <header className="flex items-center justify-between gap-3 pl-2">
           <h1 className="t-display">{t("adm.svc.title")}</h1>
           {c && c.categories.length > 0 && (
             <Button icon={<Plus size={18} aria-hidden="true" />} onClick={() => setEditing({ what: "service", item: null })}>
@@ -40,7 +41,7 @@ export function Services() {
         {catalog.error && !c ? (
           <ScreenError error={catalog.error} onRetry={() => catalog.refetch()} />
         ) : !c ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             <Skeleton className="h-48 w-full rounded-lg" />
             <Skeleton className="h-48 w-full rounded-lg" />
           </div>
@@ -49,7 +50,7 @@ export function Services() {
             {c.categories.map((cat) => (
               <CategoryBlock key={cat.id} cat={cat} catalog={c} onEdit={setEditing} />
             ))}
-            <Button variant="soft" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setEditing({ what: "category", item: null })}>
+            <Button size="lg" variant="soft" block icon={<Plus size={18} aria-hidden="true" />} onClick={() => setEditing({ what: "category", item: null })}>
               {t("adm.cat.new")}
             </Button>
           </>
@@ -72,18 +73,17 @@ function CategoryBlock({ cat, catalog, onEdit }: { cat: CategoryDto; catalog: Ad
   const list = catalog.services.filter((s) => s.categoryId === cat.id);
   const Icon = iconFor(cat.icon);
   return (
-    <section className="flex flex-col gap-2">
-      <button type="button" onClick={() => onEdit({ what: "category", item: cat })} className="flex min-h-11 items-center gap-2 text-left">
-        <Icon size={20} className="shrink-0 text-accent" aria-hidden="true" />
-        <h2 className="t-headline min-w-0 truncate">{cat.name[lang]}</h2>
-        <Pencil size={15} className="shrink-0 text-text-muted" aria-hidden="true" />
-      </button>
-      <Card className="overflow-hidden px-4">
+    <Card className="overflow-hidden px-4 pb-1.5 pt-3">
+        <button type="button" onClick={() => onEdit({ what: "category", item: cat })} className="flex min-h-12 w-full items-center gap-3 text-left">
+          <IconTile icon={Icon} size={42} />
+          <h2 className="t-headline min-w-0 flex-1 truncate">{cat.name[lang]}</h2>
+          <Pencil size={18} className="mr-2.5 shrink-0 text-text-muted" aria-hidden="true" />
+        </button>
         {list.length === 0 && <p className="t-callout py-3.5 text-text-muted">{t("adm.cat.empty")}</p>}
         <SortableList items={list} handleLabel={t("adm.drag")} onOrder={(ids) => order.mutate(mergeOrder(catalog.services.map((s) => s.id), ids))}>
           {(s) => (
             <button type="button" onClick={() => onEdit({ what: "service", item: s })} className={`flex w-full flex-col gap-0.5 py-3 text-left ${s.visible ? "" : "opacity-60"}`}>
-              <span className="t-body line-clamp-2 font-semibold">{s.name[lang]}</span>
+              <span className="t-headline line-clamp-2">{s.name[lang]}</span>
               <span className="t-footnote tnum text-text-muted">
                 {duration(s.durationMin, lang)} · {price(s.priceMinor, lang)}
                 {!s.visible && ` · ${t("adm.hidden")}`}
@@ -91,10 +91,9 @@ function CategoryBlock({ cat, catalog, onEdit }: { cat: CategoryDto; catalog: Ad
             </button>
           )}
         </SortableList>
-      </Card>
-      <Button variant="ghost" className="self-start" icon={<Plus size={18} aria-hidden="true" />} onClick={() => onEdit({ what: "service", item: null, categoryId: cat.id })}>
-        {t("adm.svc.add")}
-      </Button>
-    </section>
+        <Button variant="ghost" className="-ml-4" icon={<Plus size={18} aria-hidden="true" />} onClick={() => onEdit({ what: "service", item: null, categoryId: cat.id })}>
+          {t("adm.svc.add")}
+        </Button>
+    </Card>
   );
 }

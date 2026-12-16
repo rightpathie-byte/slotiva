@@ -40,8 +40,8 @@ export function InviteBody({ role, masters }: { role: "master" | "admin"; master
           ))}
         </div>
       )}
-      <p className="t-callout">{t(role === "master" ? "adm.invite.master" : "adm.invite.admin")}</p>
-      <p className="t-footnote text-text-muted">{t("adm.invite.rule")}</p>
+      <p className="t-callout px-2">{t(role === "master" ? "adm.invite.master" : "adm.invite.admin")}</p>
+      <p className="t-footnote px-2 text-text-muted">{t("adm.invite.rule")}</p>
       {made ? (
         <>
           <p className="t-footnote rounded-md bg-fill p-3 text-tint-accent select-all [overflow-wrap:anywhere]">{made.link}</p>

@@ -391,7 +391,7 @@
 |---|---|---|
 | Заголовок | Сьогодні · {date} | Today · {date} |
 | Увага | {n} записи чекають на вас · Підтвердити запис, чекаємо оплату | {n} bookings need you · Approve a booking, awaiting payment |
-| Аркуш «Чекають на вас» | Підтвердіть запис · Чекаємо оплату, ще {n} хв · Робити нічого не треба. Якщо оплати не буде, час звільниться сам. | Approve booking · Awaiting payment, {n} min left · Nothing to do. If it isn't paid, the time frees up by itself. |
+| Аркуш «Чекають на вас» | Підтвердіть запис · Чекаємо оплату · Робити нічого не треба. Якщо оплати не буде, час звільниться сам. | Approve booking · Awaiting payment · Nothing to do. If it isn't paid, the time frees up by itself. |
 | Блоки | Зараз · Далі · Вільно (натисніть, щоб записати) | Now · Next · Free (tap to book) |
 | Перехід | Увесь день, ще {n} візитів | Full day, {n} more visits |
 | Таби | Розклад · Клієнти · Статистика · Ще | Schedule · Clients · Stats · More |
@@ -399,16 +399,16 @@
 
 ### F-A2. Розклад (A-02)
 
-**S-ADM-SCHEDULE**: перемикач «День / Тиждень» / «Day / Week»; дата з стрілками й свайпом; кнопка «Сьогодні» / «Today». День: колонки майстрів, шкала 15 хв, записи кольором статусу, перерви й закритий час заштриховані. Тап по запису → **S-ADM-BOOKING**.
+**S-ADM-SCHEDULE**: «Увесь день» / «Full day», перемикач «Список · Сітка · Тиждень»; стрілки, свайп і календар за натисканням на дату; кнопка «Сьогодні» / «Today»; «Назад» веде на S-ADM-HOME. Сітка: колонки майстрів, шкала 15 хв, записи кольором статусу, перерви й закритий час заштриховані. Тап по запису → **S-ADM-BOOKING**.
 
 **S-ADM-BOOKING**
 
 | Елемент | UA | EN |
 |---|---|---|
 | Шапка | {client} · {phone} `[Подзвонити]` `[Написати]` | … `[Call]` `[Message]` |
-| Рядки | Послуги · Майстер · Час · Сума · Оплата · Джерело (Telegram / телефоном) | Services · Pro · Time · Total · Payment · Source (Telegram / phone) |
-| Історія | {visits} візитів · {no_shows} неявок · {late_cancels} пізніх скасувань | {visits} visits · {no_shows} no-shows · {late_cancels} late cancellations |
-| Дії (майбутній) | Перенести · Скасувати | Reschedule · Cancel |
+| Рядки | Час великим · Послуги · Майстер · Оплата ({total} на місці / {total}, з них {prepay} наперед / {total} онлайн) · Джерело (Telegram / телефоном) | Time in large type · Services · Pro · Payment ({total} at the salon / {total}, {prepay} of it upfront / {total} online) · Source (Telegram / phone) |
+| Картка клієнта (перехід) | {visits} візитів · {no_shows} неявок · {late_cancels} пізніх скасувань | {visits} visits · {no_shows} no-shows · {late_cancels} late cancellations |
+| Дії (майбутній) | Перенести · Скасувати запис | Reschedule · Cancel booking |
 | Дії (почався/минув) | Прийшов · Не прийшов | Arrived · No-show |
 | D-ADM-CANCEL | Скасувати запис {client} на {date} {time}? Клієнт отримає повідомлення{, передоплату буде повернено}. · `[Скасувати запис]` `[Залишити]` | Cancel {client}'s booking on {date} {time}? The client will be notified{ and the deposit refunded}. |
 | T-NOSHOW | Позначили неявку. У клієнта {n} неявок. | Marked as no-show. Client has {n} no-shows. |
@@ -420,11 +420,11 @@
 | Елемент | UA | EN |
 |---|---|---|
 | Вигляди | Список · Сітка · Тиждень | List · Grid · Week |
-| Минулі візити в списку | Вранці було {n} візити | {n} visits this morning |
+| Минулі візити в списку | Сьогодні вже було {n} візити | {n} visits earlier today |
 | Картка запису, під «Прийшов / Не прийшов» | Можна не відмічати: за годину після кінця візит сам стане «Відбувся». | No need to mark it: an hour after the end it becomes Completed. |
 | D-ADM-CANCEL, клієнт без Telegram | Скасувати запис {client} на {date} {time}? Клієнт записаний телефоном і повідомлення не отримає — попередьте його дзвінком. | Cancel {client}'s booking on {date} {time}? This client booked by phone and won't get a message — please call them. |
 | S-ADM-NEW, кнопка, поки не все вибрано (веде до потрібного місця) | Оберіть або додайте клієнта · Введіть ім'я клієнта · Введіть телефон клієнта · Оберіть послугу · Оберіть майстра · Оберіть час | Choose or add a client · Enter the client's name · Enter the client's phone · Choose a service · Choose a pro · Choose a time |
-| Вільне вікно | Вільно {time_range} `[Записати]` | Free {time_range} `[Book]` |
+| Немає візитів до кінця дня | На сьогодні візитів більше немає. | No more visits today. |
 | Порожній день | На цей день записів немає. | No bookings on this day. |
 | Перетин без деталей | Цей час щойно зайняли. Оберіть інший. | This time was just taken. Choose another. |
 | Немає часу на день | На цей день часу немає. Оберіть інший. | No time on this day. Choose another. |

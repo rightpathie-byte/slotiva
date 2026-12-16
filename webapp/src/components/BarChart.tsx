@@ -28,7 +28,7 @@ export function BarChart({ days, today, lang, title, countLabel }: Props) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="t-callout font-bold">{title}</h2>
+        <h2 className="t-headline">{title}</h2>
         <span className="t-footnote tnum text-text-muted" aria-live="polite">
           {chosen ? `${dateShortOf(chosen.date, lang)} · ${countLabel(chosen.count)}` : countLabel(total)}
         </span>
@@ -83,7 +83,7 @@ export function ShareBar({ label, pct, note }: { label: string; pct: number; not
           {pct}%
         </span>
       </span>
-      <span className="block h-1.5 overflow-hidden rounded-full bg-fill">
+      <span className="block h-2 overflow-hidden rounded-full bg-fill">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
       </span>
     </div>

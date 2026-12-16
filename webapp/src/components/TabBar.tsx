@@ -1,5 +1,5 @@
 // Tab bars of the client and the admin (05-design §4): a floating card; the screen's main action may sit above it.
-import { CalendarDays, ChartColumn, Ellipsis, House, UserRound, UsersRound } from "lucide-react";
+import { CalendarDays, ChartColumn, Ellipsis, House, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { useLocation } from "wouter";
 import { useT } from "../texts";
 import { Dock } from "./Dock";
@@ -21,7 +21,7 @@ const ADMIN_TABS = [
 interface Props {
   kind?: "client" | "admin";
   /** The main action of the screen, pinned above the bar. */
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; icon?: LucideIcon; onClick: () => void };
 }
 
 export function TabBar({ kind = "client", action }: Props) {
@@ -33,13 +33,13 @@ export function TabBar({ kind = "client", action }: Props) {
       <Dock>
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col gap-2.5 bg-linear-to-t from-bg from-85% to-transparent px-3 pt-4 pb-[calc(12px+var(--safe-bottom))]">
           {action && (
-            <Button size="xl" block className="pointer-events-auto" onClick={action.onClick}>
+            <Button size="xl" block className="pointer-events-auto" icon={action.icon && <action.icon size={22} aria-hidden="true" />} onClick={action.onClick}>
               {action.label}
             </Button>
           )}
           <nav className="pointer-events-auto flex rounded-[26px] bg-surface p-[5px]">
             {(kind === "admin" ? ADMIN_TABS : CLIENT_TABS).map(({ path, icon: Icon, key }) => {
-              const active = loc === path || (path === "/admin" && loc.startsWith("/admin/booking/"));
+              const active = loc === path || (path === "/admin" && /^\/admin\/(day$|booking\/)/.test(loc));
               return (
                 <button
                   key={path}

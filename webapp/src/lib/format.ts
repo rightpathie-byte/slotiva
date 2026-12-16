@@ -103,6 +103,16 @@ export function dateShortOf(date: string, lang: Lang): string {
   return lang === "uk" ? `${wd}, ${day} ${mon}` : `${wd}, ${mon} ${day}`;
 }
 
+/** «14–20 груд» · «28 груд – 3 січ» / «Dec 14–20» · «Dec 28 – Jan 3». */
+export function dateSpan(from: string, to: string, lang: Lang): string {
+  const part = (d: string) => ({ day: Number(d.slice(8, 10)), month: MONTH_SHORT[lang][Number(d.slice(5, 7)) - 1] ?? "" });
+  const [a, b] = [part(from), part(to)];
+  const one = (p: { day: number; month: string }) => (lang === "uk" ? `${p.day} ${p.month}` : `${p.month} ${p.day}`);
+  if (from === to) return one(a);
+  if (a.month !== b.month) return `${one(a)} – ${one(b)}`;
+  return lang === "uk" ? `${a.day}–${b.day} ${b.month}` : `${a.month} ${a.day}–${b.day}`;
+}
+
 /** Day strip cell: weekday above the circle and the day number. */
 export function dayCell(date: string, lang: Lang): { weekday: string; day: number } {
   return { weekday: WEEKDAY_SHORT[lang][weekday(date)] ?? "", day: Number(date.slice(8, 10)) };

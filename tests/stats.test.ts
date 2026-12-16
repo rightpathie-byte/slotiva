@@ -160,7 +160,7 @@ describe("ST-07: periods and changes on the screen", () => {
   });
 
   it("change in percent; nothing before → no change is shown", () => {
-    expect([delta(112, 100), delta(92, 100), delta(100, 100), delta(5, 0), delta(null, 5)]).toEqual(["+12%", "−8%", "0%", null, null]);
+    expect([delta(112, 100), delta(92, 100), delta(100, 100), delta(5, 0), delta(null, 5)]).toEqual([12, -8, 0, null, null]);
   });
 
   it("coordinates copied from a map", () => {

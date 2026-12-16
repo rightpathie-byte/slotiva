@@ -1,5 +1,4 @@
-// Agenda rows (05-design §6): time on the left, a card on the right; past visits are dimmed; a free window is dashed.
-import { Plus } from "lucide-react";
+// Agenda rows (05-design §6): time on the left, a card on the right; past visits are dimmed.
 import type { ReactNode } from "react";
 import type { AdminBookingDto } from "../../../shared/types";
 import { time, timeRange } from "../lib/format";
@@ -44,24 +43,6 @@ export function AgendaItem({ b, tz, past, masterName, avatar, onOpen, footer }: 
         </div>
         {footer}
       </Card>
-    </Row>
-  );
-}
-
-export function FreeItem({ startAt, endAt, tz, masterName, onBook }: { startAt: number; endAt: number; tz: string; masterName: string; onBook: () => void }) {
-  const t = useT();
-  return (
-    <Row at={time(startAt, tz, t.lang)}>
-      <button type="button" onClick={onBook} className="pressable flex w-full items-center gap-3 rounded-lg border border-dashed border-tint-strong px-3 py-2.5 text-left">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="t-footnote tnum font-semibold">{t("adm.free", { time_range: timeRange(startAt, endAt, tz, t.lang) })}</span>
-          <span className="t-footnote truncate text-text-muted">{masterName}</span>
-        </span>
-        <span className="t-footnote flex shrink-0 items-center gap-1 font-semibold text-accent">
-          <Plus size={16} aria-hidden="true" />
-          {t("adm.free.book")}
-        </span>
-      </button>
     </Row>
   );
 }

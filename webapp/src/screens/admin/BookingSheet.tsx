@@ -1,6 +1,7 @@
-// S-ADM-BOOKING (F-A2): client with call / message, details, history and the actions the booking allows right now.
+// S-ADM-BOOKING (F-A2): client with call / message, the time, details, the client's card and the actions the booking
+// allows right now. «Прийшов / Не прийшов» appear only after the start.
 // Cancelling asks first (D-ADM-CANCEL); moving picks a master and a time in the same sheet.
-import { MessageCircle, Phone } from "lucide-react";
+import { CalendarSync, Check, Clock, History, MessageCircle, Phone, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AdminBookingCardDto, AdminMasterDto } from "../../../../shared/types";
 import { MINUTE_MS, utcToLocal } from "../../../../src/core/time";
@@ -9,12 +10,15 @@ import { useAdminCard, useBookingAction, useRemindNow, type BookingAction } from
 import { useMe } from "../../api/queries";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
+import { Card } from "../../components/Card";
+import { IconTile } from "../../components/IconTile";
+import { Chevron, InfoRow } from "../../components/InfoRow";
 import { ScreenError } from "../../components/QueryState";
 import { Skeleton } from "../../components/Skeleton";
 import { SlotChip } from "../../components/SlotChip";
 import { StatusBadge } from "../../components/StatusBadge";
 import { SummaryRow } from "../../components/SummaryRow";
-import { dateShort, price, time, timeRange } from "../../lib/format";
+import { dateShort, dayWord, price, time, timeRange } from "../../lib/format";
 import { forward } from "../../lib/nav";
 import { holdsTime } from "../../lib/schedule";
 import { openTelegramLink } from "../../lib/telegram";
@@ -22,7 +26,7 @@ import { useNow } from "../../lib/useNow";
 import { useT } from "../../texts";
 import { TimePicker } from "./TimePicker";
 
-const LINK = "pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-fill px-4 t-body font-semibold text-tint-accent";
+const LINK = "pressable inline-flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[20px] bg-fill px-3 t-body font-semibold text-accent";
 
 export function CallLink({ phone }: { phone: string }) {
   const t = useT();
@@ -39,7 +43,7 @@ export function ContactLinks({ phone, username }: { phone: string | null; userna
   const t = useT();
   if (!phone && !username) return null;
   return (
-    <div className="flex gap-2">
+    <div className="flex gap-2.5">
       {phone && <CallLink phone={phone} />}
       {username && (
         <button type="button" className={LINK} onClick={() => openTelegramLink(`https://t.me/${username}`)}>
@@ -78,7 +82,7 @@ export function BookingSheet({ id, masters, tz, onClose }: Props) {
       ) : (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-7 w-2/3" />
-          <Skeleton className="h-11 w-full rounded-full" />
+          <Skeleton className="h-[52px] w-full rounded-[20px]" />
           <Skeleton className="h-48 w-full" />
         </div>
       )}
@@ -109,7 +113,7 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
   if (mode === "cancel") {
     return (
       <div className="flex flex-col gap-4">
-        <p className="t-body">{t(b.source === "phone" ? "d.adm_cancel.phone" : b.prepayMinor > 0 && (b.status === "confirmed" || b.status === "pending_approval") ? "d.adm_cancel.refund" : "d.adm_cancel", { client: b.clientName, ...when })}</p>
+        <p className="t-body px-2">{t(b.source === "phone" ? "d.adm_cancel.phone" : b.prepayMinor > 0 && (b.status === "confirmed" || b.status === "pending_approval") ? "d.adm_cancel.refund" : "d.adm_cancel", { client: b.clientName, ...when })}</p>
         <Button size="lg" variant="danger" block loading={busy === "cancel"} onClick={() => run("cancel", {}, true)}>
           {t("d.cancel.cta")}
         </Button>
@@ -125,7 +129,7 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
     const master = able.find((m) => m.id === masterId);
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="t-title">{t("s.time.title.resch")}</h2>
+        <h2 className="t-title px-2">{t("s.time.title.resch")}</h2>
         {able.length > 1 && (
           <div className="flex flex-wrap gap-2">
             {able.map((m) => (
@@ -143,6 +147,7 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
           </div>
         )}
         {master && (
+          <Card className="p-4">
           <TimePicker
             master={master}
             tz={tz}
@@ -156,8 +161,9 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
             value={startAt}
             onPick={setStartAt}
           />
+          </Card>
         )}
-        <div className="sticky bottom-0 flex flex-col gap-2.5 bg-surface pt-2">
+        <div className="sticky bottom-0 flex flex-col gap-2.5 bg-bg pt-2">
           <Button
             size="lg"
             block
@@ -176,95 +182,102 @@ function CardBody({ card, masters, tz, onClose }: { card: AdminBookingCardDto; m
   }
 
   const started = b.startAt <= now;
+  const going = started && b.endAt > now && b.status === "confirmed";
   const future = !started && holdsTime(b);
+  const total = price(b.totalMinor, lang);
+  const payment = b.prepayMinor <= 0 ? t("adm.b.pay_onsite", { total }) : b.prepayMinor >= b.totalMinor ? t("adm.b.pay_full", { total }) : t("adm.b.pay_prepay", { total, prepay: price(b.prepayMinor, lang) });
+  const hasCard = !b.synthetic || c.visits + c.noShows + card.history.length > 0;
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex items-start justify-between gap-3">
+    <div className="flex flex-col gap-2.5">
+      <header className="flex items-start justify-between gap-3 px-2">
         <div className="flex min-w-0 flex-col">
           <h2 className="t-title [overflow-wrap:anywhere]">{b.clientName}</h2>
-          {c.phone && <span className="t-callout tnum text-text-muted">{c.phone}</span>}
+          {c.phone && <span className="t-body tnum text-text-muted">{c.phone}</span>}
         </div>
-        <StatusBadge status={b.status} />
+        {going ? (
+          <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-ok-bg px-2.5 text-[13px] font-bold leading-4 text-ok-text">
+            <Clock size={14} strokeWidth={2.4} aria-hidden="true" />
+            {t("adm.now")}
+          </span>
+        ) : (
+          <StatusBadge status={b.status} />
+        )}
       </header>
 
       <ContactLinks phone={c.phone} username={c.username} />
 
-      <div className="divide-y divide-border">
+      <Card className="divide-y divide-border px-4 py-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3">
+          <span className="t-title tnum">{timeRange(b.startAt, b.endAt, tz, lang)}</span>
+          <span className="t-callout">{dayWord(b.startAt, tz, lang, now)}</span>
+        </div>
         <SummaryRow label={t("adm.b.services")} value={b.items.map((i) => i.name[lang]).join(", ")} />
         <SummaryRow label={t("adm.b.master")} value={nameOf(b.masterId)} />
-        <SummaryRow label={t("adm.b.time")} value={<span className="tnum">{`${when.date} · ${timeRange(b.startAt, b.endAt, tz, lang)}`}</span>} />
-        <SummaryRow label={t("adm.b.total")} value={<span className="tnum">{price(b.totalMinor, lang)}</span>} />
-        <SummaryRow label={t("adm.b.payment")} value={b.prepayMinor > 0 ? t("adm.b.prepay", { prepay: price(b.prepayMinor, lang) }) : t("adm.b.onsite")} />
+        <SummaryRow label={t("adm.b.payment")} value={<span className="tnum">{payment}</span>} />
         <SummaryRow label={t("adm.b.source")} value={t(b.source === "phone" ? "adm.b.source.phone" : "adm.b.source.telegram")} />
-      </div>
+      </Card>
 
-      <section className="flex flex-col gap-1.5">
-        <h3 className="t-footnote font-semibold text-text-muted">{t("adm.b.history")}</h3>
-        <p className="t-callout">{[t.plural("adm.b.visits", c.visits), t.plural("adm.b.no_shows", c.noShows), t.plural("adm.b.late", c.lateCancels)].join(" · ")}</p>
-        {card.history.slice(0, 5).map((h) => (
-          <div key={h.id} className="flex items-center justify-between gap-3">
-            <span className="t-footnote min-w-0 truncate text-text-muted">
-              <span className="tnum">{dateShort(h.startAt, tz, lang)}</span> · {h.services.map((s) => s[lang]).join(", ")}
-            </span>
-            <StatusBadge status={h.status} />
-          </div>
-        ))}
-        {(!b.synthetic || c.visits + c.noShows + card.history.length > 0) && (
-          <Button variant="ghost" className="-ml-5 self-start" onClick={() => forward(`/admin/clients/${encodeURIComponent(c.id)}`)}>
-            {t("adm.cl.card")}
-          </Button>
-        )}
-      </section>
+      {hasCard && (
+        <Card onClick={() => forward(`/admin/clients/${encodeURIComponent(c.id)}`)} className="px-4 py-3">
+          <InfoRow
+            left={<IconTile icon={History} size={48} quiet />}
+            value={t("adm.cl.card")}
+            note={[t.plural("adm.b.visits", c.visits), t.plural("adm.b.no_shows", c.noShows), c.lateCancels > 0 ? t.plural("adm.b.late", c.lateCancels) : null].filter(Boolean).join(" · ")}
+            right={<Chevron />}
+          />
+        </Card>
+      )}
 
       {b.status === "pending_approval" && (
-        <div className="flex gap-2">
-          <Button className="flex-1" loading={busy === "approve"} disabled={action.isPending} onClick={() => run("approve")}>
+        <div className="flex gap-2.5">
+          <Button size="lg" className="flex-1" loading={busy === "approve"} disabled={action.isPending} onClick={() => run("approve")}>
             {t("adm.b.approve")}
           </Button>
-          <Button variant="danger" className="flex-1" loading={busy === "decline"} disabled={action.isPending} onClick={() => run("decline", {}, true)}>
+          <Button size="lg" variant="danger" className="flex-1" loading={busy === "decline"} disabled={action.isPending} onClick={() => run("decline", {}, true)}>
             {t("adm.b.decline")}
           </Button>
         </div>
       )}
-      {future && (
-        <div className="flex gap-2">
+      {future && (!b.synthetic || b.status !== "pending_approval") && (
+        <div className="flex gap-2.5">
           {!b.synthetic && (
-            <Button variant="soft" className="flex-1" disabled={action.isPending} onClick={() => setMode("move")}>
+            <Button size="lg" variant={b.status === "pending_approval" ? "soft" : "primary"} className="flex-1" icon={<CalendarSync size={20} aria-hidden="true" />} disabled={action.isPending} onClick={() => setMode("move")}>
               {t("adm.b.reschedule")}
             </Button>
           )}
           {b.status !== "pending_approval" && (
-            <Button variant="ghost" className="flex-1" disabled={action.isPending} onClick={() => setMode("cancel")}>
-              {t("adm.b.cancel")}
+            <Button size="lg" variant="danger" className="flex-1" disabled={action.isPending} onClick={() => setMode("cancel")}>
+              {t("d.cancel.cta")}
             </Button>
           )}
         </div>
       )}
       {demo && future && !b.synthetic && b.status === "confirmed" && c.hasTelegram && (
-        <Button variant="soft" block loading={remind.isPending} onClick={() => remind.mutate(b.id)}>
+        <Button size="lg" variant="soft" block loading={remind.isPending} onClick={() => remind.mutate(b.id)}>
           {t("adm.b.remind")}
         </Button>
       )}
-      {started && <AttendanceButtons status={b.status} busy={busy} onMark={(a) => run(a)} />}
+      {started && <AttendanceButtons status={b.status} busy={busy} size="lg" onMark={(a) => run(a)} />}
+      {started && b.status === "confirmed" && <p className="t-footnote px-2 text-text-muted">{t("adm.b.mark_note")}</p>}
     </div>
   );
 }
 
 /** «Прийшов» / «Не прийшов»: the mark already made is not offered again, the other one can fix a mistake. */
-export function AttendanceButtons({ status, busy, onMark }: { status: string; busy?: string | null; onMark: (a: "arrived" | "no-show") => void }) {
+export function AttendanceButtons({ status, busy, size, onMark }: { status: string; busy?: string | null; size?: "md" | "lg"; onMark: (a: "arrived" | "no-show") => void }) {
   const t = useT();
   const arrived = status === "confirmed" || status === "no_show";
   const noShow = status === "confirmed" || status === "completed";
   if (!arrived && !noShow) return null;
   return (
-    <div className="flex gap-2">
+    <div className="flex gap-2.5">
       {arrived && (
-        <Button className="flex-1" loading={busy === "arrived"} disabled={!!busy} onClick={() => onMark("arrived")}>
+        <Button size={size} className="flex-1" icon={<Check size={20} aria-hidden="true" />} loading={busy === "arrived"} disabled={!!busy} onClick={() => onMark("arrived")}>
           {t("adm.b.arrived")}
         </Button>
       )}
       {noShow && (
-        <Button variant="danger" className="flex-1" loading={busy === "no-show"} disabled={!!busy} onClick={() => onMark("no-show")}>
+        <Button size={size} variant="danger" className="flex-1" icon={<X size={20} aria-hidden="true" />} loading={busy === "no-show"} disabled={!!busy} onClick={() => onMark("no-show")}>
           {t("adm.b.no_show")}
         </Button>
       )}

@@ -82,8 +82,9 @@ export function Away({ id }: { id: string }) {
 
   return (
     <Screen onBack={() => back(card)}>
-      <div className="flex flex-col gap-5 px-4 pb-6 pt-4">
+      <div className="flex flex-col gap-2.5 px-3 pb-6 pt-3">
         <StepHeader label={nameOf(id)} title={t("adm.ms.away")} />
+        <Card className="flex flex-col gap-4 p-4">
         <div className="grid grid-cols-2 gap-3">
           <TextField
             label={t("adm.hr.from")}
@@ -106,24 +107,25 @@ export function Away({ id }: { id: string }) {
             ))}
           </div>
         </div>
+        </Card>
 
         {affected.error && !affected.data ? (
           <ScreenError error={affected.error} onRetry={() => affected.refetch()} />
         ) : !affected.data ? (
           !bad && <Skeleton className="h-48 w-full rounded-lg" />
         ) : list.length === 0 ? (
-          <p className="t-body text-text-muted">{t("adm.aw.none")}</p>
+          <p className="t-body px-2 text-text-muted">{t("adm.aw.none")}</p>
         ) : (
-          <section className="flex flex-col gap-3">
-            <h2 className="t-headline">{t("adm.aw.affected", { n: list.length })}</h2>
+          <section className="flex flex-col gap-2.5 pt-1.5">
+            <h2 className="t-headline px-2">{t("adm.aw.affected", { n: list.length })}</h2>
             {list.length > 1 && (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 {list.some((x) => x.masters.length > 0) && (
-                  <Button variant="soft" block onClick={() => all((x) => x.masters[0] ?? choices[x.booking.id] ?? "")}>
+                  <Button size="lg" variant="soft" block onClick={() => all((x) => x.masters[0] ?? choices[x.booking.id] ?? "")}>
                     {t("adm.aw.all_transfer")}
                   </Button>
                 )}
-                <Button variant="soft" block onClick={() => all(() => CANCEL)}>
+                <Button size="lg" variant="soft" block onClick={() => all(() => CANCEL)}>
                   {t("adm.aw.all_cancel")}
                 </Button>
               </div>
@@ -162,7 +164,7 @@ function Affected({ x, tz, choice, nameOf, onPick }: { x: AffectedBookingDto; tz
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-0.5">
-        <span className="t-body font-semibold [overflow-wrap:anywhere]">{b.clientName}</span>
+        <span className="t-headline [overflow-wrap:anywhere]">{b.clientName}</span>
         <span className="t-footnote tnum text-text-muted">
           {dateShort(b.startAt, tz, lang)} · {timeRange(b.startAt, b.endAt, tz, lang)}
         </span>

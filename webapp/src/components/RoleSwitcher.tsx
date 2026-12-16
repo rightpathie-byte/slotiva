@@ -101,7 +101,7 @@ export function NichePicker({ onDone }: { onDone?: () => void }) {
         onDone?.();
         // A step of the booking or a card of the old salon has nothing to show any more.
         const home = ROLES.find((r) => r.id === roleOf(path))?.path ?? "/";
-        if (path !== "/admin/settings") jump(home);
+        if (!path.startsWith("/admin/settings")) jump(home);
       },
     });
   };

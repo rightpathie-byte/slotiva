@@ -55,16 +55,39 @@ export function freeWindows(s: AdminScheduleDto, masterId: string, date: string,
     .map(([startAt, endAt]) => ({ masterId, startAt, endAt }));
 }
 
-export type AgendaRow = { kind: "booking"; at: number; booking: AdminBookingDto } | { kind: "free"; at: number; window: FreeWindow };
+export interface TodayView {
+  /** Visits going on right now. */
+  current: AdminBookingDto[];
+  /** Visits still to start today, the nearest first. */
+  next: AdminBookingDto[];
+  /** The nearest free window of every master. */
+  free: FreeWindow[];
+}
 
-export function agenda(s: AdminScheduleDto, masterIds: readonly string[], date: string, tz: string, now: number): AgendaRow[] {
-  const rows: AgendaRow[] = [];
-  for (const id of masterIds) {
-    for (const booking of dayBookings(s.bookings, date, tz, id)) rows.push({ kind: "booking", at: booking.startAt, booking });
-    for (const window of freeWindows(s, id, date, tz, now)) rows.push({ kind: "free", at: window.startAt, window });
-  }
-  // At the same moment visits go before free windows.
-  return rows.sort((a, b) => a.at - b.at || (a.kind === b.kind ? 0 : a.kind === "booking" ? -1 : 1));
+/** «Зараз», «Далі» and «Вільно» of S-ADM-HOME. */
+export function todayView(s: AdminScheduleDto, masterIds: readonly string[], date: string, tz: string, now: number): TodayView {
+  const day = dayBookings(s.bookings, date, tz).filter((b) => masterIds.includes(b.masterId));
+  return {
+    current: day.filter((b) => b.startAt <= now && b.endAt > now && b.status !== "no_show"),
+    next: day.filter((b) => b.startAt > now && holdsTime(b)),
+    free: masterIds.flatMap((id) => freeWindows(s, id, date, tz, now).slice(0, 1)).sort((a, b) => a.startAt - b.startAt),
+  };
+}
+
+/** Bookings that wait: the ones to approve first, then those waiting for the payment; each by time. */
+export function needAttention(list: readonly AdminBookingDto[], now: number): AdminBookingDto[] {
+  const rank = (b: AdminBookingDto) => (b.status === "pending_approval" ? 0 : 1);
+  return list.filter((b) => (b.status === "pending_approval" || b.status === "pending_payment") && b.startAt > now).sort((a, b) => rank(a) - rank(b) || a.startAt - b.startAt);
+}
+
+/** The longest range one schedule request may cover (the server's limit). */
+const MAX_RANGE_DAYS = 31;
+
+/** The whole booking horizon from today on, cut into ranges the server accepts. */
+export function horizonRanges(today: string, horizonDays: number): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  for (let d = 0; d <= horizonDays; d += MAX_RANGE_DAYS) out.push({ from: addDays(today, d), to: addDays(today, Math.min(d + MAX_RANGE_DAYS - 1, horizonDays)) });
+  return out;
 }
 
 export interface DayStats {

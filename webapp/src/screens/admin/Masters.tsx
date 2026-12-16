@@ -18,8 +18,8 @@ export function Masters() {
   const masters = catalog.data?.masters;
   return (
     <Screen onBack={() => back("/admin/more")}>
-      <div className="flex flex-col gap-5 px-4 pb-10 pt-4">
-        <header className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-2.5 px-3 pb-10 pt-3">
+        <header className="flex items-center justify-between gap-3 pl-2">
           <h1 className="t-display">{t("adm.ms.title")}</h1>
           <Button icon={<Plus size={18} aria-hidden="true" />} onClick={() => forward("/admin/masters/new")}>
             {t("adm.ms.add")}
@@ -34,9 +34,9 @@ export function Masters() {
             <SortableList items={masters} handleLabel={t("adm.drag")} onOrder={(ids) => order.mutate(ids)}>
               {(m) => (
                 <button type="button" onClick={() => forward(`/admin/masters/${encodeURIComponent(m.id)}`)} className={`flex w-full items-center gap-3 py-3 text-left ${m.visible ? "" : "opacity-60"}`}>
-                  <Avatar name={m.name} photo={m.photo} size={44} index={masters.indexOf(m)} />
+                  <Avatar name={m.name} photo={m.photo} size={48} index={masters.indexOf(m)} />
                   <span className="flex min-w-0 flex-col">
-                    <span className="t-body truncate font-semibold">{m.name}</span>
+                    <span className="t-headline truncate">{m.name}</span>
                     <span className="t-footnote truncate text-text-muted">{[m.visible ? null : t("adm.ms.hidden"), m.title[t.lang], t.plural("adm.ms.services", m.serviceIds.length)].filter(Boolean).join(" · ")}</span>
                   </span>
                 </button>

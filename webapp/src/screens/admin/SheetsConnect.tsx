@@ -10,7 +10,7 @@ import { Card } from "../../components/Card";
 import { EmptyState } from "../../components/EmptyState";
 import { Notice } from "../../components/Notice";
 import { errorKey, ScreenError } from "../../components/QueryState";
-import { Screen } from "../../components/Screen";
+import { Screen, StepHeader } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { TextField } from "../../components/TextField";
 import { toast } from "../../components/Toast";
@@ -23,8 +23,8 @@ export function SheetsConnect() {
   const sheets = useSheets();
   return (
     <Screen onBack={() => back("/admin/more")}>
-      <div className="flex flex-col gap-5 px-4 pb-10 pt-4">
-        <h1 className="t-display">{t("adm.sh.title")}</h1>
+      <div className="flex flex-col gap-2.5 px-3 pb-10 pt-3">
+        <StepHeader title={t("adm.sh.title")} />
         {sheets.error && !sheets.data ? (
           <ScreenError error={sheets.error} onRetry={() => sheets.refetch()} />
         ) : !sheets.data ? (

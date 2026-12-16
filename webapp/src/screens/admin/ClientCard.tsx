@@ -38,7 +38,7 @@ export function ClientCard({ id }: { id: string }) {
         ) : card.error ? (
           <ScreenError error={card.error} onRetry={() => card.refetch()} />
         ) : (
-          <div className="flex flex-col gap-3 px-4 pt-4">
+          <div className="flex flex-col gap-2.5 px-3 pt-3">
             <Skeleton className="h-9 w-2/3" />
             <Skeleton className="h-56 w-full rounded-lg" />
           </div>
@@ -51,8 +51,8 @@ export function ClientCard({ id }: { id: string }) {
   const run = (action: "block" | "unblock" | "reset-counters") => act.mutate(action, { onSettled: () => setAsking(null) });
   return (
     <Screen onBack={leave}>
-      <div className="flex flex-col gap-5 px-4 pb-10 pt-4">
-        <header className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2.5 px-3 pb-10 pt-3">
+        <header className="flex flex-col gap-1 px-2 pb-0.5">
           <h1 className="t-display [overflow-wrap:anywhere]">{c.name}</h1>
           {c.phone && <span className="t-callout tnum text-text-muted">{c.phone}</span>}
           {!c.hasTelegram && <span className="t-footnote text-text-muted">{t("adm.cl.phone_only")}</span>}
@@ -61,33 +61,33 @@ export function ClientCard({ id }: { id: string }) {
         {c.botBlocked && <Notice text={t("adm.cl.bot_blocked")} />}
         <ContactLinks phone={c.phone} username={c.username} />
 
-        <Card className="divide-y divide-border px-4">
+        <Card className="divide-y divide-border px-4 py-1">
           <SummaryRow label={t("adm.cl.visits")} value={<span className="tnum">{c.visits}</span>} />
           <SummaryRow label={t("adm.cl.spent")} value={<span className="tnum">{price(spentMinor, lang)}</span>} />
           <SummaryRow label={t("adm.cl.no_shows")} value={<span className="tnum">{c.noShows}</span>} />
           <SummaryRow label={t("adm.cl.late")} value={<span className="tnum">{c.lateCancels}</span>} />
         </Card>
         {/* Demo: a made-up client has nothing to change. */}
-        {!c.synthetic && <div className="flex flex-wrap gap-2">
+        {!c.synthetic && <div className="flex flex-wrap gap-2.5">
           {counted && (
-            <Button variant="soft" className="flex-1" disabled={act.isPending} onClick={() => setAsking("reset-counters")}>
+            <Button size="lg" variant="soft" className="flex-1" disabled={act.isPending} onClick={() => setAsking("reset-counters")}>
               {t("adm.cl.reset")}
             </Button>
           )}
           {c.blocked ? (
-            <Button className="flex-1" loading={act.isPending} onClick={() => run("unblock")}>
+            <Button size="lg" className="flex-1" loading={act.isPending} onClick={() => run("unblock")}>
               {t("adm.cl.unblock")}
             </Button>
           ) : (
-            <Button variant="danger" className="flex-1" disabled={act.isPending} onClick={() => setAsking("block")}>
+            <Button size="lg" variant="danger" className="flex-1" disabled={act.isPending} onClick={() => setAsking("block")}>
               {t("adm.cl.block")}
             </Button>
           )}
         </div>}
 
         {bookings.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="t-headline">{t("adm.cl.bookings")}</h2>
+          <section className="flex flex-col gap-2.5 pt-1.5">
+            <h2 className="t-headline px-2">{t("adm.cl.bookings")}</h2>
             <Card className="divide-y divide-border px-4">
               {bookings.map((b) => (
                 <div key={b.id} className="flex items-start justify-between gap-3 py-3">
@@ -106,8 +106,8 @@ export function ClientCard({ id }: { id: string }) {
           </section>
         )}
         {reviews.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="t-headline">{t("adm.cl.reviews")}</h2>
+          <section className="flex flex-col gap-2.5 pt-1.5">
+            <h2 className="t-headline px-2">{t("adm.cl.reviews")}</h2>
             <Card className="divide-y divide-border px-4">
               {reviews.map((r) => (
                 <div key={r.id} className="flex flex-col gap-1 py-3">
@@ -124,7 +124,7 @@ export function ClientCard({ id }: { id: string }) {
       </div>
       <BottomSheet open={asking !== null} onClose={() => setAsking(null)}>
         <div className="flex flex-col gap-4">
-          <p className="t-body">{t(asking === "reset-counters" ? "d.cl.reset" : "d.cl.block", { client: c.name })}</p>
+          <p className="t-body px-2">{t(asking === "reset-counters" ? "d.cl.reset" : "d.cl.block", { client: c.name })}</p>
           <Button size="lg" variant={asking === "reset-counters" ? "primary" : "danger"} block loading={act.isPending} onClick={() => asking && run(asking)}>
             {t(asking === "reset-counters" ? "adm.cl.reset" : "adm.cl.block")}
           </Button>
