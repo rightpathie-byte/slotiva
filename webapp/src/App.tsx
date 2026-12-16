@@ -238,7 +238,12 @@ function Routes() {
       </Route>
       <Route path="/master">
         <Staff role="master">
-          <MasterDay />
+          <MasterDay key="day" />
+        </Staff>
+      </Route>
+      <Route path="/master/week">
+        <Staff role="master">
+          <MasterDay key="week" view="week" />
         </Staff>
       </Route>
       {/* Unknown route (old link, a screen of a later stage) → home. */}

@@ -1,5 +1,5 @@
-// Tab bars of the client and the admin (05-design §4): a floating card; the screen's main action may sit above it.
-import { CalendarDays, ChartColumn, Ellipsis, House, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+// Tab bars of the client, the admin and the master (05-design §4): a floating card; the screen's main action may sit above it.
+import { CalendarDays, CalendarRange, ChartColumn, Ellipsis, House, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { useLocation } from "wouter";
 import { useT } from "../texts";
 import { Dock } from "./Dock";
@@ -17,9 +17,14 @@ const ADMIN_TABS = [
   { path: "/admin/stats", icon: ChartColumn, key: "adm.tab.stats" },
   { path: "/admin/more", icon: Ellipsis, key: "adm.tab.more" },
 ] as const;
+const MASTER_TABS = [
+  { path: "/master", icon: CalendarDays, key: "m.day" },
+  { path: "/master/week", icon: CalendarRange, key: "m.week" },
+] as const;
+const TABS = { client: CLIENT_TABS, admin: ADMIN_TABS, master: MASTER_TABS };
 
 interface Props {
-  kind?: "client" | "admin";
+  kind?: keyof typeof TABS;
   /** The main action of the screen, pinned above the bar. */
   action?: { label: string; icon?: LucideIcon; onClick: () => void };
 }
@@ -38,7 +43,7 @@ export function TabBar({ kind = "client", action }: Props) {
             </Button>
           )}
           <nav className="pointer-events-auto flex rounded-[26px] bg-surface p-[5px]">
-            {(kind === "admin" ? ADMIN_TABS : CLIENT_TABS).map(({ path, icon: Icon, key }) => {
+            {TABS[kind].map(({ path, icon: Icon, key }) => {
               const active = loc === path || (path === "/admin" && /^\/admin\/(day$|booking\/)/.test(loc));
               return (
                 <button

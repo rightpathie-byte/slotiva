@@ -13,6 +13,7 @@ import { Button } from "../../components/Button";
 import { CalendarSheet } from "../../components/CalendarSheet";
 import { Card } from "../../components/Card";
 import { DateNav, DaySlide, SwipeArea } from "../../components/DateNav";
+import { DayTile } from "../../components/DayTile";
 import { EmptyState } from "../../components/EmptyState";
 import { Chevron } from "../../components/InfoRow";
 import { MasterFilter } from "../../components/MasterFilter";
@@ -24,7 +25,7 @@ import { Skeleton } from "../../components/Skeleton";
 import { TabBar } from "../../components/TabBar";
 import { toast } from "../../components/Toast";
 import { DayVisitRow, NowRow, PastToggle } from "../../components/VisitRow";
-import { dateFull, dateRange, dateShort, dateSpan, dayCell, time, timeRange, todayIn } from "../../lib/format";
+import { dateFull, dateRange, dateShort, dateSpan, time, timeRange, todayIn } from "../../lib/format";
 import { back, forward, jump } from "../../lib/nav";
 import { dayBookings, dayStats, weekStart, workSpans } from "../../lib/schedule";
 import { useNow } from "../../lib/useNow";
@@ -211,14 +212,10 @@ export function Schedule() {
         {dateRange(monday, 7).map((d) => {
           const st = dayStats(s, ids, d, tz);
           const on = d === today;
-          const cell = dayCell(d, lang);
           const closed = st.count === 0 && ids.every((id) => workSpans(s, id, d, tz).length === 0);
           return (
             <button key={d} type="button" onClick={() => set({ date: d, view: "list" })} className="pressable flex min-h-[76px] w-full items-center gap-3.5 text-left">
-              <span className={`flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-[18px] ${on ? "bg-accent text-on-accent" : "bg-fill"}`}>
-                <span className="t-micro">{cell.weekday}</span>
-                <span className="t-headline tnum">{cell.day}</span>
-              </span>
+              <DayTile date={d} on={on} />
               <span className="flex min-w-0 flex-1 flex-col gap-2">
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="t-callout tnum font-semibold">{t.plural("adm.count", st.count)}</span>

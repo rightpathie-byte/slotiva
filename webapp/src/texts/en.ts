@@ -504,6 +504,11 @@ export const en: Record<TextKey, string> = {
   "d.keep": "Keep as is",
 
   "m.title": "My day",
+  "m.title.week": "My week",
+  "m.none": "No bookings",
+  "m.next": "Next, in {n} min",
+  "m.next_at": "Next, at {time}",
+  "m.now": "With you now, {n} min left",
   "m.day": "Day",
   "m.week": "Week",
   "m.empty.today": "No bookings today.",

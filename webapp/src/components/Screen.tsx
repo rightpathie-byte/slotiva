@@ -2,7 +2,7 @@
 // step label + display title. Outside Telegram a small in-page «back» stands in for the native one.
 import { ChevronLeft } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { showBackButton, tg } from "../lib/telegram";
 import { navDirection } from "../lib/nav";
 import { RoleSwitcher } from "./RoleSwitcher";
@@ -27,6 +27,11 @@ interface Props {
 
 export function Screen({ children, onBack = null, className = "", switcher = false }: Props) {
   useBackButton(onBack);
+  // The page itself scrolls, so without this a new screen opens in the middle. The braces matter: newer browsers
+  // return a promise from scrollTo, and React would take it for a cleanup function.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   const reduce = useReducedMotion();
   const dir = navDirection();
   const x = reduce ? 0 : dir === "forward" ? 48 : dir === "back" ? -48 : 0;

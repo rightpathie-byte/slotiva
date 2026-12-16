@@ -1,7 +1,7 @@
 // Schedule math of the admin screens (08-quality AD-09…AD-11): webapp/src/lib/schedule.ts.
 import { describe, expect, it } from "vitest";
 import type { AdminBookingDto, AdminScheduleDto } from "../shared/types";
-import { blockLines, dayBookings, dayStats, freeWindows, gridBounds, horizonRanges, needAttention, shortName, timeIssue, timeOptions, todayView, weekStart } from "../webapp/src/lib/schedule";
+import { blockLines, dayBookings, dayStats, freeWindows, gridBounds, horizonRanges, masterFocus, needAttention, shortName, tapZones, timeIssue, timelineBounds, timelineHourPx, timeOptions, todayView, weekStart } from "../webapp/src/lib/schedule";
 import { kyiv } from "./helpers/api";
 
 const TZ = "Europe/Kyiv";
@@ -133,6 +133,38 @@ describe("AD-23: the first screen of the admin", () => {
       { from: "2026-12-15", to: "2027-01-14" },
       { from: "2027-01-15", to: "2027-02-14" },
       { from: "2027-02-15", to: "2027-03-15" },
+    ]);
+  });
+});
+
+describe("MS-01: the master's day", () => {
+  it("the card shows the visit going on, then the next one; a marked visit gives way", () => {
+    const day = [booking("a", "10:00", "11:00"), booking("b", "11:00", "12:00"), booking("c", "15:00", "16:00")];
+    expect(masterFocus(day, at("10:20"))?.id).toBe("a");
+    expect(masterFocus(day, at("11:00"))?.id).toBe("b");
+    expect(masterFocus(day, at("12:30"))?.id).toBe("c");
+    expect(masterFocus(day, at("16:00"))).toBeNull();
+    expect(masterFocus([{ ...day[0]!, status: "completed" }, day[1]!], at("10:20"))?.id).toBe("b");
+  });
+
+  it("whole hours around the visits and the present moment, without a long empty morning", () => {
+    const day = [booking("a", "10:30", "11:15"), booking("b", "16:00", "17:00")];
+    expect(timelineBounds(day, TZ, null)).toEqual({ from: 600, to: 1020 });
+    expect(timelineBounds(day, TZ, 9 * 60 + 20)).toEqual({ from: 540, to: 1020 });
+    expect(timelineBounds(day, TZ, 6 * 60)).toEqual({ from: 480, to: 1020 });
+    expect(timelineBounds(day, TZ, 18 * 60 + 10)).toEqual({ from: 600, to: 1140 });
+    expect(timelineBounds([booking("late", "23:00", "23:59")], TZ, null)).toEqual({ from: 1380, to: 1440 });
+  });
+
+  it("a short visit is at least 44 px for a finger: free time around it counts, neighbours make the day taller", () => {
+    const px = (list: { startAt: number; endAt: number }[]) => timelineHourPx(list, TZ);
+    expect(px([booking("a", "10:00", "11:00")])).toBe(96);
+    expect(px([booking("a", "10:00", "10:15"), booking("b", "12:00", "13:00")])).toBe(132);
+    const tight = [booking("a", "10:00", "10:15"), booking("b", "10:15", "10:30"), booking("c", "10:30", "10:45")];
+    expect(px(tight)).toBe(176);
+    expect(tapZones([booking("a", "10:00", "10:15"), booking("b", "10:45", "11:00")], TZ)).toEqual([
+      { start: 585, end: 630 },
+      { start: 630, end: 675 },
     ]);
   });
 });

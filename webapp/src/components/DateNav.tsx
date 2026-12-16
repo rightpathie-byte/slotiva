@@ -12,11 +12,13 @@ interface Props {
   onMove: (dir: -1 | 1) => void;
   /** A tap on the date (a calendar). */
   onPick?: () => void;
+  /** Takes the place of the arrows (the «Демо» capsule). */
+  right?: ReactNode;
   /** Shown when the current day is not on the screen. */
   onToday?: (() => void) | null;
 }
 
-export function DateNav({ title, subtitle, onMove, onPick, onToday }: Props) {
+export function DateNav({ title, subtitle, onMove, onPick, right, onToday }: Props) {
   const t = useT();
   const arrow = (dir: -1 | 1) => (
     <button
@@ -53,8 +55,12 @@ export function DateNav({ title, subtitle, onMove, onPick, onToday }: Props) {
           </span>
         )}
       </div>
-      {arrow(-1)}
-      {arrow(1)}
+      {right ?? (
+        <>
+          {arrow(-1)}
+          {arrow(1)}
+        </>
+      )}
     </div>
   );
 }

@@ -74,6 +74,53 @@ export function todayView(s: AdminScheduleDto, masterIds: readonly string[], dat
   };
 }
 
+/** The master's card on top: the visit going on (unless already marked), else the next one of the day. */
+export function masterFocus(day: readonly AdminBookingDto[], now: number): AdminBookingDto | null {
+  return day.find((b) => b.startAt <= now && b.endAt > now && b.status === "confirmed") ?? day.find((b) => b.startAt > now && holdsTime(b)) ?? null;
+}
+
+/** Start and end in minutes of the day the visit starts on. */
+export function visitMinutes(b: { startAt: number; endAt: number }, tz: string): { start: number; end: number } {
+  const start = utcToLocal(b.startAt, tz).minute;
+  return { start, end: start + Math.round((b.endAt - b.startAt) / MINUTE_MS) };
+}
+
+/** A finger's width and the lowest block that fits a line of text, px. */
+export const TAP_PX = 44;
+const LINE_PX = 33;
+/** Free minutes counted before the first visit and after the last one. */
+const EDGE_MIN = 15;
+
+/** Where a tap still opens each visit, in minutes: the visit itself and up to half of the free time on either side. */
+export function tapZones(list: readonly { startAt: number; endAt: number }[], tz: string): { start: number; end: number }[] {
+  const m = list.map((b) => visitMinutes(b, tz));
+  return m.map((v, i) => {
+    const before = m[i - 1];
+    const after = m[i + 1];
+    return { start: before ? v.start - Math.max(0, v.start - before.end) / 2 : v.start - EDGE_MIN, end: after ? v.end + Math.max(0, after.start - v.end) / 2 : v.end + EDGE_MIN };
+  });
+}
+
+/** Height of an hour: short visits make the day taller, so each can be read and hit with a finger. */
+export function timelineHourPx(list: readonly { startAt: number; endAt: number }[], tz: string): number {
+  const zones = tapZones(list, tz);
+  const need = list.map((b, i) => {
+    const v = visitMinutes(b, tz);
+    const zone = zones[i]!;
+    return Math.max((LINE_PX * 60) / Math.max(5, v.end - v.start), (TAP_PX * 60) / Math.max(5, zone.end - zone.start));
+  });
+  return Math.ceil(Math.min(180, Math.max(96, ...need)));
+}
+
+/** Whole hours the master's day is drawn in: all its visits and the present moment, but at most two idle hours before the first visit. */
+export function timelineBounds(list: readonly { startAt: number; endAt: number }[], tz: string, nowMin: number | null): { from: number; to: number } {
+  const m = list.map((b) => visitMinutes(b, tz));
+  const first = Math.min(...m.map((x) => x.start));
+  const last = Math.max(...m.map((x) => x.end));
+  const from = nowMin === null ? first : Math.max(Math.min(first, nowMin), first - 120);
+  return { from: Math.floor(from / 60) * 60, to: Math.ceil(Math.max(last, nowMin ?? 0) / 60) * 60 };
+}
+
 /** Bookings that wait: the ones to approve first, then those waiting for the payment; each by time. */
 export function needAttention(list: readonly AdminBookingDto[], now: number): AdminBookingDto[] {
   const rank = (b: AdminBookingDto) => (b.status === "pending_approval" ? 0 : 1);
