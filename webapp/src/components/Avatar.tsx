@@ -24,7 +24,7 @@ export function Avatar({ name, photo, size = 48, index = 0 }: Props) {
   // Telegram file ids (tg:…) need the photo proxy of stage 6; until then — initials.
   const src = photo && photo.startsWith("/") && !broken ? photo : null;
   const style = { width: size, height: size };
-  if (src) return <img src={src} alt="" width={size} height={size} style={style} loading="lazy" onError={() => setBroken(true)} className="shrink-0 rounded-full bg-surface-soft object-cover" />;
+  if (src) return <img src={src} alt="" width={size} height={size} style={style} loading="lazy" onError={() => setBroken(true)} className="shrink-0 rounded-full bg-fill object-cover" />;
   return (
     <span style={{ ...style, fontSize: Math.round(size * 0.36) }} className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${PALETTE[index % PALETTE.length]}`}>
       {initials(name)}

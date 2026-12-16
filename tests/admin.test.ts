@@ -5,7 +5,7 @@ import { getClient } from "../src/db/repos/clients";
 import { updateTenantSettings } from "../src/db/repos/tenants";
 import { DEFAULT_SETTINGS } from "../shared/types";
 import { bookingBody, call, createTestApi, H, idemKey, kyiv, makeMember, MARYNA, MIN, NOW, OKSANA, productionSalon, SVC, type Caller, type TestApi } from "./helpers/api";
-import { defaultTelegram } from "./helpers/setup";
+import { defaultTelegram, isMessage, shown } from "./helpers/setup";
 
 const TUE = "2026-12-15";
 const ANNA = { id: 201, first_name: "Анна", language_code: "uk" };
@@ -40,8 +40,8 @@ async function version(id: string): Promise<number> {
 
 const sentTexts = (chatId: number) =>
   defaultTelegram()
-    .calls.filter((c) => c.method === "sendMessage" && Number(c.body.chat_id) === chatId)
-    .map((c) => String(c.body.text));
+    .calls.filter((c) => isMessage(c) && Number(c.body.chat_id) === chatId)
+    .map(shown);
 
 describe("AD-01: schedule", () => {
   it("bookings, masters, weekly hours and blocked time of the period", async () => {
@@ -108,7 +108,7 @@ describe("AD-04: the salon cancels (RU-06)", () => {
     const r = await admin("POST", `/api/admin/bookings/${b.id}/cancel`, { version: 1 });
     expect(r.status).toBe(200);
     expect(r.body.booking.status).toBe("cancelled_salon");
-    expect(sentTexts(ANNA.id)).toEqual(["На жаль, ваш запис на вт, 15 груд о 11:00 скасовано салоном. Оберіть інший час — будемо раді вас бачити."]);
+    expect(sentTexts(ANNA.id)).toEqual([expect.stringMatching(/^На жаль, салон скасував ваш запис\nвт, 15 грудня, 11:00–[^]+\nОберіть інший час — будемо раді вас бачити\.$/)]);
     expect(sentTexts(ADMIN.id)).toEqual([]);
     expect(sentTexts(OKSANA_TG.id)[0]).toMatch(/^❌ Скасовано: Олена/);
     // a past visit can't be cancelled
@@ -310,7 +310,7 @@ describe("AD-08: Approve / Decline buttons in the bot", () => {
     defaultTelegram().calls.length = 0;
     await pressButton(ADMIN, `adm:approve:${b.id}`);
     expect((await admin("GET", `/api/admin/bookings/${b.id}`)).body.booking.status).toBe("confirmed");
-    expect(sentTexts(ANNA.id)[0]).toContain("✅ Записали вас!");
+    expect(sentTexts(ANNA.id)[0]).toContain("✅ Ви записані в ");
     const answers = defaultTelegram().calls.filter((c) => c.method === "answerCallbackQuery").map((c) => c.body.text);
     expect(answers).toEqual(["Підтверджено"]);
     await pressButton(ADMIN, `adm:approve:${b.id}`);
@@ -324,7 +324,7 @@ describe("AD-08: Approve / Decline buttons in the bot", () => {
     defaultTelegram().calls.length = 0;
     await pressButton(ADMIN, `adm:decline:${b.id}`);
     expect((await admin("GET", `/api/admin/bookings/${b.id}`)).body.booking.status).toBe("cancelled_salon");
-    expect(sentTexts(ANNA.id)[0]).toBe("На жаль, салон не зможе прийняти вас вт, 15 груд о 11:00. Оберіть інший час.");
+    expect(sentTexts(ANNA.id)[0]).toMatch(/^На жаль, салон не зможе прийняти вас\nвт, 15 грудня, 11:00–[^]+\nОберіть інший час\.$/);
   });
 
   it("approve / decline through the API need pending_approval", async () => {

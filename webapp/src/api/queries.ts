@@ -1,6 +1,7 @@
 // TanStack Query hooks over the client API (06-architecture §7.2).
 import { QueryClient, useQuery } from "@tanstack/react-query";
-import type { AvailabilityDayDto, BookingDto, DaySlotsDto, MeDto, PaymentStateDto, SalonDto, SlotDto } from "../../../shared/types";
+import type { AvailabilityDayDto, BookingDto, DaySlotsDto, MeDto, PaymentStateDto, SalonDto } from "../../../shared/types";
+import { pickTips, tipDays, type Tip } from "../lib/tips";
 import { ApiError, get } from "./client";
 
 export const queryClient = new QueryClient({
@@ -25,7 +26,6 @@ export const keys = {
   bookings: ["bookings"] as const,
   availability: (services: string, master: string, from: string, days: number) => ["availability", services, master, from, days] as const,
   slots: (services: string, master: string, date: string) => ["slots", services, master, date] as const,
-  nearest: (services: string, master: string) => ["nearest", services, master] as const,
 };
 
 export function useMe() {
@@ -75,11 +75,14 @@ export function useDaySlots(services: string[], master: string, date: string | n
   });
 }
 
-export function useNearest(services: string[], master: string) {
-  const s = services.join(",");
-  return useQuery({
-    queryKey: keys.nearest(s, master),
-    queryFn: () => get<{ slots: SlotDto[] }>(`/slots/nearest?${qs({ services: s, master })}`).then((r) => r.slots),
-    enabled: services.length > 0,
-  });
+/** «Найраніше», «Після обіду», «У вихідний» for the services and master. Null while loading. */
+export function useTips(services: string[], master: string, tz: string, today: string | null, horizon: number): Tip[] | null {
+  const avail = useAvailability(services, master, today, horizon);
+  const want = tipDays(avail.data ?? []);
+  const first = useDaySlots(services, master, want.first);
+  const second = useDaySlots(services, master, want.second);
+  const weekend = useDaySlots(services, master, want.weekend?.date ?? null);
+  if (avail.error) return [];
+  if (!avail.data || [first, second, weekend].some((q) => q.isLoading)) return null;
+  return pickTips(want, { first: first.data, second: second.data, weekend: weekend.data }, tz);
 }

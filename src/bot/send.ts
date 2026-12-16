@@ -32,9 +32,29 @@ const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Sends a text message (HTML parse mode by default). Never throws. */
 export async function sendMessage(deps: SendDeps, chatId: number, text: string, options: SendOptions = {}): Promise<SendResult> {
   const opts: SendOptions = { parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...options };
-  for (let attempt = 1; ; attempt++) {
+  return attempt(deps, chatId, "sendMessage", () => deps.api.sendMessage(chatId, text, opts));
+}
+
+/**
+ * A photo by its address with the text under it. Telegram refused the photo (it could not load it, the text is over
+ * 1024 characters) → the same text goes without one: the confirmation matters more than its look. After a broken
+ * connection nothing is repeated, the message may have arrived.
+ */
+export async function sendPhoto(deps: SendDeps, chatId: number, photoUrl: string, text: string, options: Pick<NonNullable<SendOptions>, "reply_markup"> = {}): Promise<SendResult> {
+  let refused = false;
+  const res = await attempt(deps, chatId, "sendPhoto", () =>
+    deps.api.sendPhoto(chatId, photoUrl, { caption: text, parse_mode: "HTML", ...options }).catch((e: unknown) => {
+      refused = e instanceof GrammyError && e.error_code !== 403 && e.error_code !== 429;
+      throw e;
+    }),
+  );
+  return refused ? sendMessage(deps, chatId, text, options) : res;
+}
+
+async function attempt(deps: SendDeps, chatId: number, kind: string, call: () => Promise<{ message_id: number }>): Promise<SendResult> {
+  for (let n = 1; ; n++) {
     try {
-      const msg = await deps.api.sendMessage(chatId, text, opts);
+      const msg = await call();
       return { ok: true, messageId: msg.message_id };
     } catch (e) {
       if (e instanceof GrammyError && e.error_code === 403) {
@@ -43,13 +63,13 @@ export async function sendMessage(deps: SendDeps, chatId: number, text: string, 
       }
       if (e instanceof GrammyError && e.error_code === 429) {
         const retryAfterS = e.parameters.retry_after ?? 1;
-        if (attempt === 1 && retryAfterS <= MAX_RETRY_WAIT_S) {
+        if (n === 1 && retryAfterS <= MAX_RETRY_WAIT_S) {
           await (deps.sleep ?? realSleep)(retryAfterS * 1000);
           continue;
         }
         return { ok: false, reason: "rate_limited", retryAfterS };
       }
-      logError("bot", e, { userId: chatId, kind: "sendMessage" });
+      logError("bot", e, { userId: chatId, kind });
       return { ok: false, reason: e instanceof GrammyError && e.error_code >= 500 ? "unavailable" : "error" };
     }
   }

@@ -63,28 +63,30 @@ function contrast(a: string, b: string): number {
 }
 
 const REQUIRED = [
-  "--bg", "--surface", "--surface-soft", "--text", "--text-muted", "--border", "--border-dashed", "--accent", "--accent-strong",
-  "--on-accent", "--soft-text", "--cta-bg", "--cta-text", "--cover", "--cover-text", "--star", "--shadow-color", "--accent-glow",
-  "--ok-bg", "--ok-text", "--wait-bg", "--wait-text", "--err-bg", "--err-text", "--now-line", "--overlay", "--cover-chip",
+  "--bg", "--surface", "--surface-soft", "--tint", "--tint-strong", "--text", "--text-muted", "--border", "--accent", "--on-accent", "--tint-accent",
+  "--ok-bg", "--ok-text", "--wait-bg", "--wait-text", "--err-bg", "--err-text", "--now-line", "--overlay", "--cover-dim",
   "--av1-bg", "--av1-text", "--av2-bg", "--av2-text", "--av3-bg", "--av3-text", "--av4-bg", "--av4-text",
-  "--font-serif", "--font-sans", "--display-size", "--display-line", "--title-size", "--title-line",
-  "--ticket-bg", "--ticket-text", "--ticket-action", "--ticket-dash", "--radius-sm", "--radius-md", "--radius-lg", "--radius-xl",
+  "--font", "--radius-sm", "--radius-md", "--radius-lg", "--radius-xl",
 ];
 
-/** Text-on-background pairs people must read: ≥ 4.5:1; large bold text (title 20 px+, WCAG "large") ≥ 3:1. */
+/** Text-on-background pairs people must read: ≥ 4.5:1; bars and other marks (WCAG non-text) ≥ 3:1. */
 const PAIRS: [string, string, number?][] = [
   ["--text", "--bg"],
   ["--text", "--surface"],
+  ["--text", "--surface-soft"],
+  ["--text", "--tint"],
   ["--text-muted", "--bg"],
   ["--text-muted", "--surface"],
+  ["--text-muted", "--surface-soft"],
   ["--accent", "--surface"],
+  ["--accent", "--surface-soft"],
+  ["--accent", "--bg"],
   ["--on-accent", "--accent"],
-  ["--cta-text", "--cta-bg"],
-  ["--soft-text", "--surface-soft"],
-  ["--cover-text", "--cover", 3], // salon name on the cover placeholder, t-title bold
+  ["--tint-accent", "--tint"],
   ["--ok-text", "--ok-bg"],
   ["--wait-text", "--wait-bg"],
   ["--err-text", "--err-bg"],
+  ["--err-text", "--surface"],
   ["--av1-text", "--av1-bg"],
   ["--av2-text", "--av2-bg"],
   ["--av3-text", "--av3-bg"],
@@ -107,7 +109,7 @@ describe("design system", () => {
         expect(REQUIRED.filter((k) => !map.has(k))).toEqual([]);
       });
 
-      it(`DS-03: ${theme} · ${mode} key pairs have contrast ≥ 4.5:1 (large text ≥ 3:1)`, () => {
+      it(`DS-03: ${theme} · ${mode} key pairs have contrast ≥ 4.5:1 (marks ≥ 3:1)`, () => {
         const map = tokens(theme, mode);
         const low = PAIRS.map(([fg, bg, min = 4.5]) => ({ pair: `${fg} on ${bg}`, min, ratio: contrast(hex(map, fg), hex(map, bg)) })).filter((p) => p.ratio < p.min);
         expect(low).toEqual([]);

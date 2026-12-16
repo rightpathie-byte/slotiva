@@ -4,7 +4,7 @@
 // with a marker line. Whoever acted as admin/master does not get a message about their own action.
 // Never throws: a failed notification must not fail the booking.
 import { Api, InlineKeyboard } from "grammy";
-import { formatDateShort, formatPrice, formatTime, formatTimeRange, localAddress } from "../core/format";
+import { formatPrice, localAddress } from "../core/format";
 import { logError } from "../core/log";
 import type { DataSource } from "../data/source";
 import { masterNameOf } from "../data/types";
@@ -17,9 +17,11 @@ import type { Booking, BookingItem, Client, Tenant } from "../db/schema";
 import { webAppUrl, type Env } from "../env";
 import { clock } from "../api/context";
 import { icsUrl } from "../api/dto";
+import { getPreset } from "../presets";
 import { escapeHtml, t, type Lang } from "../texts/i18n";
+import { card, visitLines, whenText, withMarker } from "./card";
 import { directionsUrl, masterChangedKeyboard, masterOpenKeyboard } from "./keyboards";
-import { sendMessage, type SendDeps } from "./send";
+import { sendMessage, sendPhoto, type SendDeps } from "./send";
 
 export interface Moment {
   masterId: string;
@@ -73,6 +75,8 @@ type Audience = { to: "client" } | { to: "admins" } | { to: "master"; masterId: 
 
 interface Outgoing {
   audience: Audience;
+  /** Address of the picture above the text. */
+  photo?: string;
   build(lang: Lang): Promise<{ text: string; kb?: InlineKeyboard }> | { text: string; kb?: InlineKeyboard };
 }
 
@@ -126,17 +130,14 @@ async function deliver(deps: NotifyDeps, event: NotifyEvent, actor: Actor): Prom
             .map((s) => ({ tgId: s.tgId, lang: s.lang, marker: demo ? (a.to === "admins" ? "msg.adm.demo" : "msg.m.demo") : null }));
     for (const r of recipients) {
       const { text, kb } = await m.build(r.lang);
-      const full = r.marker ? `${t(r.lang, r.marker)}\n${text}` : text;
-      await sendMessage(send, r.tgId, full, kb ? { reply_markup: kb } : {});
+      const full = withMarker(text, r.marker && t(r.lang, r.marker));
+      const options = kb ? { reply_markup: kb } : {};
+      await (m.photo ? sendPhoto(send, r.tgId, m.photo, full, options) : sendMessage(send, r.tgId, full, options));
     }
   }
 }
 
 // ---------- texts ----------
-
-function when(ms: number, tz: string, lang: Lang) {
-  return { date: formatDateShort(ms, tz, lang), time: formatTime(ms, tz, lang) };
-}
 
 function servicesOf(v: View, lang: Lang): string {
   return v.items.map((i) => (lang === "en" ? i.nameEn : i.nameUk)).join(", ");
@@ -144,6 +145,12 @@ function servicesOf(v: View, lang: Lang): string {
 
 function clientName(v: View): string {
   return v.client?.name ?? "";
+}
+
+/** The salon's cover as JPEG: photos by address must be JPEG to be safe. `npm run media` makes both. */
+function coverUrl(env: Env, tenant: Tenant): string | undefined {
+  const cover = getPreset(tenant.preset).cover;
+  return cover ? `${env.PUBLIC_URL.replace(/\/+$/, "")}${cover.replace(/\.webp$/, ".jpg")}` : undefined;
 }
 
 export function paymentLine(b: Pick<Booking, "totalMinor" | "prepayMinor">, lang: Lang): string {
@@ -156,60 +163,71 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
   const { env, tenant } = deps;
   const tz = tenant.timezone;
   const b = v.booking;
-  const range = (lang: Lang) => formatTimeRange(b.startAt, b.endAt, tz, lang);
+  const client = { client: clientName(v) };
   const adminOpen = (lang: Lang) => new InlineKeyboard().webApp(t(lang, "msg.adm.open"), webAppUrl(env, `/admin/booking/${b.id}`));
   const masterOpen = (lang: Lang) => masterOpenKeyboard(env, lang);
   const rebook = (lang: Lang, key: "msg.cancelled.again" | "msg.other-time") => new InlineKeyboard().webApp(t(lang, key), webAppUrl(env, `/go/rebook_${b.id}`));
+  /** The quote about this booking; `address` only where the client is still coming. */
+  const visit = (lang: Lang, o: { masterId?: string | null; address?: boolean; startAt?: number; endAt?: number } = {}) => {
+    const masterId = o.masterId === undefined ? b.masterId : o.masterId;
+    return visitLines(
+      {
+        startAt: o.startAt ?? b.startAt,
+        endAt: o.endAt ?? b.endAt,
+        services: servicesOf(v, lang),
+        master: masterId ? v.masterName(masterId) : undefined,
+        address: o.address ? localAddress(tenant, lang) : null,
+      },
+      tz,
+      lang,
+    );
+  };
+  const refundLine = (lang: Lang, minor: number) => minor > 0 && t(lang, "msg.salon-cancel.refund", { prepay: formatPrice(minor, lang) });
 
   const booked: Outgoing = {
     audience: { to: "client" },
+    photo: coverUrl(env, tenant),
     async build(lang) {
-      const lines = [t(lang, "msg.booked.title"), escapeHtml(servicesOf(v, lang)), escapeHtml(v.masterName(b.masterId)), `${when(b.startAt, tz, lang).date} · ${range(lang)}`];
-      const address = localAddress(tenant, lang);
-      if (address) lines.push(t(lang, "msg.booked.address", { address }));
-      lines.push(paymentLine(b, lang));
       const kb = new InlineKeyboard().webApp(t(lang, "msg.booked.my"), webAppUrl(env, "/my"));
       const maps = directionsUrl(tenant);
       if (maps) kb.url(t(lang, "msg.booked.directions"), maps);
       const ics = await icsUrl(env, b.id);
       if (ics) kb.row().url(t(lang, "msg.booked.calendar"), `${ics}&l=${lang}`);
-      return { text: lines.join("\n"), kb };
+      return { text: card(t(lang, "msg.booked.title", { salon_short: tenant.name }), visit(lang, { address: true }), [paymentLine(b, lang)]), kb };
     },
   };
 
   const admNew = (pending: boolean): Outgoing => ({
     audience: { to: "admins" },
     build(lang) {
-      const who = v.client?.phone ? `${escapeHtml(clientName(v))} · ${escapeHtml(v.client.phone)}` : escapeHtml(clientName(v));
-      const lines = [
-        t(lang, pending ? "msg.adm.pending" : "msg.adm.new"),
-        who,
-        escapeHtml(servicesOf(v, lang)),
-        `${escapeHtml(v.masterName(b.masterId))} · ${when(b.startAt, tz, lang).date} · ${range(lang)}`,
-        paymentLine(b, lang),
-      ];
+      const phone = v.client?.phone;
+      const text = card(t(lang, pending ? "msg.adm.pending" : "msg.adm.new", client), [...visit(lang), phone && escapeHtml(phone)], [paymentLine(b, lang)]);
       const kb = adminOpen(lang);
       if (pending) kb.row().text(t(lang, "msg.adm.approve"), `adm:approve:${b.id}`).text(t(lang, "msg.adm.decline"), `adm:decline:${b.id}`);
-      return { text: lines.join("\n"), kb };
+      return { text, kb };
     },
   });
 
   const admMoney = (key: "msg.adm.paid" | "msg.adm.refund" | "msg.adm.refund-fail" | "msg.adm.pay-mismatch", minor: number): Outgoing => ({
     audience: { to: "admins" },
-    build: (lang) => ({ text: t(lang, key, { amount: formatPrice(minor, lang), client: clientName(v), ...when(b.startAt, tz, lang) }), kb: adminOpen(lang) }),
+    build: (lang) => ({
+      text: card(
+        t(lang, key, { amount: formatPrice(minor, lang) }),
+        [`<b>${escapeHtml(clientName(v))}</b>`, whenText({ startAt: b.startAt }, tz, lang), escapeHtml(servicesOf(v, lang))],
+        [key === "msg.adm.refund-fail" && t(lang, "msg.adm.refund-fail.text"), key === "msg.adm.pay-mismatch" && t(lang, "msg.adm.pay-mismatch.text")],
+      ),
+      kb: adminOpen(lang),
+    }),
   });
 
   const masterNew = (masterId: string): Outgoing => ({
     audience: { to: "master", masterId },
-    build: (lang) => ({
-      text: t(lang, "msg.m.new", { client: clientName(v), services: servicesOf(v, lang), ...when(b.startAt, tz, lang), time_range: range(lang) }),
-      kb: masterOpen(lang),
-    }),
+    build: (lang) => ({ text: card(t(lang, "msg.m.new", client), visit(lang, { masterId: null })), kb: masterOpen(lang) }),
   });
 
-  const masterCancel = (masterId: string, startAt: number): Outgoing => ({
+  const masterCancel = (masterId: string, at: { startAt: number; endAt: number } = b): Outgoing => ({
     audience: { to: "master", masterId },
-    build: (lang) => ({ text: t(lang, "msg.m.cancel", { client: clientName(v), ...when(startAt, tz, lang) }), kb: masterOpen(lang) }),
+    build: (lang) => ({ text: card(t(lang, "msg.m.cancel", client), visit(lang, { masterId: null, startAt: at.startAt, endAt: at.endAt })), kb: masterOpen(lang) }),
   });
 
   switch (event.kind) {
@@ -226,7 +244,7 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
         {
           audience: { to: "client" },
           build: (lang) => ({
-            text: t(lang, "msg.declined.text", when(b.startAt, tz, lang)) + (event.refundMinor > 0 ? t(lang, "msg.salon-cancel.refund", { prepay: formatPrice(event.refundMinor, lang) }) : ""),
+            text: card(t(lang, "msg.declined.title"), visit(lang), [refundLine(lang, event.refundMinor), t(lang, "msg.declined.text")]),
             kb: rebook(lang, "msg.other-time"),
           }),
         },
@@ -234,25 +252,21 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
 
     case "rescheduled": {
       const before = event.before;
-      const moved = (lang: Lang) => {
-        const o = when(before.startAt, tz, lang);
-        const n = when(b.startAt, tz, lang);
-        return { client: clientName(v), old_date: o.date, old_time: o.time, new_date: n.date, new_time: n.time };
-      };
+      const was = (lang: Lang) => `<s>${t(lang, "msg.card.moved", { when: whenText(before, tz, lang) })}</s>`;
       const out: Outgoing[] = [
         {
           audience: { to: "client" },
           build: (lang) => ({
-            text: t(lang, "msg.rescheduled.text", { date: when(b.startAt, tz, lang).date, time_range: range(lang), master: v.masterName(b.masterId) }),
+            text: card(t(lang, "msg.rescheduled.title"), visit(lang, { address: true })),
             kb: new InlineKeyboard().webApp(t(lang, "msg.booked.my"), webAppUrl(env, "/my")),
           }),
         },
-        { audience: { to: "admins" }, build: (lang) => ({ text: t(lang, "msg.adm.resch", moved(lang)), kb: adminOpen(lang) }) },
+        { audience: { to: "admins" }, build: (lang) => ({ text: card(t(lang, "msg.adm.resch", client), [was(lang), ...visit(lang)]), kb: adminOpen(lang) }) },
       ];
       if (before.masterId === b.masterId) {
-        out.push({ audience: { to: "master", masterId: b.masterId }, build: (lang) => ({ text: t(lang, "msg.m.resch", moved(lang)), kb: masterOpen(lang) }) });
+        out.push({ audience: { to: "master", masterId: b.masterId }, build: (lang) => ({ text: card(t(lang, "msg.m.resch", client), [was(lang), ...visit(lang, { masterId: null })]), kb: masterOpen(lang) }) });
       } else {
-        out.push(masterCancel(before.masterId, before.startAt), masterNew(b.masterId));
+        out.push(masterCancel(before.masterId, before), masterNew(b.masterId));
       }
       return out;
     }
@@ -263,24 +277,22 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
       const toClient: Outgoing = {
         audience: { to: "client" },
         build(lang) {
-          const prepay = formatPrice(refund, lang);
-          if (bySalon) {
-            const text = t(lang, "msg.salon-cancel.text", when(b.startAt, tz, lang)) + (refund > 0 ? t(lang, "msg.salon-cancel.refund", { prepay }) : "") + " " + t(lang, "msg.salon-cancel.again");
-            return { text, kb: rebook(lang, "msg.other-time") };
-          }
-          return { text: refund > 0 ? t(lang, "msg.cancelled.refund", { prepay }) : t(lang, "msg.cancelled.text"), kb: rebook(lang, "msg.cancelled.again") };
+          if (bySalon) return { text: card(t(lang, "msg.salon-cancel.title"), visit(lang), [refundLine(lang, refund), t(lang, "msg.salon-cancel.again")]), kb: rebook(lang, "msg.other-time") };
+          const footer = refund > 0 ? t(lang, "msg.cancelled.refund", { prepay: formatPrice(refund, lang) }) : t(lang, "msg.cancelled.text");
+          return { text: card(t(lang, "msg.cancelled.title"), visit(lang), [footer]), kb: rebook(lang, "msg.cancelled.again") };
         },
       };
       const toAdmins: Outgoing = {
         audience: { to: "admins" },
-        build(lang) {
-          let text = t(lang, "msg.adm.cancel", { client: clientName(v), ...when(b.startAt, tz, lang), master: v.masterName(b.masterId) });
-          if (b.lateCancel) text += t(lang, "msg.adm.cancel.late");
-          if (refund > 0) text += t(lang, "msg.adm.cancel.refund", { prepay: formatPrice(refund, lang) });
-          return { text, kb: adminOpen(lang) };
-        },
+        build: (lang) => ({
+          text: card(t(lang, "msg.adm.cancel", client), visit(lang), [
+            b.lateCancel && t(lang, "msg.adm.cancel.late"),
+            refund > 0 && t(lang, "msg.adm.cancel.refund", { prepay: formatPrice(refund, lang) }),
+          ]),
+          kb: adminOpen(lang),
+        }),
       };
-      return [toClient, toAdmins, masterCancel(b.masterId, b.startAt)];
+      return [toClient, toAdmins, masterCancel(b.masterId)];
     }
 
     case "masterChanged":
@@ -288,31 +300,30 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
         {
           audience: { to: "client" },
           build: (lang) => ({
-            text: t(lang, "msg.master-changed.text", { old_master: v.masterName(event.oldMasterId), new_master: v.masterName(b.masterId), ...when(b.startAt, tz, lang) }),
+            text: card(t(lang, "msg.master-changed.title", { new_master: v.masterName(b.masterId) }), visit(lang, { address: true }), [
+              t(lang, "msg.master-changed.text", { old_master: v.masterName(event.oldMasterId) }),
+            ]),
             kb: masterChangedKeyboard(env, lang, b.id),
           }),
         },
-        masterCancel(event.oldMasterId, b.startAt),
+        masterCancel(event.oldMasterId),
         masterNew(b.masterId),
       ];
 
-    case "masterAway": {
-      const refund = event.refundMinor;
+    case "masterAway":
       return [
         {
           audience: { to: "client" },
-          build(lang) {
-            const text =
-              t(lang, "msg.master-sick.text", { master: v.masterName(b.masterId), ...when(b.startAt, tz, lang) }) +
-              (refund > 0 ? t(lang, "msg.salon-cancel.refund", { prepay: formatPrice(refund, lang) }) : "") +
-              " " +
-              t(lang, "msg.master-sick.again");
-            return { text, kb: rebook(lang, "msg.other-time") };
-          },
+          build: (lang) => ({
+            text: card(t(lang, "msg.master-sick.title", { master: v.masterName(b.masterId) }), visit(lang, { masterId: null }), [
+              refundLine(lang, event.refundMinor),
+              t(lang, "msg.master-sick.again"),
+            ]),
+            kb: rebook(lang, "msg.other-time"),
+          }),
         },
-        masterCancel(b.masterId, b.startAt),
+        masterCancel(b.masterId),
       ];
-    }
 
     case "paid": {
       const paid = admMoney("msg.adm.paid", event.amountMinor);
@@ -329,13 +340,14 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
             const kb = new InlineKeyboard();
             if (event.pageUrl) kb.url(t(lang, "msg.pay-fail.retry"), event.pageUrl);
             if (event.canPayOnsite) kb.row().text(t(lang, "msg.pay-fail.onsite"), `pay:onsite:${b.id}`);
-            return { text: t(lang, "msg.pay-fail.text", { mm: Math.max(1, Math.ceil(((b.holdUntil ?? 0) - clock.now()) / 60_000)) }), kb };
+            const mm = Math.max(1, Math.ceil(((b.holdUntil ?? 0) - clock.now()) / 60_000));
+            return { text: card(t(lang, "msg.pay-fail.title"), visit(lang), [t(lang, "msg.pay-fail.text", { mm })]), kb };
           },
         },
       ];
 
     case "payExpired":
-      return [{ audience: { to: "client" }, build: (lang) => ({ text: t(lang, "msg.pay-expired.text"), kb: rebook(lang, "msg.cancelled.again") }) }];
+      return [{ audience: { to: "client" }, build: (lang) => ({ text: card(t(lang, "msg.pay-expired.title"), visit(lang), [t(lang, "msg.pay-expired.text")]), kb: rebook(lang, "msg.cancelled.again") }) }];
 
     case "paidTooLate": {
       const refund = admMoney("msg.adm.refund", event.amountMinor);
@@ -345,7 +357,10 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
         {
           audience: { to: "client" },
           build: (lang) => ({
-            text: b.status === "expired" ? t(lang, "msg.pay-late.text") : t(lang, "msg.cancelled.refund", { prepay: formatPrice(event.amountMinor, lang) }),
+            text:
+              b.status === "expired"
+                ? card(t(lang, "msg.pay-late.title"), visit(lang), [t(lang, "msg.pay-late.text")])
+                : card(t(lang, "msg.cancelled.title"), visit(lang), [t(lang, "msg.cancelled.refund", { prepay: formatPrice(event.amountMinor, lang) })]),
             kb: rebook(lang, "msg.other-time"),
           }),
         },
@@ -359,18 +374,19 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
     case "payMismatch":
       return [admMoney("msg.adm.pay-mismatch", event.amountMinor)];
 
-    case "reviewLow": {
+    case "reviewLow":
       if (event.rating > 3) return [];
       return [
         {
           audience: { to: "admins" },
-          build(lang) {
-            const vars = { stars: event.rating, client: clientName(v), master: v.masterName(b.masterId) };
-            const text = event.comment ? t(lang, "msg.adm.review-low", { ...vars, comment: event.comment }) : t(lang, "msg.adm.review-low.short", vars);
-            return { text, kb: adminOpen(lang) };
-          },
+          build: (lang) => ({
+            text: card(t(lang, "msg.adm.review-low", { stars: event.rating, ...client }), [
+              t(lang, "msg.card.master", { master: v.masterName(b.masterId) }),
+              event.comment && t(lang, "msg.card.comment", { comment: event.comment }),
+            ]),
+            kb: adminOpen(lang),
+          }),
         },
       ];
-    }
   }
 }

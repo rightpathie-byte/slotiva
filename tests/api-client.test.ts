@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ERROR_CODES } from "../shared/types";
 import { buildIcs, foldIcsLine } from "../src/core/ics";
-import { getClient } from "../src/db/repos/clients";
+import { findClientByTg, getClient } from "../src/db/repos/clients";
 import { jobsForRef } from "../src/db/repos/jobs";
 import { installFakeMono, MONO_TOKEN, type FakeMono } from "./helpers/fakeMono";
 import { bookingBody, createTestApi, H, kyiv, NOW, OKSANA, productionSalon, SVC, type TestApi } from "./helpers/api";
@@ -82,6 +82,19 @@ describe("Demo: the first request creates the visitor's sandbox (F-D1)", () => {
     const r = await me("PATCH", "/api/me", { lang: "uk", name: "  Джон " });
     expect(r.body.me).toMatchObject({ lang: "uk", clientName: "Джон" });
     expect((await me("GET", "/api/me")).body.me.lang).toBe("uk");
+  });
+
+  it("CT-01: a phone typed by hand is normalized, saved and shown to the salon; a wrong one is refused", async () => {
+    const { api, tenantId, olga } = await prod();
+    expect((await olga("GET", "/api/me")).body.me.hasPhone).toBe(false);
+    const r = await olga("PATCH", "/api/me", { name: "Оля", phone: "050 000 00 17" });
+    expect(r.body.me).toMatchObject({ hasPhone: true, phone: "+380500000017", clientName: "Оля" });
+    // The salon already has this client: a corrected number reaches its client card too.
+    await olga("PATCH", "/api/me", { phone: "+380 50 000 00 24" });
+    expect((await findClientByTg(api.t.db, tenantId, OLGA.id))?.phone).toBe("+380500000024");
+    const bad = await olga("PATCH", "/api/me", { phone: "050 000" });
+    expect(bad).toMatchObject({ status: 422, body: { error: { code: "VALIDATION" } } });
+    expect((await olga("GET", "/api/me")).body.me.phone).toBe("+380500000024");
   });
 });
 

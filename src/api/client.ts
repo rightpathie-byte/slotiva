@@ -17,10 +17,11 @@ import { toHex } from "../core/crypto";
 import { occupiesTime } from "../core/slots";
 import { addDays, dayRangeUtc, diffDays } from "../core/time";
 import { bookingItemsFor, clientBookings } from "../db/repos/bookings";
-import { ensureClientForTg, findClientByTg, setClientName } from "../db/repos/clients";
+import { normalizePhone } from "../core/phone";
+import { ensureClientForTg, findClientByTg, setClientName, setClientPhone } from "../db/repos/clients";
 import { dropUnpaidBooking } from "../db/repos/payments";
 import { reviewedBookingIds } from "../db/repos/reviews";
-import { setUserLang } from "../db/repos/users";
+import { setUserLang, setUserPhone } from "../db/repos/users";
 import type { Booking } from "../db/schema";
 import { openInvoice, payOnsite, paymentState } from "../pay/invoice";
 import { payDeps, tell } from "../pay/reconcile";
@@ -87,6 +88,8 @@ clientRoutes.get("/me", async (c) => {
 clientRoutes.patch("/me", async (c) => {
   const ctx = c.var.ctx;
   const body = await readJson(c, patchMeSchema);
+  const phone = body.phone === undefined ? null : normalizePhone(body.phone);
+  if (body.phone !== undefined && !phone) fail("VALIDATION", { fields: ["phone"] });
   if (body.lang && body.lang !== ctx.user.lang) {
     await setUserLang(ctx.db, ctx.user.tgId, body.lang);
     ctx.user = { ...ctx.user, lang: body.lang };
@@ -98,6 +101,13 @@ clientRoutes.patch("/me", async (c) => {
       await setClientName(ctx.db, ctx.tenant.id, client.id, body.name);
       client = { ...client, name: body.name };
     }
+  }
+  if (phone) {
+    if (phone !== ctx.user.phone) {
+      await setUserPhone(ctx.db, ctx.user.tgId, phone);
+      ctx.user = { ...ctx.user, phone };
+    }
+    if (client && client.phone !== phone) await setClientPhone(ctx.db, ctx.tenant.id, client.id, phone);
   }
   return c.json({ me: meDto(ctx, client, c.env.CONTACT_LINKS) });
 });

@@ -25,7 +25,7 @@ export function OfflineBanner() {
           animate={{ y: 0 }}
           exit={{ y: -48 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-x-0 top-0 z-40 flex items-center justify-center gap-2 bg-surface-soft px-4 pb-2 pt-[calc(8px+var(--safe-top))] t-footnote font-semibold text-soft-text"
+          className="fixed inset-x-0 top-0 z-40 flex items-center justify-center gap-2 bg-fill px-4 pb-2 pt-[calc(8px+var(--safe-top))] t-footnote font-semibold text-tint-accent"
           role="status"
         >
           <WifiOff size={16} aria-hidden="true" />

@@ -6,20 +6,15 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-soft: var(--surface-soft);
+  --color-fill: var(--fill);
+  --color-tint: var(--tint);
+  --color-tint-strong: var(--tint-strong);
+  --color-tint-accent: var(--tint-accent);
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-border: var(--border);
-  --color-border-dashed: var(--border-dashed);
   --color-accent: var(--accent);
-  --color-accent-strong: var(--accent-strong);
   --color-on-accent: var(--on-accent);
-  --color-soft-text: var(--soft-text);
-  --color-cta-bg: var(--cta-bg);
-  --color-cta-text: var(--cta-text);
-  --color-cover: var(--cover);
-  --color-cover-text: var(--cover-text);
-  --color-cover-chip: var(--cover-chip);
-  --color-star: var(--star);
   --color-overlay: var(--overlay);
   --color-ok-bg: var(--ok-bg);
   --color-ok-text: var(--ok-text);
@@ -27,67 +22,68 @@
   --color-wait-text: var(--wait-text);
   --color-err-bg: var(--err-bg);
   --color-err-text: var(--err-text);
-  --color-ticket-bg: var(--ticket-bg);
-  --color-ticket-text: var(--ticket-text);
-  --color-ticket-muted: var(--ticket-muted);
-  --color-ticket-action: var(--ticket-action);
-  --color-ticket-dash: var(--ticket-dash);
-  --font-serif: var(--font-serif);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
-  --shadow-card: 0 12px 32px var(--shadow-color);
-  --shadow-glow: 0 6px 16px var(--accent-glow);
+}
+
+/* --fill: the color of buttons, chips and fields. White on the tinted page, soft inside a white card, so the same
+   component is visible in both places. */
+:root,
+.bg-bg {
+  --fill: var(--surface);
+}
+.bg-surface {
+  --fill: var(--surface-soft);
 }
 
 /* Breaks, days off and blocked time on the admin grid. */
 @utility hatched {
   background-color: var(--surface-soft);
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--border-dashed) 6px 7px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--tint-strong) 6px 7px);
 }
 
 /* Type scale (§3). */
-@utility t-display {
-  font-family: var(--font-serif);
+@utility t-hero {
   font-weight: 700;
-  font-size: var(--display-size);
-  line-height: var(--display-line);
+  font-size: 42px;
+  line-height: 48px;
+  letter-spacing: -0.02em;
+}
+@utility t-display {
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 33px;
+  letter-spacing: -0.02em;
 }
 @utility t-title {
-  font-family: var(--font-serif);
   font-weight: 700;
-  font-size: var(--title-size);
-  line-height: var(--title-line);
+  font-size: 24px;
+  line-height: 28px;
+  letter-spacing: -0.02em;
 }
 @utility t-headline {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 17px;
   line-height: 22px;
 }
 @utility t-body {
+  font-size: 16px;
+  line-height: 22px;
+}
+@utility t-callout {
   font-size: 15px;
   line-height: 20px;
 }
-@utility t-callout {
+@utility t-footnote {
   font-size: 14px;
   line-height: 19px;
 }
-@utility t-footnote {
-  font-size: 13px;
-  line-height: 18px;
-}
-@utility t-caption {
+@utility t-micro {
   font-size: 12px;
   line-height: 16px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-@utility t-micro {
-  font-size: 11px;
-  line-height: 14px;
 }
 @utility tnum {
   font-variant-numeric: tabular-nums;
@@ -99,7 +95,7 @@ html,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans);
+  font-family: var(--font);
   margin: 0;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
@@ -158,7 +154,7 @@ button {
 
 /* Skeleton shimmer (§8): 1.2 s linear. */
 .skeleton {
-  background: linear-gradient(90deg, var(--surface-soft) 0%, var(--surface) 50%, var(--surface-soft) 100%);
+  background: linear-gradient(90deg, var(--fill) 0%, var(--tint) 50%, var(--fill) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.2s linear infinite;
 }

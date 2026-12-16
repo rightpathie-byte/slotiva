@@ -80,7 +80,7 @@ export function MasterDay() {
   const empty = days.every((d) => dayBookings(week.data?.bookings ?? [], d, tz).length === 0);
   const todayShown = view === "week" ? monday === weekStart(today) : rel === 0;
   return (
-    <Screen onBack={() => back("/profile")}>
+    <Screen switcher onBack={() => back("/profile")}>
       <SwipeArea onMove={move} className="flex flex-col gap-4 px-4 pb-8 pt-4">
         <DateNav title={t("m.title")} subtitle={subtitle} onMove={move} onToday={todayShown ? null : () => setPicked(null)} />
         <Segmented<View>

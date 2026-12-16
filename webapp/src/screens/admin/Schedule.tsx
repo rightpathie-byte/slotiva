@@ -97,7 +97,7 @@ export function Schedule() {
 
   const error = salon.error ?? week.error;
   return (
-    <Screen onBack={() => back("/")}>
+    <Screen switcher onBack={() => back("/")}>
       <SwipeArea onMove={move} className="flex flex-col gap-4 px-4 pb-20 pt-4">
         <DateNav title={title} subtitle={subtitle} onMove={move} onToday={todayShown ? null : () => set({ date: today })} />
         <Segmented<View>
@@ -152,8 +152,8 @@ export function Schedule() {
       </SwipeArea>
 
       <Dock>
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(64px+var(--safe-bottom))] z-20 px-4 pb-3">
-        <Button size="lg" block disabled={!s} className="pointer-events-auto shadow-card" icon={<Plus size={20} aria-hidden="true" />} onClick={() => newBooking()}>
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+var(--safe-bottom))] z-20 px-4 pb-3">
+        <Button size="lg" block disabled={!s} className="pointer-events-auto" icon={<Plus size={20} aria-hidden="true" />} onClick={() => newBooking()}>
           {t("adm.new")}
         </Button>
       </div>
@@ -250,7 +250,7 @@ export function Schedule() {
                 <span className={`t-body font-semibold ${d === today ? "text-accent" : ""}`}>{d === today ? `${t("rel.today")} · ${dateShortOf(d, lang)}` : dateShortOf(d, lang)}</span>
                 <span className="t-footnote tnum text-text-muted">{`${t.plural("adm.count", st.count)} · ${st.loadPct}%`}</span>
               </span>
-              <span className="h-1.5 overflow-hidden rounded-full bg-surface-soft">
+              <span className="h-1.5 overflow-hidden rounded-full bg-fill">
                 <span className="block h-full rounded-full bg-accent" style={{ width: `${st.loadPct}%` }} />
               </span>
             </Card>

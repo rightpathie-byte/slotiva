@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { Api } from "grammy";
 import { startText } from "../src/bot";
 import { sendMessage } from "../src/bot/send";
-import { normalizePhone } from "../src/bot/handlers/contact";
+import { normalizePhone } from "../src/core/phone";
 import { parseContactLinks } from "../src/bot/keyboards";
 import { getUser } from "../src/db/repos/users";
 import { findDemoTenantByOwner } from "../src/db/repos/tenants";

@@ -34,7 +34,7 @@ export function DayStrip({ days, selected, onSelect, loading }: Props) {
             <span className={`text-[12px] leading-4 ${isSel ? "font-bold text-accent" : d.disabled ? "text-text-muted opacity-60" : "text-text-muted"}`}>{d.weekday}</span>
             <span className="relative flex h-[42px] w-[42px] items-center justify-center">
               {isSel && (
-                <motion.span layoutId="day-selected" transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }} className="absolute inset-0 rounded-full bg-accent shadow-glow" />
+                <motion.span layoutId="day-selected" transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }} className="absolute inset-0 rounded-full bg-accent" />
               )}
               {!isSel && !d.disabled && <span className={`absolute inset-0 rounded-full border border-border bg-surface ${loading ? "skeleton border-0" : ""}`} />}
               <span

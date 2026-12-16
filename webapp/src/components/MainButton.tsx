@@ -52,7 +52,7 @@ export function MainButton({ text, onClick, disabled = false, progress = false, 
       <>
         <div className="h-14" />
         <Dock>
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 py-3 pb-[calc(12px+var(--safe-bottom))]">{summary}</div>
+        <div className="fixed inset-x-0 bottom-0 z-20 bg-bg px-4 py-2.5 pb-[calc(10px+var(--safe-bottom))]">{summary}</div>
         </Dock>
       </>
     ) : null;
@@ -62,9 +62,9 @@ export function MainButton({ text, onClick, disabled = false, progress = false, 
     <>
       <div className={summary ? "h-36" : "h-24"} />
       <Dock>
-      <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-2.5 border-t border-border bg-surface px-4 pt-3 pb-[calc(16px+var(--safe-bottom))]">
+      <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-2.5 bg-bg px-3 pt-2.5 pb-[calc(16px+var(--safe-bottom))]">
         {summary}
-        <Button size="lg" block disabled={disabled} loading={progress} onClick={onClick}>
+        <Button size="xl" block disabled={disabled} loading={progress} onClick={onClick}>
           {text}
         </Button>
       </div>

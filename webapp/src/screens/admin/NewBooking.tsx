@@ -199,7 +199,8 @@ export function NewBooking() {
                     <ServiceRow
                       key={x.id}
                       name={x.name[lang]}
-                      meta={`${duration(x.durationMin, lang)} · ${price(x.priceMinor, lang)}`}
+                      duration={duration(x.durationMin, lang)}
+                      price={price(x.priceMinor, lang)}
                       selected={services.includes(x.id)}
                       dimmed={services.length >= MAX_SERVICES_PER_VISIT}
                       onToggle={() => toggle(x.id)}

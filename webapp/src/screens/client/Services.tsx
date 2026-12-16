@@ -1,17 +1,20 @@
-// S-SERVICES (F-C2, C-02): step label, title, category tabs (horizontal scroll), service rows grouped by category;
-// up to 3 services (4th → hint T-LIMIT3, not an error); MainButton «Далі» with «N послуги · duration · price» above.
-import { useEffect, useRef } from "react";
+// S-SERVICES (F-C2, C-02): categories as cards that open and close, services with checkboxes inside; up to 3 services
+// (4th → hint T-LIMIT3, not an error); MainButton «Далі · 1 послуга» with names, duration and price above it.
+import { Ban, ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_SERVICES_PER_VISIT } from "../../../../shared/types";
-import { Ban } from "lucide-react";
 import { useMe, useSalon } from "../../api/queries";
 import { EmptyState } from "../../components/EmptyState";
+import { iconFor } from "../../components/icons";
+import { IconTile } from "../../components/IconTile";
 import { MainButton } from "../../components/MainButton";
 import { ScreenError } from "../../components/QueryState";
 import { Screen, StepHeader } from "../../components/Screen";
 import { ServiceRow } from "../../components/ServiceRow";
 import { Skeleton } from "../../components/Skeleton";
+import { Summary } from "../../components/Summary";
 import { toast } from "../../components/Toast";
-import { pickServices, totals } from "../../lib/booking";
+import { minPriceByCategory, pickServices, servicesShort, totals } from "../../lib/booking";
 import { getDraft, updateDraft, useDraft } from "../../lib/draft";
 import { duration, price } from "../../lib/format";
 import { back, forward } from "../../lib/nav";
@@ -24,17 +27,26 @@ export function Services() {
   const salon = useSalon();
   const me = useMe();
   const draft = useDraft();
-  const sections = useRef(new Map<string, HTMLElement>());
+  const cards = useRef(new Map<string, HTMLElement>());
+  const [open, setOpen] = useState<ReadonlySet<string> | null>(null);
 
   useEffect(() => updateDraft({ step: "/book/services" }), []);
 
-  // A home tile opens its category: scroll to it once the list is there.
+  // Opened at the start: the category tapped on the home screen, those with chosen services, or the first one.
   useEffect(() => {
-    const focus = getDraft().focusCategory;
-    if (!focus || !salon.data) return;
-    sections.current.get(focus)?.scrollIntoView({ block: "start" });
-    updateDraft({ focusCategory: null });
-  }, [salon.data]);
+    const s = salon.data;
+    if (!s || open) return;
+    const { focusCategory: focus, services } = getDraft();
+    const ids = new Set(s.services.filter((x) => services.includes(x.id)).map((x) => x.categoryId));
+    if (focus) ids.add(focus);
+    const first = [...s.categories].sort((a, b) => a.sort - b.sort)[0];
+    if (ids.size === 0 && first) ids.add(first.id);
+    setOpen(ids);
+    if (focus) {
+      updateDraft({ focusCategory: null });
+      requestAnimationFrame(() => cards.current.get(focus)?.scrollIntoView({ block: "nearest" }));
+    }
+  }, [salon.data, open]);
 
   const goBack = () => back("/");
 
@@ -76,79 +88,85 @@ export function Services() {
 
   const picked = s ? pickServices(s, selected) : [];
   const sum = totals(picked);
-  const summary =
-    picked.length > 0 ? (
-      <div className="flex items-center justify-between gap-3 t-footnote">
-        <span className="truncate text-text-muted">
-          {t.plural("s.services.count", picked.length)} · {duration(sum.minutes, lang)}
-        </span>
-        <span className="shrink-0 font-bold tnum">{price(sum.priceMinor, lang)}</span>
-      </div>
-    ) : undefined;
-
-  const categories = s ? [...s.categories].sort((a, b) => a.sort - b.sort) : [];
+  const minPrice = s ? minPriceByCategory(s) : new Map<string, number>();
   const deposit = (mode: string) => (mode === "inherit" ? s?.rules.paymentMode : mode) !== "onsite";
 
   return (
     <Screen onBack={goBack}>
-      <div className="flex flex-col gap-4 px-4 pt-4">
-        <StepHeader label={t("s.step", { n: 1 })} title={t("s.services.title")} subtitle={t("s.services.subtitle")} />
-
-        <div className="sticky top-0 z-10 -mx-4 bg-bg px-4 py-2">
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            {s
-              ? categories.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => sections.current.get(c.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                    className="pressable h-9 shrink-0 rounded-full border border-border bg-surface px-4 t-callout font-semibold"
-                  >
-                    {c.name[lang]}
-                  </button>
-                ))
-              : Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-9 w-24 shrink-0 rounded-full" />)}
-          </div>
-        </div>
-
+      <div className="flex flex-col gap-2.5 px-3 pb-4 pt-1">
+        <StepHeader title={t("s.services.title")} />
         {s
-          ? categories.map((c) => {
-              const list = s.services.filter((x) => x.categoryId === c.id).sort((a, b) => a.sort - b.sort);
-              if (list.length === 0) return null;
-              return (
-                <section
-                  key={c.id}
-                  ref={(el) => {
-                    if (el) sections.current.set(c.id, el);
-                  }}
-                  className="flex scroll-mt-16 flex-col gap-2"
-                >
-                  <h2 className="t-title">{c.name[lang]}</h2>
-                  {list.map((x) => (
-                    <ServiceRow
-                      key={x.id}
-                      name={x.name[lang]}
-                      meta={`${duration(x.durationMin, lang)} · ${price(x.priceMinor, lang)}`}
-                      badge={deposit(x.paymentMode) ? t("s.services.deposit") : undefined}
-                      selected={selected.includes(x.id)}
-                      dimmed={full}
-                      onToggle={() => toggle(x.id)}
-                    />
-                  ))}
-                </section>
-              );
-            })
-          : Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-[68px]" />)}
-        <div className="h-4" />
+          ? [...s.categories]
+              .sort((a, b) => a.sort - b.sort)
+              .map((c) => {
+                const list = s.services.filter((x) => x.categoryId === c.id).sort((a, b) => a.sort - b.sort);
+                if (list.length === 0) return null;
+                const shown = open?.has(c.id) ?? false;
+                const chosen = list.filter((x) => selected.includes(x.id));
+                return (
+                  <section
+                    key={c.id}
+                    ref={(el) => {
+                      if (el) cards.current.set(c.id, el);
+                    }}
+                    className="scroll-my-2 rounded-lg bg-surface px-4"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={shown}
+                      onClick={() => {
+                        haptic.select();
+                        const next = new Set(open);
+                        if (!next.delete(c.id)) next.add(c.id);
+                        setOpen(next);
+                      }}
+                      className="flex min-h-[72px] w-full items-center gap-3.5 py-3 text-left"
+                    >
+                      <IconTile icon={iconFor(c.icon)} size={46} />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="t-headline">{c.name[lang]}</span>
+                        {!shown && (
+                          <span className={`t-footnote ${chosen.length ? "font-semibold text-accent" : "text-text-muted"}`}>
+                            {chosen.length
+                              ? servicesShort(chosen.map((x) => x.name[lang]))
+                              : `${t.plural("s.services.count", list.length)}, ${t("s.home.from", { price: price(minPrice.get(c.id) ?? 0, lang) })}`}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown size={20} className={`shrink-0 text-text-muted transition-transform duration-150 ${shown ? "rotate-180" : ""}`} aria-hidden="true" />
+                    </button>
+                    {shown && (
+                      <div className="pb-1">
+                        {list.map((x) => (
+                          <ServiceRow
+                            key={x.id}
+                            name={x.name[lang]}
+                            duration={duration(x.durationMin, lang)}
+                            price={price(x.priceMinor, lang)}
+                            badge={deposit(x.paymentMode) ? t("s.services.deposit") : undefined}
+                            selected={selected.includes(x.id)}
+                            dimmed={full}
+                            onToggle={() => toggle(x.id)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })
+          : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className={i ? "h-[72px]" : "h-80"} />)}
       </div>
 
       <MainButton
-        text={t("s.services.next")}
+        text={picked.length ? t("s.services.next.count", { count: t.plural("s.services.count", picked.length) }) : t("s.services.next")}
         disabled={picked.length === 0}
-        summary={summary}
+        summary={picked.length ? <Summary left={servicesShort(picked.map((x) => x.name[lang]))} tail={` · ${duration(sum.minutes, lang)}`} price={price(sum.priceMinor, lang)} /> : undefined}
         onClick={() => {
           if (picked.length === 0) return;
-          forward("/book/master");
+          // A master who does not do all of these is dropped: «any» instead of an empty screen.
+          const m = s?.masters.find((x) => x.id === draft.master);
+          if (draft.master !== "any" && !picked.every((x) => m?.serviceIds.includes(x.id))) updateDraft({ master: "any" });
+          forward("/book/time");
         }}
       />
     </Screen>

@@ -69,7 +69,7 @@ export function TimePicker({ master, tz, durationMin, ignoreId, date, onDate, va
                   o.busy ? toast("info", t("e.overlap", { client: o.busy.clientName, time_range: timeRange(o.busy.startAt, o.busy.endAt, tz, t.lang) })) : onPick(o.startAt)
                 }
                 className={`pressable tnum h-11 rounded-full t-callout font-semibold ${
-                  on ? "bg-accent text-on-accent shadow-glow" : o.busy ? "bg-surface-soft text-text-muted opacity-60" : "border border-border bg-surface text-text"
+                  on ? "bg-accent text-on-accent" : o.busy ? "bg-fill text-text-muted opacity-60" : "border border-border bg-surface text-text"
                 }`}
               >
                 {time(o.startAt, tz, t.lang)}

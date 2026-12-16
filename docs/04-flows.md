@@ -24,6 +24,17 @@
 
 Форматування — через `Intl` з локаллю `uk-UA` / `en-US` і часовим поясом салону.
 
+**Картка** — вигляд повідомлень бота про запис (рішення 110): жирний заголовок, під ним цитата Telegram (`<blockquote>`) з деталями, нижче звичайний рядок про гроші або питання. Далі в документі: «заголовок / цитата / низ».
+
+| Рядок цитати | UA | EN |
+|---|---|---|
+| `{when}` (жирний) | вт, 22 грудня, 14:00–18:00 | Tue, December 22, 2:00–6:00 PM |
+| послуги | {services} (у нагадуваннях {services_short}) | {services} |
+| майстер | Майстер: {master} | Pro: {master} |
+| адреса (лише клієнту, коли візит попереду) | {address} | {address} |
+
+`{візит}` = ці рядки разом. Майстрові його ім'я не пишемо.
+
 ## 1. Точки входу
 
 ### Команди бота (BotFather / `setMyCommands`)
@@ -113,31 +124,32 @@
 | Елемент | UA | EN |
 |---|---|---|
 | Шапка | обкладинка, {salon_name}, {salon_tagline}, `[📍 Маршрут]` | cover, {salon_name}, {salon_tagline}, `[📍 Directions]` |
-| Картка найближчого запису | Ваш запис · {date}, {time} · {services_short} · {master} | Your booking · … |
+| Картка найближчого запису | Ваш візит · {date}, {time} · {master} | Your visit · … |
 | CTA | Записатися | Book now |
-| Секція | Популярні послуги | Popular services |
+| CTA, клієнт уже був | Записатися на {day}, {time} | Book for {day}, {time} |
+| Секція (новий клієнт) | Що робимо? | What can we do for you? |
+| Плитка | Усі послуги · {n} послуг, {m} майстри | All services · {n} services, {m} pros |
 | Продовжити (є чернетка, E8) | Продовжити запис · {services_short} | Continue booking · {services_short} |
-| Повторити | Повторити минулий візит · {services_short} | Repeat last visit · {services_short} |
+| Повторити | Як минулого разу, {master} · {services_short} | Same as last time, {master} · {services_short} |
 | Таб-бар | Головна · Мої записи · Профіль | Home · Bookings · Profile |
 | Футер | Працює на Slotiva | Powered by Slotiva |
 
 ### F-C2. Запис (C-02…C-06)
 
-Індикатор угорі: «Крок {n} з 4» / «Step {n} of 4» (Послуги → Майстер → Час → Підтвердження). Назад — системна кнопка Telegram `BackButton`.
+Кроки: Послуги → Час → Підтвердження. Майстра обирають в аркуші на екрані часу (рішення 104). Назад — системна кнопка Telegram `BackButton`.
 
 **S-SERVICES**
 
 | Елемент | UA | EN |
 |---|---|---|
-| Заголовок | Оберіть послуги | Choose services |
-| Підзаголовок | До 3 послуг за один візит | Up to 3 services per visit |
+| Заголовок | Що робимо? | What can we do for you? |
 | Рядок послуги | {name} · {duration} · {price} | same |
 | Бейдж | Передоплата | Deposit |
-| Нижня панель | {n} {послуга/послуги/послуг} · {duration} · {price} | {n} service(s) · {duration} · {price} |
-| CTA | Далі | Next |
+| Нижня панель | {services_short} · {duration} · {price} | same |
+| CTA | Далі · {n} {послуга/послуги/послуг} | Next · {n} service(s) |
 | T-LIMIT3 | Можна обрати до 3 послуг за візит | You can pick up to 3 services per visit |
 
-**S-MASTER**
+**S-MASTER** — шторка на S-TIME (рішення 104)
 
 | Елемент | UA | EN |
 |---|---|---|
@@ -151,34 +163,43 @@
 
 | Елемент | UA | EN |
 |---|---|---|
-| Заголовок | Оберіть дату й час | Choose date and time |
+| Заголовок | Коли вам зручно? | When suits you? |
+| Поради | Найраніше · Після обіду · У вихідний (якщо у вихідні не працюють — На тому тижні) | Earliest · Afternoon · Weekend (or Next week) |
+| Дні | Або інший день · Що вищий стовпчик, то більше часу | Or another day · Taller bar, more free time |
+| Увесь місяць, підказка | Що довша риска, то більше вільного часу. Бліді дні недоступні. | Longer line, more free time. Pale days are unavailable. |
 | Групи | Ранок · День · Вечір (до 12:00 / 12:00–17:00 / після 17:00) | Morning · Afternoon · Evening |
 | Плашка часового поясу | Час указано за {city}. У вас зараз {local_time}. | Times are in {city} time. It's {local_time} where you are. |
 | День без слотів | На цей день вільного часу немає. Найближчий — {date}. | No free time on this day. Nearest: {date}. |
 | Кнопка | Показати {date} | Show {date} |
 | Усе зайнято | Найближчі 30 днів усе зайнято. Напишіть салону — спробуємо знайти час. | Fully booked for the next 30 days. Message the salon and we'll try to find a time. |
-| CTA після вибору слоту | Далі · {time} | Next · {time} |
+| Підсумок над кнопкою | {services_short} · до {time} · {price} | {services_short} · until {time} · {price} |
+| CTA після вибору слоту | Далі · {day}, {time} | Next · {day}, {time} |
 
-**S-CONTACT** (лише якщо телефону ще немає; кнопка викликає `WebApp.requestContact()`)
+**S-CONTACT** (лише якщо телефону ще немає; рішення 108). Два вигляди: номер із Telegram (`WebApp.requestContact()`) або вписаний вручну. Другий відкривається кнопкою, після відмови або якщо номер не прийшов за 8 с
 
 | Елемент | UA | EN |
 |---|---|---|
-| Заголовок | Як з вами зв'язатися? | How can we reach you? |
-| Текст | Телефон потрібен, щоб майстер міг попередити вас, якщо щось зміниться. Реклами не надсилаємо. | We need your phone so the pro can reach you if anything changes. No ads, ever. |
-| CTA | Поділитися контактом | Share contact |
-| Після відмови | Без телефону записатися не вийде. Натисніть кнопку ще раз, коли будете готові. | You can't book without a phone number. Tap the button again when you're ready. |
-| Поле | Ім'я | Name |
+| Заголовок | Лишився ваш номер | Just your number left |
+| Текст (Telegram) | Натисніть кнопку внизу, і Telegram передасть його сам. Вписувати не треба. | Tap the button below and Telegram will share it. No typing needed. |
+| Текст (вручну) | Впишіть номер, за яким вам можна зателефонувати. | Enter a number we can call you on. |
+| Ім'я | Ім'я · {name} `[олівець]` | Name · {name} `[pencil]` |
+| Телефон (Telegram) | Візьмемо з вашого Telegram | From your Telegram |
+| Перемикач | Вписати інший номер / Взяти з Telegram | Enter another number / Use my Telegram number |
+| Помилка | Перевірте номер телефону. | Check the phone number. |
+| Примітка | Номер побачить лише салон, щоб попередити вас, якщо щось зміниться. Реклами не надсилаємо. | Only the salon sees it, to reach you if anything changes. No ads, ever. |
+| CTA | Поділитися номером / Далі | Share my number / Next |
 
 **S-CONFIRM**
 
 | Елемент | UA | EN |
 |---|---|---|
 | Заголовок | Перевірте запис | Check your booking |
-| Рядки | Послуги · Майстер · Дата · Час · Тривалість · Вартість | Services · Pro · Date · Time · Duration · Price |
-| Адреса | 📍 {address} `[Маршрут]` | 📍 {address} `[Directions]` |
-| Ім'я й телефон | {client_name} · {phone} `[Змінити]` | … `[Edit]` |
-| Передоплата | Зараз: {prepay} · на місці: {rest} | Now: {prepay} · at the salon: {rest} |
+| Картка часу | {day}, {date} · {time_range} `[олівець]` | same |
+| Рядки | Послуга `[олівець]` · Майстер · Де | Service `[pencil]` · Pro · Where |
+| Вартість (без передоплати) | Вартість · оплата на місці · {price} | Total · pay at the salon · {price} |
+| Вартість (з передоплатою) | Зараз {prepay} · На місці {rest} · Вартість {price} | Now {prepay} · At the salon {rest} · Total {price} |
 | Правило | Безкоштовне скасування й перенесення — до {deadline_date} {deadline_time}. | Free cancellation and rescheduling until {deadline_date} {deadline_time}. |
+| Правило (дедлайн уже минув) | До візиту менше {N} год, тому перенести його чи скасувати безкоштовно вже не вийде. | Your visit is less than {N} h away, so free cancellation and rescheduling are no longer possible. |
 | CTA (без оплати) | Записатися на {time} | Book for {time} |
 | CTA (з оплатою) | Оплатити {prepay} і записатися | Pay {prepay} and book |
 | CTA (повна оплата) | Оплатити {price} і записатися | Pay {price} and book |
@@ -189,16 +210,20 @@
 
 | Елемент | UA | EN |
 |---|---|---|
-| Заголовок | Готово! | You're booked! |
-| Текст | Чекаємо вас {date_full} о {time}. | See you on {date_full} at {time}. |
-| Кнопки | Додати в календар · Мої записи · На головну | Add to calendar · My bookings · Home |
+| Заголовок | Готово, чекаємо вас | You're booked, see you soon |
+| Картка | {day}, {date} · {time} · {services} · {master} · {address} | same |
+| Нагадування | Нагадаємо за добу й за 2 години (до візиту менше доби — Нагадаємо за 2 години) | We'll remind you a day and 2 hours before (or 2 hours before) |
+| Кнопки | В календар · Маршрут · Мої записи · На головну | Add to calendar · Directions · My bookings · Home |
 
 **MSG-BOOKED**
 
 | | UA | EN |
 |---|---|---|
-| text | ✅ Записали вас!<br>{services}<br>{master}<br>{date} · {time_range}<br>📍 {address}<br>{payment_line} | ✅ You're booked!<br>{services}<br>{master}<br>{date} · {time_range}<br>📍 {address}<br>{payment_line} |
-| `{payment_line}` | Оплата на місці: {price} / Передоплату {prepay} отримано, на місці: {rest} / Оплачено повністю | Pay at the salon: {price} / Deposit {prepay} received, at the salon: {rest} / Fully paid |
+| фото | обкладинка салону (`cover.jpg` ніші); не завантажилась — те саме без фото | — |
+| заголовок | ✅ Ви записані в {salon_short} | ✅ You're booked at {salon_short} |
+| цитата | {візит} з адресою | — |
+| низ | {payment_line} | {payment_line} |
+| `{payment_line}` | На місці **{price}** / Сплачено **{prepay}**, на місці **{rest}** / Оплачено повністю | Pay at the salon: **{price}** / Paid **{prepay}**, at the salon **{rest}** / Fully paid |
 | `[Мої записи]↗` | Мої записи | My bookings |
 | `[Маршрут]🔗` | 📍 Маршрут | 📍 Directions |
 | `[Додати в календар]🔗` | 🗓 Додати в календар | 🗓 Add to calendar |
@@ -214,7 +239,8 @@
 | Елемент | UA | EN |
 |---|---|---|
 | Заголовок | Чекаємо підтвердження оплати… | Waiting for payment confirmation… |
-| Текст | Час за вами ще {mm:ss}. Можна повернутися на сторінку оплати. | Your slot is held for {mm:ss}. You can go back to the payment page. |
+| Таймер | Час за вами ще {mm:ss} | Your slot is held for {mm:ss} |
+| Текст | Щойно банк підтвердить {prepay}, запис з'явиться тут сам. | Once the bank confirms {prepay}, your booking appears here. |
 | Кнопки | Повернутися до оплати · Скасувати | Back to payment · Cancel |
 | Демо-плашка | Демо: гроші не списуються. Тестова картка: {test_card} | Demo: no real money is charged. Test card: {test_card} |
 
@@ -226,7 +252,9 @@
 
 | | UA | EN |
 |---|---|---|
-| text | Оплата не пройшла — гроші не списано. Спробуйте ще раз або іншу картку. Час за вами ще {mm} хв. | The payment didn't go through — you weren't charged. Try again or use another card. Your slot is held for {mm} more min. |
+| заголовок | Оплата не пройшла | The payment didn't go through |
+| цитата | {візит} | — |
+| низ | Гроші не списано. Спробуйте ще раз або іншу картку. Час за вами ще {mm} хв. | You weren't charged. Try again or use another card. Your slot is held for {mm} more min. |
 | `[Спробувати ще раз]` | 💳 Спробувати ще раз | 💳 Try again |
 | `[Оплачу на місці]` (якщо дозволено) | Оплачу на місці | I'll pay at the salon |
 
@@ -234,7 +262,9 @@
 
 | | UA | EN |
 |---|---|---|
-| text | Ми не дочекалися оплати, тож звільнили час. Запишіться знову — це швидко. | We didn't receive the payment, so the slot was released. Book again — it's quick. |
+| заголовок | Звільнили ваш час | Your slot was released |
+| цитата | {візит} | — |
+| низ | Ми не дочекалися оплати. Запишіться знову — це швидко. | We didn't receive the payment. Book again — it's quick. |
 | `[Записатися знову]↗` | Записатися знову | Book again |
 
 ### F-C4. Нагадування (C-08)
@@ -243,7 +273,9 @@
 
 | | UA | EN |
 |---|---|---|
-| text | ⏰ Завтра о {time} — {services_short} у {salon_short}. Усе в силі? | ⏰ Tomorrow at {time} — {services_short} at {salon_short}. Still on? |
+| заголовок | ⏰ Завтра о {time} чекаємо вас у {salon_short} | ⏰ See you tomorrow at {time} at {salon_short} |
+| цитата | {візит} з адресою | — |
+| низ | Усе в силі? | Still on? |
 | `[Підтверджую]` | ✅ Підтверджую | ✅ I'll be there |
 | `[Перенести]↗` | Перенести | Reschedule |
 | `[Скасувати]` | Скасувати | Cancel |
@@ -252,7 +284,8 @@
 
 | | UA | EN |
 |---|---|---|
-| text | Через 2 години чекаємо вас у {salon_short}: {services_short}, майстер {master}. | See you at {salon_short} in 2 hours: {services_short} with {master}. |
+| заголовок | ⏰ Через 2 години чекаємо вас у {salon_short} | ⏰ See you at {salon_short} in 2 hours |
+| цитата | {візит} з адресою | — |
 | Кнопки | `[📍 Маршрут]🔗` `[Перенести]↗` `[Скасувати]` | `[📍 Directions]` `[Reschedule]` `[Cancel]` |
 
 Якщо до візиту < дедлайну — кнопка `[Перенести]` не показується, а `[Скасувати]` веде на D-CANCEL-LATE.
@@ -274,8 +307,9 @@
 | Таби | Майбутні · Минулі | Upcoming · Past |
 | Картка | {date}, {time} · {services_short} · {master} · статус | same |
 | Статуси | Підтверджено · Очікує оплати · Очікує підтвердження · Скасовано · Відбувся · Неявка | Confirmed · Awaiting payment · Awaiting approval · Cancelled · Completed · No-show |
-| Кнопки (майбутні) | Перенести · Скасувати | Reschedule · Cancel |
-| Кнопки (минулі) | Записатися знову · Оцінити (якщо ще не оцінено) | Book again · Rate |
+| Кнопки (майбутні) | Маршрут · Перенести · Скасувати запис | Directions · Reschedule · Cancel booking |
+| Кнопки (минулі) | Обрати час · Оцінити (якщо ще не оцінено) | Pick a time · Rate |
+| Останній візит | Повторити · {service} `[Обрати час]` | Repeat · {service} `[Pick a time]` |
 | Порожньо (майбутні) | Записів поки немає. Оберіть зручний час — це пів хвилини. | No bookings yet. Pick a time — it takes half a minute. |
 | Порожньо CTA | Записатися | Book now |
 | Порожньо (минулі) | Тут з'являться ваші візити. | Your past visits will appear here. |
@@ -288,7 +322,7 @@
 | CTA | Перенести на {new_time} | Move to {new_time} |
 | Відміна | Залишити як було | Keep as is |
 
-Після — **MSG-RESCHEDULED**: «🔄 Перенесли ваш запис: {date} · {time_range}, {master}.» / «🔄 Your booking was moved: {date} · {time_range}, {master}.» Прапорці нагадувань скидаються. Передоплата переходить на новий запис.
+Після — **MSG-RESCHEDULED**: заголовок «🔄 Перенесли ваш запис» / «🔄 Your booking was moved», цитата {візит} з адресою. Прапорці нагадувань скидаються. Передоплата переходить на новий запис.
 
 **D-CANCEL** (до дедлайну)
 
@@ -296,6 +330,7 @@
 |---|---|---|
 | текст | Скасувати запис на {date} о {time}? | Cancel your booking on {date} at {time}? |
 | рядок про гроші (якщо є передоплата) | Передоплату {prepay} повернемо на картку. | We'll refund your {prepay} deposit to your card. |
+| Перша кнопка (лише Mini App) | Перенести на інший час | Move to another time |
 | CTA (червона) | Скасувати запис | Cancel booking |
 | Відміна | Залишити | Keep it |
 
@@ -309,10 +344,12 @@
 
 **MSG-CANCELLED**
 
+Заголовок «Скасували запис» / «Booking cancelled», цитата {візит}, низ:
+
 | Випадок | UA | EN |
 |---|---|---|
-| з поверненням | Скасували запис. Передоплату {prepay} повернемо на картку протягом кількох хвилин. | Booking cancelled. Your {prepay} deposit will be refunded within minutes. |
-| без передоплати / пізно | Скасували запис. Будемо раді бачити вас іншим разом. | Booking cancelled. Hope to see you another time. |
+| з поверненням | Передоплату **{prepay}** повернемо на картку протягом кількох хвилин. | Your **{prepay}** deposit will be refunded within minutes. |
+| без передоплати / пізно | Будемо раді бачити вас іншим разом. | Hope to see you another time. |
 | кнопка | `[Записатися знову]↗` Записатися знову | Book again |
 
 ### F-C6. Відгук і повторний запис (C-10, C-11)
@@ -352,10 +389,13 @@
 
 | Елемент | UA | EN |
 |---|---|---|
-| Сьогодні | Сьогодні: {n} записів · {revenue} очікується | Today: {n} bookings · {revenue} expected |
-| Наступний | Далі: {time} · {client} · {master} | Next: {time} · {client} · {master} |
+| Заголовок | Сьогодні · {date} | Today · {date} |
+| Увага | {n} записи чекають на вас · Підтвердити запис, чекаємо оплату | {n} bookings need you · Approve a booking, awaiting payment |
+| Аркуш «Чекають на вас» | Підтвердіть запис · Чекаємо оплату, ще {n} хв · Робити нічого не треба. Якщо оплати не буде, час звільниться сам. | Approve booking · Awaiting payment, {n} min left · Nothing to do. If it isn't paid, the time frees up by itself. |
+| Блоки | Зараз · Далі · Вільно (натисніть, щоб записати) | Now · Next · Free (tap to book) |
+| Перехід | Увесь день, ще {n} візитів | Full day, {n} more visits |
 | Таби | Розклад · Клієнти · Статистика · Ще | Schedule · Clients · Stats · More |
-| «Ще» | Послуги · Майстри · Графіки · Налаштування · Google Sheets · Скинути демо (demo) | Services · Pros · Working hours · Settings · Google Sheets · Reset demo |
+| «Ще», групи | Робота (Послуги · Майстри · Закрити час) · Команда (Запросити майстра · Запросити адміна) · Салон (Налаштування · Google Sheets) · Застосунок клієнта · Скинути демо (demo) | Work · Team · Salon · Client app · Reset demo |
 
 ### F-A2. Розклад (A-02)
 
@@ -373,13 +413,15 @@
 | D-ADM-CANCEL | Скасувати запис {client} на {date} {time}? Клієнт отримає повідомлення{, передоплату буде повернено}. · `[Скасувати запис]` `[Залишити]` | Cancel {client}'s booking on {date} {time}? The client will be notified{ and the deposit refunded}. |
 | T-NOSHOW | Позначили неявку. У клієнта {n} неявок. | Marked as no-show. Client has {n} no-shows. |
 
-Клієнт при скасуванні адміном отримує **MSG-CANCELLED-BY-SALON**: «На жаль, ваш запис на {date} о {time} скасовано салоном.{ Передоплату {prepay} повернемо.} Оберіть інший час — будемо раді вас бачити.» / «Unfortunately, the salon cancelled your booking on {date} at {time}.{ Your {prepay} deposit will be refunded.} Pick another time — we'd love to see you.» `[Обрати інший час]↗`.
+Клієнт при скасуванні адміном отримує **MSG-CANCELLED-BY-SALON**: заголовок «На жаль, салон скасував ваш запис» / «Unfortunately, the salon cancelled your booking», цитата {візит}, низ «Передоплату **{prepay}** повернемо.» (якщо була) і «Оберіть інший час — будемо раді вас бачити.» / «Your **{prepay}** deposit will be refunded.», «Pick another time — we'd love to see you.» `[Обрати інший час]↗`.
 
 **Підписи екранів адміна** (додано в етапі 6, рішення 57)
 
 | Елемент | UA | EN |
 |---|---|---|
-| Вигляди | Стрічка · Сітка · Тиждень | Agenda · Grid · Week |
+| Вигляди | Список · Сітка · Тиждень | List · Grid · Week |
+| Минулі візити в списку | Вранці було {n} візити | {n} visits this morning |
+| Картка запису, під «Прийшов / Не прийшов» | Можна не відмічати: за годину після кінця візит сам стане «Відбувся». | No need to mark it: an hour after the end it becomes Completed. |
 | D-ADM-CANCEL, клієнт без Telegram | Скасувати запис {client} на {date} {time}? Клієнт записаний телефоном і повідомлення не отримає — попередьте його дзвінком. | Cancel {client}'s booking on {date} {time}? This client booked by phone and won't get a message — please call them. |
 | S-ADM-NEW, кнопка, поки не все вибрано (веде до потрібного місця) | Оберіть або додайте клієнта · Введіть ім'я клієнта · Введіть телефон клієнта · Оберіть послугу · Оберіть майстра · Оберіть час | Choose or add a client · Enter the client's name · Enter the client's phone · Choose a service · Choose a pro · Choose a time |
 | Вільне вікно | Вільно {time_range} `[Записати]` | Free {time_range} `[Book]` |
@@ -430,15 +472,15 @@
 ### F-A8. Майстер захворів (A-07)
 
 1. Картка майстра → `[Майстер не може працювати]` / `[Pro unavailable]`.
-2. Період: дата з–по (за замовчуванням сьогодні–сьогодні). Причина: «Захворів / Особисті обставини / Інше» — не показується клієнтам.
+2. Період: дата з–по (за замовчуванням сьогодні–сьогодні). Причина: «Хвороба / Особисті обставини / Інше» — не показується клієнтам.
 3. **S-ADM-AFFECTED**: «Зачеплено записів: {n}» і список. Для кожного — вибір:
    - «Передати {other_master}» (показуються лише вільні в цей час і з потрібними послугами);
    - «Скасувати з вибаченням».
    Кнопки масової дії: «Усім — передати, де можливо» · «Усім — скасувати».
 4. CTA «Застосувати й повідомити клієнтів» / «Apply and notify clients».
 5. Клієнтам:
-   - передано: **MSG-MASTER-CHANGED** — «Невелика зміна: {old_master} не зможе прийняти вас, тож {date} о {time} вас прийме {new_master}. Усе інше без змін.» / «A small change: {old_master} can't make it, so {new_master} will see you on {date} at {time}. Everything else stays the same.» `[Підходить]` `[Обрати інший час]↗` `[Скасувати]` (скасування без втрати передоплати незалежно від дедлайну);
-   - скасовано: **MSG-MASTER-SICK** — «На жаль, {master} не зможе прийняти вас {date} о {time}. Передоплату {prepay} повернемо. Оберіть інший час або іншого майстра:» / «Unfortunately, {master} can't see you on {date} at {time}. Your {prepay} deposit will be refunded. Choose another time or pro:» (речення про передоплату — лише якщо вона була; причину клієнтам не називаємо, рішення 58) + `[Обрати інший час]↗`; передоплата повертається автоматично.
+   - передано: **MSG-MASTER-CHANGED** — заголовок «Невелика зміна: вас прийме {new_master}» / «A small change: {new_master} will see you», цитата {візит} з адресою, низ «{old_master} не зможе прийняти вас. Усе інше без змін.» / «{old_master} can't make it. Everything else stays the same.» `[Підходить]` `[Обрати інший час]↗` `[Скасувати]` (скасування без втрати передоплати незалежно від дедлайну);
+   - скасовано: **MSG-MASTER-SICK** — заголовок «На жаль, {master} не зможе прийняти вас» / «Unfortunately, {master} can't see you», цитата {візит} без майстра, низ: речення про передоплату (як у MSG-CANCELLED-BY-SALON, лише якщо вона була) і «Оберіть інший час або іншого майстра:» / «Choose another time or pro:» (причину клієнтам не називаємо, рішення 58) + `[Обрати інший час]↗`; передоплата повертається автоматично.
    - «Підходить» / «Works for me» → «Дякуємо, чекаємо!» / «Thanks, see you soon!» (спливає і дописується під повідомленням з «✅»); «Скасувати» / «Cancel» → у тому ж повідомленні «Скасувати запис на {date} о {time}?» з `[Скасувати запис]` `[Залишити]`. Якщо запис тим часом змінився: «Запис уже змінено. Подивіться його в «Моїх записах».» / «This booking has already changed. See it in "My bookings".»
 6. Період стає винятком у графіку, слоти майстра зникають.
 
@@ -517,13 +559,13 @@
 | `adm.hr.close` | Закрити ці дні | Block these days |
 | `adm.off.dayoff` | Вихідний | Day off |
 | `adm.off.vacation` | Відпустка | Vacation |
-| `adm.off.sick` | Захворів | Ill |
+| `adm.off.sick` | Хвороба | Illness |
 | `adm.off.blocked` | Час закрито | Time blocked |
 | `e.hours.busy.one` | Зміна зачіпає {n} запис. Перенесіть його або скористайтеся сценарієм «Майстер не може працювати». | This change affects {n} booking. Move it or use "Pro unavailable". |
 | `e.hours.busy.few` | Зміна зачіпає {n} записи. Перенесіть їх або скористайтеся сценарієм «Майстер не може працювати». | This change affects {n} bookings. Move them or use "Pro unavailable". |
 | `e.hours.busy.many` | Зміна зачіпає {n} записів. Перенесіть їх або скористайтеся сценарієм «Майстер не може працювати». | This change affects {n} bookings. Move them or use "Pro unavailable". |
 | `adm.aw.reason` | Причина (клієнти її не побачать) | Reason (clients won't see it) |
-| `adm.aw.sick` | Захворів | Ill |
+| `adm.aw.sick` | Хвороба | Illness |
 | `adm.aw.personal` | Особисті обставини | Personal |
 | `adm.aw.other` | Інше | Other |
 | `adm.aw.affected` | Зачеплено записів: {n} | Bookings affected: {n} |
@@ -562,27 +604,27 @@
 
 ### F-A9. Сповіщення адміну (A-08)
 
-Кожне має `[Відкрити]↗` / `[Open]↗` (картка запису в адмінці). У демо перед текстом рядок _Демо: так отримає адміністратор._ / _Demo: this is what the admin receives._; перед повідомленнями майстру — _Демо: так отримає майстер._ / _Demo: this is what the pro receives._
+Кожне має `[Відкрити]↗` / `[Open]↗` (картка запису в адмінці). У демо під повідомленням рядок _Демо: так отримає адміністратор._ / _Demo: this is what the admin receives._; під повідомленнями майстру — _Демо: так отримає майстер._ / _Demo: this is what the pro receives._
 
 | ID | UA | EN |
 |---|---|---|
-| MSG-ADM-NEW | 🆕 Новий запис<br>{client} · {phone}<br>{services}<br>{master} · {date} · {time_range}<br>{payment_line} | 🆕 New booking<br>{client} · {phone}<br>{services}<br>{master} · {date} · {time_range}<br>{payment_line} |
-| MSG-ADM-PENDING | 🕓 Запис чекає підтвердження<br>(те саме) · `[✅ Підтвердити]` `[Відхилити]` | 🕓 Booking awaiting approval · `[✅ Approve]` `[Decline]` |
+| MSG-ADM-NEW | 🆕 Новий запис: {client}<br>цитата: {візит}, {phone}<br>{payment_line} | 🆕 New booking: {client}<br>… |
+| MSG-ADM-PENDING | 🕓 Запис чекає підтвердження: {client}<br>(те саме) · `[✅ Підтвердити]` `[Відхилити]` | 🕓 Booking awaiting approval: {client} · `[✅ Approve]` `[Decline]` |
 | ↳ після натискання (спливаюча відповідь, кнопки дії зникають) | Підтверджено · Відхилено · Запис уже змінено, відкрийте його в адмінці. | Approved · Declined · This booking has already changed, open it in the admin. |
-| MSG-ADM-CANCEL | ❌ Скасування: {client}, {date} {time}, {master}{ · пізнє}{ · повернено {prepay}} | ❌ Cancelled: {client}, {date} {time}, {master}{ · late}{ · {prepay} refunded} |
-| MSG-ADM-RESCH | 🔄 Перенесення: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Rescheduled: {client}, {old_date} {old_time} → {new_date} {new_time} |
-| MSG-ADM-PAID | 💳 Оплата {amount}: {client}, {date} {time} | 💳 Payment {amount}: {client}, {date} {time} |
-| MSG-ADM-REFUND | ↩️ Повернення {amount}: {client} | ↩️ Refund {amount}: {client} |
-| ↳ автоматичне повернення не вдалося | Не вдалося автоматично повернути {amount} для {client}. Поверніть вручну в кабінеті monobank. | Couldn't refund {amount} to {client} automatically. Please refund it manually in your monobank account. |
-| ↳ надійшла не та сума | ⚠️ Надійшла неочікувана сума {amount}: {client}, {date} {time}. Запис не підтверджено. Перевірте оплату в кабінеті monobank. | ⚠️ Unexpected payment of {amount}: {client}, {date} {time}. The booking is not confirmed. Check the payment in your monobank account. |
-| MSG-ADM-REVIEW-LOW | ⚠️ Відгук {stars}★ від {client} про {master}: «{comment}» | ⚠️ {stars}★ review from {client} about {master}: "{comment}" |
+| MSG-ADM-CANCEL | ❌ Скасування: {client}<br>цитата: {візит}<br>Пізнє скасування (якщо після дедлайну)<br>Повернено **{prepay}** (якщо було що) | ❌ Cancelled: {client}<br>…<br>Late cancellation<br>**{prepay}** refunded |
+| MSG-ADM-RESCH | 🔄 Перенесення: {client}<br>цитата: ~Було: {when}~ (закреслено), {візит} | 🔄 Rescheduled: {client}<br>~Was: {when}~, … |
+| MSG-ADM-PAID | 💳 Оплата {amount}<br>цитата: **{client}**, дата й час, {services} | 💳 Payment {amount}<br>… |
+| MSG-ADM-REFUND | ↩️ Повернення {amount}<br>цитата та сама | ↩️ Refund {amount}<br>… |
+| ↳ автоматичне повернення не вдалося | ⚠️ Не вдалося автоматично повернути {amount}<br>цитата та сама<br>Поверніть вручну в кабінеті monobank. | ⚠️ Couldn't refund {amount} automatically<br>…<br>Please refund it manually in your monobank account. |
+| ↳ надійшла не та сума | ⚠️ Надійшла неочікувана сума {amount}<br>цитата та сама<br>Запис не підтверджено. Перевірте оплату в кабінеті monobank. | ⚠️ Unexpected payment of {amount}<br>…<br>The booking is not confirmed. Check the payment in your monobank account. |
+| MSG-ADM-REVIEW-LOW | ⚠️ Відгук {stars}★: {client}<br>цитата: Майстер: {master}, «{comment}» | ⚠️ {stars}★ review: {client}<br>Pro: {master}, "{comment}" |
 | MSG-ADM-SHEETS-FAIL | Не вдалося оновити Google Sheets. Спробуємо ще раз автоматично. Перевірте доступ до таблиці в налаштуваннях. | Couldn't update Google Sheets. We'll retry automatically. Check table access in settings. |
 
-Відхилення pending-запису → клієнту: «На жаль, салон не зможе прийняти вас {date} о {time}. Оберіть інший час.» / «Unfortunately, the salon can't see you on {date} at {time}. Please choose another time.» `[Обрати інший час]↗`.
+Відхилення pending-запису → клієнту: заголовок «На жаль, салон не зможе прийняти вас» / «Unfortunately, the salon can't see you», цитата {візит}, низ: речення про передоплату (якщо була) і «Оберіть інший час.» / «Please choose another time.» `[Обрати інший час]↗`.
 
 ### F-A10. Статистика (A-09)
 
-**S-ADM-STATS**: період «Тиждень · Місяць · Свій» / «Week · Month · Custom». Картки з дельтою до попереднього періоду («+12% до минулого тижня» / «+12% vs last week»): Записи · Дохід · Середній чек · Скасування · Неявки · Рейтинг. Далі: графік записів по днях, «Топ послуг», «Завантаженість майстрів» (у %). Порожній період: «За цей період записів не було.» / «No bookings in this period.».
+**S-ADM-STATS**: період «Тиждень · Місяць · Свій» / «Week · Month · Custom». Картки з дельтою до попереднього періоду («на 12% більше, ніж минулого тижня» / «12% more than last week»): Записи · Дохід · Середній чек · Скасування · Неявки · Рейтинг. Далі: графік записів по днях, «Топ послуг», «Завантаженість майстрів» (у %). Порожній період: «За цей період записів не було.» / «No bookings in this period.».
 
 **Підписи** (`webapp/src/texts`):
 
@@ -597,9 +639,9 @@
 | `adm.st.revenue` | Дохід | Revenue |
 | `adm.st.revenue_note` | Проведені й заплановані візити, оплата на місці | Completed and planned visits, paid at the salon |
 | `adm.st.revenue_split` | Онлайн {paid} · на місці {due} | Online {paid} · at the salon {due} |
-| `adm.st.vs_week` | до минулого тижня | vs last week |
-| `adm.st.vs_month` | до минулого місяця | vs last month |
-| `adm.st.vs_prev` | до попереднього періоду | vs previous period |
+| `adm.st.vs_week` | на {n}% більше / менше, ніж минулого тижня | {n}% more / less than last week |
+| `adm.st.vs_month` | на {n}% більше / менше, ніж минулого місяця | {n}% more / less than last month |
+| `adm.st.vs_prev` | на {n}% більше / менше, ніж за попередній період | {n}% more / less than the previous period |
 | `adm.st.was` | було {value} | was {value} |
 | `adm.st.per_day` | Записи за днями | Bookings per day |
 | `adm.st.bookings` | Записи | Bookings |
@@ -721,14 +763,14 @@
 
 ## 4. Майстер (M-01, M-02)
 
-Головний екран майстра — **S-MASTER-DAY**: «Мій день» / «My day», перемикач День/Тиждень, картки записів (час, клієнт, послуги, `[Подзвонити]`), дії «Прийшов / Не прийшов» після початку. Порожньо: «Сьогодні записів немає.» / «No bookings today.».
+Головний екран майстра — **S-MASTER-DAY**: «Мій день» / «My day» і «Мій тиждень» / «My week». Угорі картка «Далі, за {n} хв» / «Next, in {n} min» або «Зараз у вас, ще {n} хв» / «With you now, {n} min left» з `[Подзвонити]`, нижче день у масштабі часу. «Прийшов / Не прийшов» — у картці запису після початку. Порожньо: «Сьогодні записів немає.» / «No bookings today.».
 
 | ID | UA | EN |
 |---|---|---|
-| MSG-M-NEW | 🆕 До вас записалися: {client}, {services}, {date} · {time_range} | 🆕 New booking: {client}, {services}, {date} · {time_range} |
-| MSG-M-CANCEL | ❌ Скасовано: {client}, {date} {time} | ❌ Cancelled: {client}, {date} {time} |
-| MSG-M-RESCH | 🔄 Перенесено: {client}, {old_date} {old_time} → {new_date} {new_time} | 🔄 Moved: {client}, {old_date} {old_time} → {new_date} {new_time} |
-| MSG-M-DIGEST (20:00) | 📋 Завтра, {date}: {n} записів<br>{time} — {client}, {services_short}<br>… | 📋 Tomorrow, {date}: {n} bookings<br>… |
+| MSG-M-NEW | 🆕 До вас записалися: {client}<br>цитата: {візит} без майстра | 🆕 New booking: {client} |
+| MSG-M-CANCEL | ❌ Скасовано: {client}<br>цитата та сама | ❌ Cancelled: {client} |
+| MSG-M-RESCH | 🔄 Перенесено: {client}<br>цитата: ~Було: {when}~ (закреслено), {візит} без майстра | 🔄 Moved: {client} |
+| MSG-M-DIGEST (20:00) | 📋 Завтра, {date}: {n} записів<br>цитата: **{time}** — {client}, {services_short}<br>… | 📋 Tomorrow, {date}: {n} bookings<br>… |
 | ↳ інші числа | 📋 Завтра, {date}: {n} запис · 📋 Завтра, {date}: {n} записи | 📋 Tomorrow, {date}: {n} booking |
 | MSG-M-DIGEST-EMPTY | Завтра записів немає. Гарного вечора! | No bookings tomorrow. Have a nice evening! |
 
@@ -740,7 +782,7 @@
 
 ### F-D2. Перемикач ролей і ніші
 
-Угорі кожного екрана в demo — капсула «Ви: Клієнт ▾» / «You: Client ▾» → аркуш:
+У demo — капсула «Демо» / «Demo» на головних екранах кожної ролі (у профілі клієнта — рядок «Подивитися як»), не під час запису → аркуш:
 
 | Елемент | UA | EN |
 |---|---|---|
@@ -751,7 +793,7 @@
 | Стиль | Пудра · Шавлія · Пісок (типовий для ніші; можна змінити окремо) | Powder · Sage · Sand |
 | T-NICHE | Готово: тепер це {salon_name} | Done: this is now {salon_name} |
 
-Той самий вибір ніші — у «Ще → Налаштування» (лише demo). На екрані очікування оплати капсули немає.
+Той самий вибір ніші — у «Ще → Налаштування» (лише demo). 
 
 ### F-D3. Скидання
 

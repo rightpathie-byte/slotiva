@@ -44,7 +44,7 @@ export function InviteBody({ role, masters }: { role: "master" | "admin"; master
       <p className="t-footnote text-text-muted">{t("adm.invite.rule")}</p>
       {made ? (
         <>
-          <p className="t-footnote rounded-md bg-surface-soft p-3 text-soft-text select-all [overflow-wrap:anywhere]">{made.link}</p>
+          <p className="t-footnote rounded-md bg-fill p-3 text-tint-accent select-all [overflow-wrap:anywhere]">{made.link}</p>
           <Button size="lg" block onClick={copy}>
             {t("adm.invite.copy")}
           </Button>

@@ -1,7 +1,7 @@
 // Schedule math of the admin screens (08-quality AD-09…AD-11): webapp/src/lib/schedule.ts.
 import { describe, expect, it } from "vitest";
 import type { AdminBookingDto, AdminScheduleDto } from "../shared/types";
-import { agenda, dayBookings, dayStats, freeWindows, gridBounds, timeIssue, timeOptions, weekStart } from "../webapp/src/lib/schedule";
+import { agenda, blockLines, dayBookings, dayStats, freeWindows, gridBounds, shortName, timeIssue, timeOptions, weekStart } from "../webapp/src/lib/schedule";
 import { kyiv } from "./helpers/api";
 
 const TZ = "Europe/Kyiv";
@@ -65,5 +65,23 @@ describe("AD-11: grid and week", () => {
     expect(gridBounds(schedule({ bookings: [booking("early", "08:30", "09:00")] }), ["a"], TUE, TZ)).toEqual({ from: 480, to: 1140 });
     expect(gridBounds(schedule({ hours: [], bookings: [] }), ["a"], TUE, TZ)).toEqual({ from: 540, to: 1080 });
     expect(weekStart("2026-12-20")).toBe("2026-12-14");
+  });
+});
+
+describe("GR-01: a block of the grid never cuts a line in half", () => {
+  it("every line that is shown fits the height", () => {
+    for (let px = 22; px < 400; px++) {
+      const l = blockLines(px);
+      const lines = l.name + (l.time ? 1 : 0) + l.service;
+      expect(lines === 1 ? 16 : lines * 16 + 10, String(px)).toBeLessThanOrEqual(px);
+    }
+  });
+  it("half an hour shows the name and the time, an hour the service too", () => {
+    expect(blockLines(46)).toEqual({ name: 1, time: true, service: 0 });
+    expect(blockLines(94)).toEqual({ name: 2, time: true, service: 2 });
+  });
+  it("short name", () => {
+    expect(shortName("Олександра  Вишневецька")).toBe("Олександра В.");
+    expect(shortName("Test")).toBe("Test");
   });
 });

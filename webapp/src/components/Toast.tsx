@@ -65,7 +65,7 @@ export function Toaster() {
               dragConstraints={{ top: 0, bottom: 0 }}
               onDragEnd={(_, info) => info.offset.y < -20 && dismissToast(t.id)}
               role="status"
-              className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md px-4 py-3 shadow-card ${TONE[t.kind]}`}
+              className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md px-4 py-3 ${TONE[t.kind]}`}
             >
               <Icon size={20} className="shrink-0" aria-hidden="true" />
               <span className="t-callout flex-1 font-medium">{t.text}</span>

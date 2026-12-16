@@ -1,16 +1,18 @@
-// Day grid (05-design §6, artboard A): a column per master, 64 px per hour, breaks and closed time hatched, the «now»
+// Day grid (05-design §6, artboard A): a column per master, 96 px per hour, breaks and closed time hatched, the «now»
 // line. Tap on free time → new booking; long press → block time (F-A3, F-A4). Scrolls inside its own box, so the
 // masters' names and the hours stay in view.
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { AdminBookingDto, AdminMasterDto, AdminScheduleDto, BookingStatus, TimeOffDto } from "../../../shared/types";
 import { subtractRanges } from "../../../src/core/slots";
 import { addDays, dayRangeUtc, localToUtc, utcToLocal } from "../../../src/core/time";
-import { minute, time } from "../lib/format";
-import { ADMIN_STEP_MIN, dayBookings, gridBounds, workSpans } from "../lib/schedule";
+import { minute, timeRange } from "../lib/format";
+import { ADMIN_STEP_MIN, blockLines, dayBookings, gridBounds, shortName, workSpans } from "../lib/schedule";
 import { haptic } from "../lib/telegram";
 import { useT } from "../texts";
 
-const HOUR_PX = 64;
+/** A 15-minute visit must hold one readable line, a half-hour one — two (GR-01). */
+const HOUR_PX = 96;
+const COLUMN = "min-w-[136px]";
 const LONG_PRESS_MS = 500;
 
 const TONE: Partial<Record<BookingStatus, string>> = {
@@ -77,11 +79,11 @@ export function ScheduleGrid({ s, masters, date, tz, now, onOpen, onFree, onLong
 
   const hours = Array.from({ length: (to - from) / 60 }, (_, i) => from + i * 60);
   return (
-    <div ref={box} className="relative max-h-[64vh] overflow-auto overscroll-contain rounded-lg border border-border bg-surface select-none">
+    <div ref={box} className="relative max-h-[68vh] overflow-auto overscroll-contain rounded-lg border border-border bg-surface select-none">
       <div className="sticky top-0 z-10 flex w-max min-w-full border-b border-border bg-surface">
         <span className="sticky left-0 z-10 w-12 shrink-0 bg-surface" />
         {masters.map((m) => (
-          <span key={m.id} className="t-micro min-w-[104px] flex-1 truncate border-l border-border px-1.5 py-2 text-center font-semibold">
+          <span key={m.id} className={`t-footnote ${COLUMN} flex-1 truncate border-l border-border px-1.5 py-2.5 text-center font-semibold`}>
             {m.name.split(" ")[0]}
           </span>
         ))}
@@ -101,7 +103,7 @@ export function ScheduleGrid({ s, masters, date, tz, now, onOpen, onFree, onLong
           return (
             <div
               key={m.id}
-              className="relative min-w-[104px] flex-1 border-l border-border"
+              className={`relative ${COLUMN} flex-1 border-l border-border`}
               onPointerDown={(e) => startPress(e, m.id)}
               onPointerMove={(e) => press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8 && stopPress()}
               onPointerUp={stopPress}
@@ -141,6 +143,8 @@ export function ScheduleGrid({ s, masters, date, tz, now, onOpen, onFree, onLong
               })}
               {dayBookings(s.bookings, date, tz, m.id).map((b) => {
                 const top = minuteOf(b.startAt);
+                const px = Math.max(22, y(minuteOf(b.endAt)) - y(top) - 2);
+                const lines = blockLines(px);
                 return (
                   <button
                     key={b.id}
@@ -150,13 +154,22 @@ export function ScheduleGrid({ s, masters, date, tz, now, onOpen, onFree, onLong
                       e.stopPropagation();
                       onOpen(b);
                     }}
-                    className={`absolute inset-x-0.5 flex flex-col overflow-hidden rounded-[8px] px-1.5 py-1 text-left ${TONE[b.status] ?? "bg-surface-soft text-soft-text"}`}
-                    style={{ top: y(top) + 1, height: Math.max(16, y(minuteOf(b.endAt)) - y(top) - 2) }}
+                    className={`absolute inset-x-0.5 @container flex flex-col overflow-hidden rounded-[10px] px-2 text-left ${lines.name === 1 && !lines.time ? "justify-center" : "py-[5px]"} ${TONE[b.status] ?? "bg-fill text-tint-accent"}`}
+                    style={{ top: y(top) + 1, height: px }}
                   >
-                    <span className="t-micro truncate font-bold">{b.clientName}</span>
-                    <span className="t-micro tnum truncate">
-                      {time(b.startAt, tz, t.lang)} · {b.items.map((i) => i.name[t.lang]).join(", ")}
+                    {/* One line: «Євген Д.» in a narrow column, the whole name where it fits. */}
+                    <span className={`text-[13px] font-bold leading-4 ${lines.name === 2 ? "line-clamp-2" : "truncate"}`}>
+                      {lines.name === 2 ? (
+                        b.clientName
+                      ) : (
+                        <>
+                          <span className="@[190px]:hidden">{shortName(b.clientName)}</span>
+                          <span className="hidden @[190px]:inline">{b.clientName}</span>
+                        </>
+                      )}
                     </span>
+                    {lines.time && <span className="t-micro tnum truncate">{timeRange(b.startAt, b.endAt, tz, t.lang)}</span>}
+                    {lines.service > 0 && <span className={`t-micro ${lines.service === 2 ? "line-clamp-2" : "truncate"}`}>{b.items.map((i) => i.name[t.lang]).join(", ")}</span>}
                   </button>
                 );
               })}

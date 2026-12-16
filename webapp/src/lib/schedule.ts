@@ -147,3 +147,20 @@ export function gridBounds(s: AdminScheduleDto, masterIds: readonly string[], da
   if (starts.length === 0) return { from: 9 * 60, to: 18 * 60 };
   return { from: Math.floor(Math.min(...starts) / 60) * 60, to: Math.min(DAY_MINUTES, Math.ceil(Math.max(...ends) / 60) * 60) };
 }
+
+/** «Євген Данилюк» → «Євген Д.» for a narrow block of the grid; one word stays as it is. */
+export function shortName(name: string): string {
+  const [first = "", ...rest] = name.trim().split(/\s+/);
+  const initial = rest[rest.length - 1]?.[0];
+  return initial ? `${first} ${initial.toUpperCase()}.` : first;
+}
+
+/** What fits into a block of this height without cutting a line in half: name 16 px, the other lines 16 px, padding 10. */
+export function blockLines(px: number): { name: 1 | 2; time: boolean; service: 0 | 1 | 2 } {
+  const lines = Math.floor((px - 10) / 16);
+  if (lines < 2) return { name: 1, time: false, service: 0 };
+  if (lines === 2) return { name: 1, time: true, service: 0 };
+  if (lines === 3) return { name: 1, time: true, service: 1 };
+  if (lines === 4) return { name: 2, time: true, service: 1 };
+  return { name: 2, time: true, service: 2 };
+}

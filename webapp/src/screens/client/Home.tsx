@@ -1,28 +1,36 @@
-// S-HOME (artboard B): cover 184 → salon card at −40 → ticket of the nearest booking → «repeat last visit» →
-// 2×2 category tiles → «Записатися» above the tab bar.
-import { ArrowRight, MapPin, RotateCcw, Star } from "lucide-react";
+// S-HOME (05-design §7). Someone who has been here: salon card → «Як минулого разу» with three times → the nearest
+// visit and «Усі послуги»; the button books the chosen time. Someone new: salon card → «Що робимо?» categories.
+import { ArrowRight, CalendarCheck, Star } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useMe, useMyBookings, useSalon } from "../../api/queries";
-import { Button } from "../../components/Button";
+import type { BookingDto, SalonDto } from "../../../../shared/types";
+import { utcToLocal } from "../../../../src/core/time";
+import { useMe, useMyBookings, useSalon, useTips } from "../../api/queries";
+import { Avatar } from "../../components/Avatar";
+import { Card } from "../../components/Card";
 import { iconFor } from "../../components/icons";
-import { Dock } from "../../components/Dock";
+import { InfoRow } from "../../components/InfoRow";
 import { ScreenError } from "../../components/QueryState";
 import { RoleSwitcher } from "../../components/RoleSwitcher";
 import { Screen } from "../../components/Screen";
 import { ServiceTile } from "../../components/ServiceTile";
 import { Skeleton } from "../../components/Skeleton";
+import { QuickSlots } from "../../components/SlotChip";
 import { TabBar } from "../../components/TabBar";
-import { TicketCard } from "../../components/TicketCard";
-import { bookingServices, mapsUrl, minPriceByCategory, pickServices, salonRating, servicesShort } from "../../lib/booking";
+import { draftFromBooking, mapsUrl, minPriceByCategory, pickServices, salonRating, servicesShort, totals } from "../../lib/booking";
 import { resetDraft, restorableDraft, type Draft } from "../../lib/draft";
-import { dateShort, price, rating, time } from "../../lib/format";
+import { dayWord, duration, price, rating, slotPhrase, time, todayIn } from "../../lib/format";
 import { forward } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
 import { useT } from "../../texts";
-import { startRebook, startReschedule } from "./MyBookings";
+
+const startBooking = (patch: Parameters<typeof resetDraft>[0] = {}) => {
+  resetDraft(patch);
+  forward("/book/services");
+};
 
 export function Home() {
   const t = useT();
+  const lang = t.lang;
   const salon = useSalon();
   const me = useMe();
   const upcoming = useMyBookings("upcoming");
@@ -37,6 +45,14 @@ export function Home() {
     };
   }, []);
 
+  const s = salon.data;
+  const last = past.data?.find((b) => b.status === "completed");
+  const again = last && s ? draftFromBooking(last, s, "rebook") : null;
+  const repeat = again && again.services.length > 0 && !me.data?.blocked ? again : null;
+  const tips = useTips(repeat?.services ?? [], repeat?.master ?? "any", s?.timezone ?? "Europe/Kyiv", s && repeat ? todayIn(s.timezone) : null, Math.min(s?.rules.horizonDays ?? 30, 31));
+  const [picked, setPicked] = useState<number | null>(null);
+  const slot = repeat ? (tips?.find((x) => x.slot.startAt === picked) ?? tips?.[0])?.slot.startAt : undefined;
+
   if (salon.error) {
     return (
       <Screen>
@@ -46,75 +62,22 @@ export function Home() {
     );
   }
 
-  const s = salon.data;
-  const lang = t.lang;
   const next = upcoming.data?.[0];
-  const last = past.data?.find((b) => b.status === "completed");
-  const r = s ? salonRating(s) : null;
-  const route = s ? mapsUrl(s) : null;
-  const minPrice = s ? minPriceByCategory(s) : new Map<string, number>();
-  const tiles = s ? [...s.categories].sort((a, b) => a.sort - b.sort).slice(0, 4) : [];
+  // What to show depends on the visits: decide once, without the layout jumping.
+  const ready = s && !past.isPending && !upcoming.isPending;
 
-  const startBooking = (patch: Parameters<typeof resetDraft>[0] = {}) => {
-    resetDraft(patch);
-    forward("/book/services");
+  const bookSlot = () => {
+    if (!s || !repeat || !slot) return startBooking();
+    const step = me.data?.hasPhone ? "/book/confirm" : "/book/contact";
+    resetDraft({ ...repeat, startAt: slot, date: utcToLocal(slot, s.timezone).date, step });
+    forward(step);
   };
+  const cta = s && slot ? t("s.home.cta.time", { slot: slotPhrase(slot, s.timezone, lang) }) : t("s.home.cta");
 
   return (
-    <Screen className="!pt-0" switcher={false}>
-      {/* Cover */}
-      <div className="relative h-[calc(184px+var(--safe-top))]">
-        {s?.cover ? (
-          <img src={s.cover} alt="" className="absolute inset-0 h-full w-full rounded-b-[28px] object-cover" />
-        ) : (
-          <div className={`absolute inset-0 flex items-center justify-center rounded-b-[28px] bg-[var(--cover)] text-cover-text ${s ? "" : "skeleton"}`}>
-            {s && <span className="t-title px-6 text-center">{s.name}</span>}
-          </div>
-        )}
-        <RoleSwitcher className="absolute left-4 top-[calc(12px+var(--safe-top))] shadow-card" />
-      </div>
-
-      {/* Salon card */}
-      <div className="relative mx-4 -mt-10 flex flex-col gap-1.5 rounded-xl bg-surface px-[18px] py-4 shadow-card">
-        {s ? (
-          <>
-            <h1 className="t-display line-clamp-2">{s.name}</h1>
-            {!r && s.tagline[lang] && <p className="t-footnote line-clamp-2 text-text-muted">{s.tagline[lang]}</p>}
-            <div className="flex items-center justify-between gap-3 t-footnote">
-              {r && (
-                <span className="flex shrink-0 items-center gap-1 font-semibold">
-                  <Star size={15} className="fill-star text-star" aria-hidden="true" />
-                  <span className="tnum">{rating(r.avg, lang)}</span>
-                  <span className="font-normal text-text-muted">· {t.plural("s.home.reviews", r.count)}</span>
-                </span>
-              )}
-              {s.address && route && (
-                <button type="button" onClick={() => openLink(route)} className={`flex min-w-0 items-center gap-1 font-semibold text-accent ${r ? "" : "-ml-0.5"}`}>
-                  <MapPin size={15} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">{s.address[lang]}</span>
-                </button>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <Skeleton className="h-9 w-3/4" />
-            <Skeleton className="h-4 w-full" />
-          </>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-4 px-4 pt-4">
-        {next && s && (
-          <TicketCard
-            label={t("s.home.ticket")}
-            when={`${dateShort(next.startAt, s.timezone, lang)} · ${time(next.startAt, s.timezone, lang)}`}
-            details={`${bookingServices(next, lang)} · ${next.masterName}`}
-            actionText={t("s.home.reschedule")}
-            onOpen={() => forward("/my")}
-            onAction={Date.now() < next.cancelDeadlineAt ? () => startReschedule(next, s) : undefined}
-          />
-        )}
+    <Screen>
+      <div className="flex flex-col gap-2.5 px-3 pt-1">
+        <SalonCard s={s} />
 
         {resume?.step && s && pickServices(s, resume.services).length > 0 && (
           <button
@@ -123,63 +86,170 @@ export function Home() {
               haptic.light();
               if (resume.step) forward(resume.step);
             }}
-            className="pressable flex items-center gap-3 rounded-lg border border-accent bg-surface px-4 py-3 text-left"
+            className="pressable flex items-center gap-3 rounded-lg bg-surface px-4 py-3.5 text-left ring-2 ring-inset ring-accent"
           >
             <span className="t-callout line-clamp-2 min-w-0 flex-1 font-semibold">
               {t("s.home.continue", { services_short: servicesShort(pickServices(s, resume.services).map((x) => x.name[lang])) })}
             </span>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
-              <ArrowRight size={18} aria-hidden="true" />
-            </span>
+            <ArrowRight size={20} className="shrink-0 text-accent" aria-hidden="true" />
           </button>
         )}
 
-        {last && s && !next && (
-          <button
-            type="button"
-            onClick={() => {
-              haptic.light();
-              startRebook(last, s);
-            }}
-            className="pressable flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-left"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-soft text-accent">
-              <RotateCcw size={18} aria-hidden="true" />
-            </span>
-            <span className="t-callout line-clamp-2 font-semibold">{t("s.home.repeat", { services_short: bookingServices(last, lang) })}</span>
-          </button>
-        )}
-
-        <section className="flex flex-col gap-2.5">
-          <h2 className="t-title">{t("s.home.section")}</h2>
-          <div className="grid grid-cols-2 gap-2.5">
-            {s
-              ? tiles.map((c) => (
-                  <ServiceTile
-                    key={c.id}
-                    icon={iconFor(c.icon)}
-                    name={c.name[lang]}
-                    from={t("s.home.from", { price: price(minPrice.get(c.id) ?? 0, lang) })}
-                    onClick={() => startBooking({ focusCategory: c.id })}
+        {!ready ? (
+          <>
+            <Skeleton className="h-[150px]" />
+            <div className="grid grid-cols-2 gap-2.5">
+              <Skeleton className="h-[148px]" />
+              <Skeleton className="h-[148px]" />
+            </div>
+          </>
+        ) : (
+          <>
+            {repeat && last && (
+              <Card className="flex flex-col gap-3 p-4">
+                <RepeatHead s={s} last={last} repeat={repeat} />
+                {tips === null ? (
+                  <Skeleton className="h-[58px] rounded-[18px]" />
+                ) : (
+                  <QuickSlots
+                    compact
+                    items={tips.map(({ slot: x }) => ({ key: x.startAt, time: time(x.startAt, s.timezone, lang), day: dayWord(x.startAt, s.timezone, lang) }))}
+                    selected={slot ?? null}
+                    onPick={(key) => {
+                      haptic.select();
+                      setPicked(key);
+                    }}
                   />
-                ))
-              : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[84px] rounded-lg" />)}
-          </div>
-        </section>
+                )}
+              </Card>
+            )}
 
-        <p className="pb-2 pt-1 text-center t-footnote text-text-muted">{t("s.home.footer")}</p>
-      </div>
+            {(next || repeat) && (
+              <div className={`grid gap-2.5 ${next && repeat ? "grid-cols-2" : "grid-cols-1"}`}>
+                {next && (
+                  <button type="button" onClick={() => forward("/my")} className={`pressable flex flex-col justify-between gap-2 rounded-lg bg-tint p-4 text-left ${repeat ? "min-h-[148px]" : ""}`}>
+                    <CalendarCheck size={24} className="text-tint-accent" aria-hidden="true" />
+                    <span className="flex min-w-0 flex-col self-stretch">
+                      <span className="t-footnote">{t("s.home.ticket")}</span>
+                      <span className="block text-[20px] font-bold leading-6 first-letter:uppercase">
+                        {dayWord(next.startAt, s.timezone, lang)}, <span className="whitespace-nowrap">{time(next.startAt, s.timezone, lang)}</span>
+                      </span>
+                      <span className="t-footnote truncate">{next.masterName}</span>
+                    </span>
+                  </button>
+                )}
+                {repeat && <AllServices s={s} tall={!!next} />}
+              </div>
+            )}
 
-      {/* «Записатися» pinned above the tab bar */}
-      <div className="h-[76px]" />
-      <Dock>
-      <div className="fixed inset-x-0 bottom-[calc(64px+var(--safe-bottom))] z-10 px-4 pb-3 pt-2">
-        <Button size="lg" block onClick={() => startBooking()}>
-          {t("s.home.cta")}
-        </Button>
+            {!repeat && (
+              <section className="flex flex-col gap-2.5 pt-1">
+                <h2 className="px-2 text-[22px] font-bold leading-7 tracking-[-0.02em]">{t("s.home.section")}</h2>
+                <Categories s={s} />
+              </section>
+            )}
+          </>
+        )}
+
+        <p className="t-footnote pb-1 pt-2 text-center text-text-muted">{t("s.home.footer")}</p>
       </div>
-      </Dock>
-      <TabBar />
+      <TabBar action={{ label: cta, onClick: bookSlot }} />
     </Screen>
+  );
+}
+
+function SalonCard({ s }: { s: SalonDto | undefined }) {
+  const t = useT();
+  const lang = t.lang;
+  const r = s ? salonRating(s) : null;
+  const route = s ? mapsUrl(s) : null;
+  return (
+    <div className="relative overflow-hidden rounded-lg bg-surface">
+      {s?.cover ? (
+        <img src={s.cover} alt="" className="h-[138px] w-full object-cover object-[50%_70%] [filter:var(--cover-dim)]" />
+      ) : (
+        <div className={`h-[138px] bg-tint ${s ? "" : "skeleton"}`} />
+      )}
+      <RoleSwitcher className="absolute right-2.5 top-2.5" />
+      <div className="px-4 pb-1 pt-3">
+        {s ? (
+          <>
+            <h1 className="line-clamp-2 text-[26px] font-bold leading-[30px] tracking-[-0.02em]">{s.name}</h1>
+            <div className="t-callout flex min-h-11 items-center gap-1.5 text-text-muted">
+              {r && (
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <Star size={15} className="fill-accent text-accent" aria-hidden="true" />
+                  <span className="tnum font-bold text-text">{rating(r.avg, lang)}</span>
+                </span>
+              )}
+              {s.address && route ? (
+                <button type="button" onClick={() => openLink(route)} className="min-h-11 min-w-0 truncate text-left">
+                  {s.address[lang]}
+                </button>
+              ) : (
+                <span className="truncate">{s.address?.[lang] ?? s.tagline[lang]}</span>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2 pb-3">
+            <Skeleton className="h-7 w-2/3" />
+            <Skeleton className="h-5 w-full" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RepeatHead({ s, last, repeat }: { s: SalonDto; last: BookingDto; repeat: { services: string[]; master: string } }) {
+  const t = useT();
+  const lang = t.lang;
+  const services = pickServices(s, repeat.services);
+  const sum = totals(services);
+  const index = s.masters.findIndex((m) => m.id === repeat.master);
+  const master = s.masters[index];
+  return (
+    <InfoRow
+      left={<Avatar name={master?.name ?? last.masterName} photo={master?.photo ?? null} size={52} index={Math.max(0, index)} />}
+      label={master ? t("s.home.again", { master: master.name }) : t("s.home.again.any")}
+      value={<span className="line-clamp-3">{servicesShort(services.map((x) => x.name[lang]))}</span>}
+      note={`${duration(sum.minutes, lang)} · ${price(sum.priceMinor, lang)}`}
+    />
+  );
+}
+
+function AllServices({ s, tall }: { s: SalonDto; tall: boolean }) {
+  const t = useT();
+  return (
+    <button type="button" onClick={() => startBooking()} className={`pressable flex justify-between gap-2 rounded-lg bg-surface p-4 text-left ${tall ? "min-h-[148px] flex-col" : "flex-row-reverse items-center"}`}>
+      <span className="flex">
+        {s.masters.slice(0, 4).map((m, i) => (
+          <span key={m.id} className={`rounded-full border-2 border-surface ${i ? "-ml-3" : ""}`}>
+            <Avatar name={m.name} photo={m.photo} size={34} index={i} />
+          </span>
+        ))}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-[20px] font-bold leading-6">{t("s.home.all")}</span>
+        <span className="t-footnote text-text-muted">
+          {t.plural("s.services.count", s.services.length)}, {t.plural("s.home.masters", s.masters.length)}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function Categories({ s }: { s: SalonDto }) {
+  const t = useT();
+  const min = minPriceByCategory(s);
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      {[...s.categories]
+        .sort((a, b) => a.sort - b.sort)
+        .map((c) => (
+          <ServiceTile key={c.id} icon={iconFor(c.icon)} name={c.name[t.lang]} from={t("s.home.from", { price: price(min.get(c.id) ?? 0, t.lang) })} onClick={() => startBooking({ focusCategory: c.id })} />
+        ))}
+    </div>
   );
 }

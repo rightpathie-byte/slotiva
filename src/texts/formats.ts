@@ -16,6 +16,12 @@ export const MONTH_SHORT: Record<Lang, readonly string[]> = {
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
 
+/** After a day number: «22 грудня» / «December 22». */
+export const MONTH_FULL: Record<Lang, readonly string[]> = {
+  uk: ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+};
+
 /** Appended to a day label in {hours_summary}: «Нд — вихідний» / «Sun closed». */
 export const CLOSED: Record<Lang, string> = { uk: " — вихідний", en: " closed" };
 

@@ -11,7 +11,7 @@ import { SUBREQUEST_BUDGET } from "../src/scheduler/budget";
 import { clockLeft, payStage } from "../webapp/src/lib/payment";
 import { bookingBody, call, createTestApi, kyiv, makeMember, MIN, NOW, OKSANA, productionSalon, SVC, type Caller, type TestApi } from "./helpers/api";
 import { installFakeMono, MONO_TOKEN, type FakeMono } from "./helpers/fakeMono";
-import { defaultTelegram } from "./helpers/setup";
+import { defaultTelegram, isMessage, shown } from "./helpers/setup";
 
 const ADMIN = { id: 301, first_name: "Адмін", language_code: "uk" };
 const ANNA = { id: 201, first_name: "Анна", language_code: "uk" };
@@ -49,8 +49,8 @@ const booking = async (id: string) => (await api.t.db.query.bookings.findMany())
 const job = async (id: string, kind: string) => (await api.t.db.query.scheduledJobs.findMany()).find((j) => j.refId === id && j.kind === kind);
 const texts = (chat?: number) =>
   defaultTelegram()
-    .calls.filter((c) => c.method === "sendMessage" && (chat === undefined || c.body.chat_id === chat))
-    .map((c) => String(c.body.text).replace(/\u00a0/g, " "));
+    .calls.filter((c) => isMessage(c) && (chat === undefined || c.body.chat_id === chat))
+    .map(shown);
 
 async function book(who: Caller = anna, hhmm = "12:00", over: Record<string, unknown> = {}) {
   const r = await who("POST", "/api/bookings", bookingBody(tid, kyiv(TUE, hhmm), over));
@@ -123,8 +123,8 @@ describe("webhook", () => {
     expect((await booking(b.id)).status).toBe("confirmed");
     expect((await job(b.id, "expire_payment"))?.status).toBe("cancelled");
     expect((await job(b.id, "reminder24"))?.status).toBe("pending");
-    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Передоплату 135 грн отримано, на місці: 315 грн")]);
-    expect(texts(ADMIN.id)).toEqual(["💳 Оплата 135 грн: Олена, вт, 15 груд 12:00"]);
+    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Сплачено 135 грн, на місці 315 грн")]);
+    expect(texts(ADMIN.id)).toEqual([expect.stringMatching(/^💳 Оплата 135 грн\nОлена\nвт, 15 грудня, 12:00\n/)]);
   });
 
   it("PA-02: a wrong, missing or foreign signature → 401, nothing changes", async () => {
@@ -258,7 +258,7 @@ describe("failed and late payments", () => {
     expect(r.body.booking).toMatchObject({ status: "confirmed", paymentMode: "onsite", prepayMinor: 0 });
     expect(mono.invoices.get(b.invoice)?.status).toBe("expired");
     expect((await job(b.id, "expire_payment"))?.status).toBe("cancelled");
-    expect(texts(ANNA.id).at(-1)).toContain("Оплата на місці: 450 грн");
+    expect(texts(ANNA.id).at(-1)).toContain("На місці 450 грн");
   });
 
   it("PA-12: the same from the bot button", async () => {
@@ -314,7 +314,7 @@ describe("failed and late payments", () => {
     await cron();
     expect((await booking(b.id)).status).toBe("confirmed");
     expect((await job(b.id, "reminder24"))?.status).toBe("pending");
-    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Записали вас")]);
+    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Ви записані в")]);
   });
 
   it("PA-10: mono does not answer at the end of the hold → asked again for 5 minutes, then released", async () => {
@@ -340,7 +340,7 @@ describe("failed and late payments", () => {
     expect((await booking(b.id)).status).toBe("confirmed");
     expect((await payment()).refundStatus).toBeNull();
     expect((await job(b.id, "reminder24"))?.status).toBe("pending");
-    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Записали вас")]);
+    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Ви записані в")]);
   });
 
   it.each(["released", "not released yet"])("PA-08: paid late (%s), the time is taken → refunded at once, both are told", async (state) => {
@@ -355,8 +355,8 @@ describe("failed and late payments", () => {
     const p = (await payments()).find((x) => x.bookingId === b.id)!;
     expect(p).toMatchObject({ status: "success", refundStatus: "processing", refundExtRef: `rf_${p.id}_1` });
     expect(mono.invoices.get(b.invoice)?.cancelList).toEqual([{ status: "processing", extRef: `rf_${p.id}_1`, amount: PREPAY }]);
-    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Оплата надійшла, але час уже зайняли.")]);
-    expect(texts(ADMIN.id)).toEqual(["↩️ Повернення 135 грн: Олена"]);
+    expect(texts(ANNA.id)).toEqual([expect.stringContaining("Оплата надійшла, але час уже зайняли")]);
+    expect(texts(ADMIN.id)).toEqual([expect.stringMatching(/^↩️ Повернення 135 грн\nОлена\n/)]);
     expect((await poll(b.id)).body).toMatchObject({ bookingStatus: "expired", refunding: true });
     await cron();
     expect(texts(ANNA.id)).toHaveLength(1);
@@ -520,7 +520,7 @@ describe("refunds", () => {
     mono.refundAnswer = "failure";
     await anna("POST", `/api/bookings/${b.id}/cancel`);
     expect((await payment()).refundStatus).toBe("failed");
-    expect(texts(ADMIN.id)).toContainEqual(expect.stringContaining("Не вдалося автоматично повернути 135 грн для Олена"));
+    expect(texts(ADMIN.id)).toContainEqual(expect.stringMatching(/^⚠️ Не вдалося автоматично повернути 135 грн\nОлена\n[^]+Поверніть вручну/));
   });
 
   it("cancelled while the bank page is open: the page is closed; paid that very second → refunded", async () => {

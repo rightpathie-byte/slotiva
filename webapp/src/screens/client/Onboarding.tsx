@@ -18,11 +18,11 @@ interface Slide {
 function Illustration({ icon: Icon, index }: { icon: LucideIcon; index: number }) {
   return (
     <div className="relative mx-auto h-[240px] w-[240px]">
-      <div className="absolute inset-6 rounded-full bg-surface-soft" />
+      <div className="absolute inset-6 rounded-full bg-tint" />
       <div className={`absolute h-24 w-24 rounded-[28px] bg-accent opacity-20 ${index === 1 ? "right-2 top-4" : "left-2 top-6"}`} />
-      <div className={`absolute h-16 w-16 rounded-full bg-[var(--cover)] ${index === 2 ? "bottom-6 left-6" : "bottom-4 right-6"}`} />
+      <div className={`absolute h-16 w-16 rounded-full bg-tint-strong ${index === 2 ? "bottom-6 left-6" : "bottom-4 right-6"}`} />
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="flex h-28 w-28 items-center justify-center rounded-[32px] bg-surface text-accent shadow-glow">
+        <span className="flex h-28 w-28 items-center justify-center rounded-[32px] bg-surface text-accent">
           <Icon size={52} strokeWidth={1.75} aria-hidden="true" />
         </span>
       </div>
@@ -63,12 +63,12 @@ export function Onboarding() {
         >
           <Illustration icon={slide.icon} index={i} />
           <h1 className="t-display">{t(slide.title)}</h1>
-          <p className="t-callout max-w-[320px] text-text-muted">{t(slide.text)}</p>
+          <p className="t-body max-w-[320px] text-text-muted">{t(slide.text)}</p>
         </motion.div>
       </AnimatePresence>
       <div className="flex justify-center gap-2 pb-6" aria-hidden="true">
         {slides.map((_, k) => (
-          <span key={k} className={`h-2 rounded-full transition-all ${k === i ? "w-6 bg-accent" : "w-2 bg-border-dashed"}`} />
+          <span key={k} className={`h-2 rounded-full transition-all ${k === i ? "w-6 bg-accent" : "w-2 bg-tint-strong"}`} />
         ))}
       </div>
       <MainButton

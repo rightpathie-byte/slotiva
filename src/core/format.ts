@@ -1,7 +1,7 @@
 // Date, time and hours formats for bot messages (docs/04-flows.md §0 "Формати"). Pure functions.
 // Own tables (src/texts/formats.ts) instead of Intl: Intl's uk-UA short month is "груд." (with a dot), the docs want "груд".
 import type { Lang } from "../../shared/types";
-import { CLOSED, CURRENCY, MONTH_SHORT, WEEKDAY_CAP, WEEKDAY_SHORT } from "../texts/formats";
+import { CLOSED, CURRENCY, MONTH_FULL, MONTH_SHORT, WEEKDAY_CAP, WEEKDAY_SHORT } from "../texts/formats";
 import { utcToLocal } from "./time";
 
 /** The salon's address in the reader's language; without an English one the Ukrainian is shown (decision 56). */
@@ -11,11 +11,19 @@ export function localAddress(salon: { address: string | null; addressEn: string 
 
 /** `{date}`: «пт, 19 груд» / «Fri, Dec 19». */
 export function formatDateShort(ms: number, tz: string, lang: Lang): string {
+  return dateWith(MONTH_SHORT, ms, tz, lang);
+}
+
+/** `{date_full}` of the message cards: «пт, 19 грудня» / «Fri, December 19». */
+export function formatDateFull(ms: number, tz: string, lang: Lang): string {
+  return dateWith(MONTH_FULL, ms, tz, lang);
+}
+
+function dateWith(months: Record<Lang, readonly string[]>, ms: number, tz: string, lang: Lang): string {
   const l = utcToLocal(ms, tz);
-  const month = Number(l.date.slice(5, 7)) - 1;
   const day = Number(l.date.slice(8, 10));
   const wd = WEEKDAY_SHORT[lang][l.weekday];
-  const mon = MONTH_SHORT[lang][month];
+  const mon = months[lang][Number(l.date.slice(5, 7)) - 1];
   return lang === "uk" ? `${wd}, ${day} ${mon}` : `${wd}, ${mon} ${day}`;
 }
 

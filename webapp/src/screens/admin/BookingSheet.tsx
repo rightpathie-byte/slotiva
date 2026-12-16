@@ -22,7 +22,7 @@ import { useNow } from "../../lib/useNow";
 import { useT } from "../../texts";
 import { TimePicker } from "./TimePicker";
 
-const LINK = "pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-surface-soft px-4 t-body font-semibold text-soft-text";
+const LINK = "pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-fill px-4 t-body font-semibold text-tint-accent";
 
 export function CallLink({ phone }: { phone: string }) {
   const t = useT();

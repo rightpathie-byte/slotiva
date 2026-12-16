@@ -20,7 +20,7 @@ export function IconPicker({ label, icons, value, onPick }: { label: string; ico
                 haptic.select();
                 onPick(name);
               }}
-              className={`pressable flex h-11 w-11 items-center justify-center rounded-md ${on ? "bg-accent text-on-accent" : "bg-surface-soft text-soft-text"}`}
+              className={`pressable flex h-11 w-11 items-center justify-center rounded-md ${on ? "bg-accent text-on-accent" : "bg-fill text-tint-accent"}`}
             >
               <Icon size={20} aria-hidden="true" />
             </button>

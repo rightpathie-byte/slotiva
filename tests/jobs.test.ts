@@ -8,7 +8,7 @@ import { runScheduled } from "../src/scheduler";
 import { SUBREQUEST_BUDGET } from "../src/scheduler/budget";
 import { saveErrors } from "../src/scheduler/errors";
 import { bookingBody, call, createTestApi, kyiv, makeMember, NOW, OKSANA, productionSalon, SVC, type TestApi } from "./helpers/api";
-import { defaultTelegram } from "./helpers/setup";
+import { defaultTelegram, isMessage, shown } from "./helpers/setup";
 
 // These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
 vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
@@ -52,12 +52,12 @@ async function cron(ms: number, env = api.env): Promise<number> {
 }
 
 interface Button { text: string; url?: string; web_app?: { url: string }; callback_data?: string }
-const body = (c: { body: Record<string, unknown> }) => ({
+const body = (c: { method: string; body: Record<string, unknown> }) => ({
   chatId: Number(c.body.chat_id),
-  text: String(c.body.text),
+  text: shown(c),
   buttons: ((c.body.reply_markup as { inline_keyboard?: Button[][] } | undefined)?.inline_keyboard ?? []).flat(),
 });
-const to = (id: number) => defaultTelegram().calls.filter((c) => c.method === "sendMessage").map(body).filter((m) => m.chatId === id);
+const to = (id: number) => defaultTelegram().calls.filter(isMessage).map(body).filter((m) => m.chatId === id);
 const edits = () => defaultTelegram().calls.filter((c) => c.method === "editMessageText").map(body);
 const toast = () => String(defaultTelegram().calls.filter((c) => c.method === "answerCallbackQuery").at(-1)?.body.text ?? "");
 
@@ -135,12 +135,12 @@ describe("reminders", () => {
     await cron(FRI - 24 * H);
     const r24 = to(ANNA.id);
     expect(r24).toHaveLength(1);
-    expect(r24[0]!.text).toMatch(/^⏰ Завтра о 11:00 — .+ \+1 у Lumi Beauty Studio\. Усе в силі\?$/);
+    expect(r24[0]!.text).toMatch(/^⏰ Завтра о 11:00 чекаємо вас у Lumi Beauty Studio\nпт, 18 грудня, 11:00–.+\n.+ \+1\nМайстер: Оксана.*\nвул\. .+\nУсе в силі\?$/);
     expect(r24[0]!.buttons.map((x) => x.text)).toEqual(["✅ Підтверджую", "Перенести", "Скасувати"]);
     expect(r24[0]!.buttons[1]!.web_app!.url).toContain(`#/go/resch_${b.id}`);
     quiet();
     await cron(FRI - 2 * H); // the deadline is 3 hours before
-    expect(to(ANNA.id)[0]!.text).toMatch(/^Через 2 години чекаємо вас у Lumi Beauty Studio: .+ \+1, майстер Оксана.*\.$/);
+    expect(to(ANNA.id)[0]!.text).toMatch(/^⏰ Через 2 години чекаємо вас у Lumi Beauty Studio\nпт, 18 грудня, 11:00–.+\n.+ \+1\nМайстер: Оксана/);
     expect(to(ANNA.id)[0]!.buttons.map((x) => x.text)).toEqual(["📍 Маршрут", "Скасувати"]);
 
     await book(FRI + 4 * H, {}, BEN);
@@ -334,7 +334,7 @@ describe("auto-status and reviews", () => {
     const b = await visited();
     await tap(ANNA, `rv:${b.id}:2`);
     expect(edits()[0]!.text).toMatch(/^Шкода, що візит не був ідеальним/);
-    expect(to(ADMIN.id)[0]!.text).toMatch(/^⚠️ Відгук 2★ від Олена про /);
+    expect(to(ADMIN.id)[0]!.text).toMatch(/^⚠️ Відгук 2★: Олена\nМайстер: Оксана/);
     quiet();
     await say(ANNA, "Довго <чекала>");
     expect(to(ADMIN.id)[0]!.text).toContain("«Довго &lt;чекала&gt;»");
@@ -390,7 +390,7 @@ describe("JB-07: the master's digest", () => {
     const got = to(OKSANA_TG.id);
     expect(got).toHaveLength(1);
     const lines = got[0]!.text.split("\n");
-    expect(lines[0]).toBe("📋 Завтра, пт, 18 груд: 2 записи");
+    expect(lines[0]).toBe("📋 Завтра, пт, 18 грудня: 2 записи");
     expect(lines[1]).toMatch(/^11:00 — Олена, /);
     expect(lines[2]).toMatch(/^13:00 — Олена, /);
     expect(lines).toHaveLength(3);
@@ -410,7 +410,7 @@ describe("JB-07: the master's digest", () => {
     quiet();
     await cron(eve, demo.env);
     expect(to(BEN.id)).toEqual([]);
-    expect(to(ANNA.id).map((m) => m.text)).toEqual(["<i>Демо: так отримає майстер.</i>\nЗавтра записів немає. Гарного вечора!"]);
+    expect(to(ANNA.id).map((m) => m.text)).toEqual(["Завтра записів немає. Гарного вечора!\n\nДемо: так отримає майстер."]);
   });
 });
 

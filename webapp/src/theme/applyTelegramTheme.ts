@@ -3,7 +3,6 @@
 // next start paints the right colors before the network answers.
 import { THEMES, type ThemeId } from "../../../shared/types";
 import { colorScheme, paintTelegramChrome } from "../lib/telegram";
-import { loadThemeFonts } from "./fonts";
 
 const CACHE_KEY = "slotiva.theme";
 /** The demo style switcher of stages 5–6 kept its choice here; the salon setting replaced it. */
@@ -51,7 +50,7 @@ function tokenHex(name: string): string {
   return `#${parts.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Sets data-theme/data-mode, loads the fonts and repaints Telegram's header, bottom bar and MainButton. */
+/** Sets data-theme/data-mode and repaints Telegram's header, bottom bar and MainButton. */
 export function applyTheme(): void {
   const root = document.documentElement;
   const theme = currentTheme();
@@ -59,13 +58,11 @@ export function applyTheme(): void {
   const changed = root.dataset.theme !== theme || root.dataset.mode !== mode;
   root.dataset.theme = theme;
   root.dataset.mode = mode;
-  loadThemeFonts(theme);
   paintTelegramChrome({
     bg: tokenHex("--bg"),
-    surface: tokenHex("--surface"),
-    ctaBg: tokenHex("--cta-bg"),
-    ctaText: tokenHex("--cta-text"),
-    idleBg: tokenHex("--surface-soft"),
+    ctaBg: tokenHex("--accent"),
+    ctaText: tokenHex("--on-accent"),
+    idleBg: tokenHex("--tint"),
     idleText: tokenHex("--text-muted"),
   });
   if (changed) listeners.forEach((l) => l());

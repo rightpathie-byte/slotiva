@@ -1,5 +1,6 @@
-// Category tile on the home screen (05-design §6): icon in surface-soft, name, «від N грн».
+// Category tile on the home screen (05-design §6): icon tile, name, «від N грн».
 import type { LucideIcon } from "lucide-react";
+import { IconTile } from "./IconTile";
 
 interface Props {
   icon: LucideIcon;
@@ -8,15 +9,13 @@ interface Props {
   onClick: () => void;
 }
 
-export function ServiceTile({ icon: Icon, name, from, onClick }: Props) {
+export function ServiceTile({ icon, name, from, onClick }: Props) {
   return (
-    <button type="button" onClick={onClick} className="pressable flex min-h-[84px] flex-col justify-between gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 text-left">
-      <span className="flex h-[30px] w-[30px] items-center justify-center rounded-[10px] bg-surface-soft text-accent">
-        <Icon size={17} strokeWidth={2} aria-hidden="true" />
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="t-body line-clamp-2 font-semibold">{name}</span>
-        <span className="text-[12px] leading-4 text-text-muted tnum">{from}</span>
+    <button type="button" onClick={onClick} className="pressable flex min-h-[122px] flex-col justify-between gap-2 rounded-lg bg-surface px-4 py-3.5 text-left">
+      <IconTile icon={icon} size={42} />
+      <span className="flex min-w-0 flex-col">
+        <span className="t-body line-clamp-2 font-bold leading-5">{name}</span>
+        <span className="t-footnote tnum text-text-muted">{from}</span>
       </span>
     </button>
   );

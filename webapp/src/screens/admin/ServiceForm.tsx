@@ -17,7 +17,7 @@ import { DeleteSheet } from "./DeleteSheet";
 import { IconPicker } from "./IconPicker";
 
 const LABEL = "t-footnote font-semibold text-text-muted";
-const STEP_BTN = "pressable flex h-11 w-11 items-center justify-center rounded-full bg-surface-soft text-soft-text disabled:opacity-40";
+const STEP_BTN = "pressable flex h-11 w-11 items-center justify-center rounded-full bg-fill text-tint-accent disabled:opacity-40";
 
 interface Props {
   item: AdminServiceDto | null;

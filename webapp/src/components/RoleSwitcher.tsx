@@ -1,5 +1,5 @@
-// Demo only (F-D2): the capsule «Ви: Клієнт» on every screen and its sheet — role, niche, style.
-import { CalendarCheck, Car, Check, ChevronDown, HandHeart, LayoutDashboard, Scissors, Sparkles, UserRound } from "lucide-react";
+// Demo only (F-D2): the capsule «Демо» on the main screens and its sheet — role, niche, style.
+import { CalendarCheck, Car, Check, Eye, HandHeart, LayoutDashboard, Scissors, Sparkles, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { PRESETS, THEMES, type PresetId } from "../../../shared/types";
@@ -11,6 +11,8 @@ import { haptic } from "../lib/telegram";
 import { useT } from "../texts";
 import { useThemeId } from "../theme/useTheme";
 import { BottomSheet } from "./BottomSheet";
+import { IconTile } from "./IconTile";
+import { InfoRow } from "./InfoRow";
 import { Segmented } from "./Segmented";
 
 const ROLES = [
@@ -19,18 +21,53 @@ const ROLES = [
   { id: "master", path: "/master", icon: CalendarCheck },
 ] as const;
 
+/** A chosen option on the page: an accent ring instead of a border, so nothing moves. */
+const RING = "ring-2 ring-inset ring-accent";
+
 const NICHE_ICON = { salon: Sparkles, barbershop: Scissors, sto: Car, clinic: HandHeart } as const satisfies Record<PresetId, unknown>;
+
+/** The sheet itself: opened by the capsule and by «Подивитися як» in the profile. */
+export function DemoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
+  const [path] = useLocation();
+  const theme = useThemeId();
+  const setTheme = useSetDemoTheme();
+  const role = roleOf(path);
+  return (
+    <BottomSheet open={open} onClose={onClose} title={t("demo.title")}>
+      <div className="flex flex-col gap-2">
+        <div role="radiogroup" aria-label={t("demo.title")} className="flex flex-col gap-2">
+          {ROLES.map(({ id, path: to, icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={id === role}
+              onClick={() => {
+                haptic.select();
+                onClose();
+                if (id !== role) jump(to);
+              }}
+              className={`pressable rounded-[20px] bg-surface px-3.5 py-2.5 ${id === role ? RING : ""}`}
+            >
+              <InfoRow left={<IconTile icon={icon} size={42} />} value={t(`demo.role.${id}`)} note={t(`demo.role.${id}.hint`)} right={id === role && <Check size={22} strokeWidth={2.6} className="shrink-0 text-accent" aria-hidden="true" />} />
+            </button>
+          ))}
+        </div>
+        <h3 className="t-footnote px-2 pt-2 font-semibold text-text-muted">{t("demo.niche")}</h3>
+        <NichePicker onDone={onClose} />
+        <h3 className="t-footnote px-2 pt-2 font-semibold text-text-muted">{t("adm.set.style")}</h3>
+        <Segmented value={theme} options={THEMES.map((id) => ({ value: id, label: t(`theme.${id}`) }))} onChange={(id) => setTheme.mutate(id)} />
+      </div>
+    </BottomSheet>
+  );
+}
 
 export function RoleSwitcher({ className = "" }: { className?: string }) {
   const t = useT();
-  const me = useMe().data;
-  const [path] = useLocation();
+  const demo = useMe().data?.mode === "demo";
   const [open, setOpen] = useState(false);
-  const theme = useThemeId();
-  const setTheme = useSetDemoTheme();
-  if (me?.mode !== "demo") return null;
-  const role = roleOf(path);
-
+  if (!demo) return null;
   return (
     <>
       <button
@@ -40,45 +77,12 @@ export function RoleSwitcher({ className = "" }: { className?: string }) {
           haptic.light();
           setOpen(true);
         }}
-        className={`pressable inline-flex h-9 max-w-[calc(100%-32px)] items-center gap-1 rounded-full border border-border bg-surface pl-3.5 pr-2.5 t-footnote font-semibold text-text ${className}`}
+        className={`pressable t-footnote inline-flex h-11 items-center gap-1.5 rounded-[22px] bg-surface px-3.5 font-semibold text-text ${className}`}
       >
-        <span className="truncate">{t("demo.you", { role: t(`demo.role.${role}`) })}</span>
-        <ChevronDown size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+        <Eye size={16} aria-hidden="true" />
+        {t("demo.capsule")}
       </button>
-      <BottomSheet open={open} onClose={() => setOpen(false)} title={t("demo.title")}>
-        <div className="flex flex-col gap-6">
-          <div role="radiogroup" aria-label={t("demo.title")} className="flex flex-col gap-2">
-            {ROLES.map(({ id, path: to, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={id === role}
-                onClick={() => {
-                  haptic.select();
-                  setOpen(false);
-                  if (id !== role) jump(to);
-                }}
-                className={`pressable flex min-h-14 items-center gap-3 rounded-md border px-4 text-left ${id === role ? "border-accent bg-surface-soft" : "border-border bg-surface"}`}
-              >
-                <Icon size={20} className="shrink-0 text-accent" aria-hidden="true" />
-                <span className="t-body min-w-0 flex-1 font-semibold">
-                  {t(`demo.role.${id}`)} <span className="t-callout font-normal text-text-muted">— {t(`demo.role.${id}.hint`)}</span>
-                </span>
-                {id === role && <Check size={18} className="shrink-0 text-accent" aria-hidden="true" />}
-              </button>
-            ))}
-          </div>
-          <section className="flex flex-col gap-2">
-            <h3 className="t-footnote font-semibold text-text-muted">{t("demo.niche")}</h3>
-            <NichePicker onDone={() => setOpen(false)} />
-          </section>
-          <section className="flex flex-col gap-2">
-            <h3 className="t-footnote font-semibold text-text-muted">{t("adm.set.style")}</h3>
-            <Segmented value={theme} options={THEMES.map((id) => ({ value: id, label: t(`theme.${id}`) }))} onChange={(id) => setTheme.mutate(id)} />
-          </section>
-        </div>
-      </BottomSheet>
+      <DemoSheet open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -115,7 +119,7 @@ export function NichePicker({ onDone }: { onDone?: () => void }) {
               aria-checked={on}
               disabled={set.isPending}
               onClick={() => choose(id)}
-              className={`pressable flex min-h-12 min-w-0 items-center gap-2 rounded-md border px-3 text-left ${on ? "border-accent bg-surface-soft" : "border-border bg-surface"} ${set.isPending && !on ? "opacity-40" : ""}`}
+              className={`pressable flex h-[50px] min-w-0 items-center gap-2 rounded-[18px] bg-fill px-3 text-left ${on ? RING : ""} ${set.isPending && !on ? "opacity-40" : ""}`}
             >
               <Icon size={18} className="shrink-0 text-accent" aria-hidden="true" />
               <span className="t-callout truncate font-semibold">{t(`demo.niche.${id}`)}</span>
@@ -123,7 +127,7 @@ export function NichePicker({ onDone }: { onDone?: () => void }) {
           );
         })}
       </div>
-      <p className="t-footnote text-text-muted">{t("demo.niche.hint")}</p>
+      <p className="t-footnote px-2 text-text-muted">{t("demo.niche.hint")}</p>
     </>
   );
 }

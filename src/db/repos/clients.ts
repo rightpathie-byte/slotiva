@@ -72,6 +72,10 @@ export async function setClientName(db: Db, tenantId: string, clientId: string, 
   await db.update(clients).set({ name }).where(and(eq(clients.tenantId, tenantId), eq(clients.id, clientId)));
 }
 
+export async function setClientPhone(db: Db, tenantId: string, clientId: string, phone: string): Promise<void> {
+  await db.update(clients).set({ phone }).where(and(eq(clients.tenantId, tenantId), eq(clients.id, clientId)));
+}
+
 export async function resetClientCounters(db: Db, tenantId: string, clientId: string): Promise<void> {
   await db.update(clients).set({ noShowCount: 0, lateCancelCount: 0 }).where(and(eq(clients.tenantId, tenantId), eq(clients.id, clientId)));
 }

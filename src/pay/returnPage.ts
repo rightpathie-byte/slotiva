@@ -7,7 +7,7 @@ import { escapeHtml, t, type Lang } from "../texts/i18n";
 export function payReturnPage(c: Context<{ Bindings: Env }>): Response {
   const lang: Lang = c.req.query("l") === "en" ? "en" : "uk";
   const id = c.req.query("b") ?? "";
-  // Stage 12 sets up the Main Mini App: then this becomes ?startapp=done_<id> (decision 77).
+  // Stage 13 sets up the Main Mini App: then this becomes ?startapp=done_<id> (decision 77).
   const href = botStartLink(c.env, /^[A-Za-z0-9-]{1,61}$/.test(id) ? `bk_${id}` : undefined);
   const html = `<!doctype html>
 <html lang="${lang}">

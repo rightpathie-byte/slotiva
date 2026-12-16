@@ -52,7 +52,7 @@ export function FreeItem({ startAt, endAt, tz, masterName, onBook }: { startAt: 
   const t = useT();
   return (
     <Row at={time(startAt, tz, t.lang)}>
-      <button type="button" onClick={onBook} className="pressable flex w-full items-center gap-3 rounded-lg border border-dashed border-border-dashed px-3 py-2.5 text-left">
+      <button type="button" onClick={onBook} className="pressable flex w-full items-center gap-3 rounded-lg border border-dashed border-tint-strong px-3 py-2.5 text-left">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="t-footnote tnum font-semibold">{t("adm.free", { time_range: timeRange(startAt, endAt, tz, t.lang) })}</span>
           <span className="t-footnote truncate text-text-muted">{masterName}</span>

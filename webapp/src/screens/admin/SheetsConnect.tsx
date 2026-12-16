@@ -83,7 +83,7 @@ function Connect({ email, onDone }: { email: string; onDone: () => void }) {
     <>
       <Card className="flex flex-col gap-3 p-4">
         <p className="t-body">{t("adm.sh.step1", { service_email: "" }).trim()}</p>
-        <p className="t-footnote rounded-md bg-surface-soft p-3 text-soft-text select-all [overflow-wrap:anywhere]">{email}</p>
+        <p className="t-footnote rounded-md bg-fill p-3 text-tint-accent select-all [overflow-wrap:anywhere]">{email}</p>
         <Button variant="soft" block onClick={copy}>
           {t("adm.sh.copy")}
         </Button>

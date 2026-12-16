@@ -88,7 +88,6 @@ export function startParam(): string | null {
 
 export interface ChromeColors extends ButtonColors {
   bg: string;
-  surface: string;
 }
 
 let chrome: ChromeColors | null = null;
@@ -105,7 +104,7 @@ export function paintTelegramChrome(colors: ChromeColors): void {
       tg.setBackgroundColor(colors.bg);
     }
   });
-  safe(() => atLeast("7.10") && tg.setBottomBarColor?.(colors.surface));
+  safe(() => atLeast("7.10") && tg.setBottomBarColor?.(colors.bg));
   safe(() => tg.MainButton.setParams({ color: colors.ctaBg, text_color: colors.ctaText }));
 }
 

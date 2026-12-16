@@ -1,9 +1,10 @@
 // Notifications right after booking events (04-flows F-C2, F-C5, F-A9, §4; 08-quality NT-*).
+import { existsSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { updateTenantSettings } from "../src/db/repos/tenants";
 import { DEFAULT_SETTINGS } from "../shared/types";
 import { bookingBody, createTestApi, kyiv, makeMember, MARYNA, OKSANA, productionSalon, type TestApi } from "./helpers/api";
-import { defaultTelegram } from "./helpers/setup";
+import { defaultTelegram, isMessage, shown } from "./helpers/setup";
 
 // These tests are about the visitor's own bookings: the made-up ones (tests/demo.test.ts) would take their time.
 vi.mock("../src/core/demo/synthetic", async (original) => ({ ...(await original<typeof import("../src/core/demo/synthetic")>()), generateDemoBookings: () => [] }));
@@ -17,15 +18,17 @@ const MARYNA_TG = { id: 303, first_name: "Marina", language_code: "en" };
 interface Sent {
   chatId: number;
   text: string;
+  html: string;
+  photo?: string;
   buttons: { text: string; url?: string; web_app?: { url: string }; callback_data?: string }[];
 }
 
 function sent(): Sent[] {
   return defaultTelegram()
-    .calls.filter((c) => c.method === "sendMessage")
+    .calls.filter(isMessage)
     .map((c) => {
       const markup = c.body.reply_markup as { inline_keyboard?: Sent["buttons"][] } | undefined;
-      return { chatId: Number(c.body.chat_id), text: String(c.body.text), buttons: (markup?.inline_keyboard ?? []).flat() };
+      return { chatId: Number(c.body.chat_id), text: shown(c), html: String(c.body.text ?? c.body.caption), photo: c.body.photo as string | undefined, buttons: (markup?.inline_keyboard ?? []).flat() };
     });
 }
 const to = (id: number) => sent().filter((m) => m.chatId === id);
@@ -52,18 +55,19 @@ describe("NT-01: new booking → client, admins and the booking's master", () =>
   it("MSG-BOOKED, MSG-ADM-NEW, MSG-M-NEW; the other master gets nothing", async () => {
     const b = await book();
     const [client] = to(ANNA.id);
-    expect(client?.text).toContain("✅ Записали вас!");
-    expect(client?.text).toContain("вт, 15 груд · 11:00–");
-    expect(client?.text).toMatch(/Оплата на місці: \d/);
+    expect(client?.text).toMatch(/^✅ Ви записані в Lumi Beauty Studio\nвт, 15 грудня, 11:00–12:00\n.+\nМайстер: Оксана Коваль\nвул\. .+\nНа місці \d+ грн$/);
+    expect(client?.html).toMatch(/^<b>✅ .+<\/b>\n<blockquote><b>вт, 15 грудня, 11:00–12:00<\/b>\n[^]+<\/blockquote>\nНа місці <b>/);
+    expect(client?.photo).toMatch(/^https?:\/\/.+\/media\/salon\/cover\.jpg$/);
     expect(client?.buttons.map((x) => x.text)).toContain("Мої записи");
     expect(client?.buttons.find((x) => x.text.includes("календар"))?.url).toContain(`/ics/${b.id}?t=`);
 
     const [adm] = to(ADMIN.id);
-    expect(adm?.text.startsWith("🆕 Новий запис\nОлена")).toBe(true);
+    expect(adm?.text).toMatch(/^🆕 Новий запис: Олена\nвт, 15 грудня, 11:00–12:00\n/);
+    expect(adm?.photo).toBeUndefined();
     expect(adm?.text).not.toContain("Демо");
     expect(adm?.buttons[0]?.web_app?.url).toContain(`#/admin/booking/${b.id}`);
 
-    expect(to(OKSANA_TG.id)[0]?.text).toMatch(/^🆕 До вас записалися: Олена, /);
+    expect(to(OKSANA_TG.id)[0]?.text).toMatch(/^🆕 До вас записалися: Олена\nвт, 15 грудня, 11:00–12:00\n/);
     expect(to(MARYNA_TG.id)).toHaveLength(0);
   });
 
@@ -84,9 +88,9 @@ describe("NT-02: client reschedules and cancels", () => {
     defaultTelegram().calls.length = 0;
     const r = await api.as(ANNA)("POST", `/api/bookings/${b.id}/reschedule`, { startAt: kyiv(TUE, "13:00") });
     expect(r.status).toBe(200);
-    expect(to(ANNA.id)[0]?.text).toBe("🔄 Перенесли ваш запис: вт, 15 груд · 13:00–14:00, Оксана Коваль.");
-    expect(to(ADMIN.id)[0]?.text).toBe("🔄 Перенесення: Олена, вт, 15 груд 11:00 → вт, 15 груд 13:00");
-    expect(to(OKSANA_TG.id)[0]?.text).toBe("🔄 Перенесено: Олена, вт, 15 груд 11:00 → вт, 15 груд 13:00");
+    expect(to(ANNA.id)[0]?.text).toMatch(/^🔄 Перенесли ваш запис\nвт, 15 грудня, 13:00–14:00\n.+\nМайстер: Оксана Коваль\nвул\. /);
+    expect(to(ADMIN.id)[0]?.text).toMatch(/^🔄 Перенесення: Олена\nБуло: вт, 15 грудня, 11:00–12:00\nвт, 15 грудня, 13:00–14:00\n.+\nМайстер: Оксана Коваль$/);
+    expect(to(OKSANA_TG.id)[0]?.text).toMatch(/^🔄 Перенесено: Олена\nБуло: вт, 15 грудня, 11:00–12:00\nвт, 15 грудня, 13:00–14:00\n.+$/);
   });
 
   it("cancel → MSG-CANCELLED with «Записатися знову», admins and master; a repeated cancel sends nothing", async () => {
@@ -94,10 +98,10 @@ describe("NT-02: client reschedules and cancels", () => {
     defaultTelegram().calls.length = 0;
     expect((await api.as(ANNA)("POST", `/api/bookings/${b.id}/cancel`)).status).toBe(200);
     const [client] = to(ANNA.id);
-    expect(client?.text).toBe("Скасували запис. Будемо раді бачити вас іншим разом.");
+    expect(client?.text).toMatch(/^Скасували запис\nвт, 15 грудня, 11:00–12:00\n[^]+\nБудемо раді бачити вас іншим разом\.$/);
     expect(client?.buttons[0]?.web_app?.url).toContain(`#/go/rebook_${b.id}`);
-    expect(to(ADMIN.id)[0]?.text).toBe("❌ Скасування: Олена, вт, 15 груд 11:00, Оксана Коваль");
-    expect(to(OKSANA_TG.id)[0]?.text).toBe("❌ Скасовано: Олена, вт, 15 груд 11:00");
+    expect(to(ADMIN.id)[0]?.text).toMatch(/^❌ Скасування: Олена\nвт, 15 грудня, 11:00–12:00\n.+\nМайстер: Оксана Коваль$/);
+    expect(to(OKSANA_TG.id)[0]?.text).toMatch(/^❌ Скасовано: Олена\nвт, 15 грудня, 11:00–12:00\n.+$/);
 
     defaultTelegram().calls.length = 0;
     expect((await api.as(ANNA)("POST", `/api/bookings/${b.id}/cancel`)).status).toBe(200);
@@ -109,7 +113,7 @@ describe("NT-03: English recipients get English texts", () => {
   it("the other master in English", async () => {
     const r = await api.as(ANNA)("POST", "/api/bookings", bookingBody(tenantId, kyiv(TUE, "11:00"), { master: MARYNA(tenantId) }));
     expect(r.status).toBe(201);
-    expect(to(MARYNA_TG.id)[0]?.text).toMatch(/^🆕 New booking: Олена, .+, Tue, Dec 15 · 11:00 AM–/);
+    expect(to(MARYNA_TG.id)[0]?.text).toMatch(/^🆕 New booking: Олена\nTue, December 15, 11:00 AM–12:/);
   });
 });
 
@@ -128,9 +132,9 @@ describe("NT-04: demo — the visitor gets the admin and master messages with a 
     expect(r.status).toBe(201);
     const texts = to(VISITOR.id).map((m) => m.text);
     expect(texts).toHaveLength(3);
-    expect(texts[0]).toContain("✅ Записали вас!");
-    expect(texts[1]?.startsWith("<i>Демо: так отримає адміністратор.</i>\n🆕 Новий запис")).toBe(true);
-    expect(texts[2]?.startsWith("<i>Демо: так отримає майстер.</i>\n🆕 До вас записалися")).toBe(true);
+    expect(texts[0]).toContain("✅ Ви записані в ");
+    expect(texts[1]).toMatch(/^🆕 Новий запис: [^]+\n\nДемо: так отримає адміністратор\.$/);
+    expect(texts[2]).toMatch(/^🆕 До вас записалися: [^]+\n\nДемо: так отримає майстер\.$/);
   });
 });
 
@@ -140,7 +144,7 @@ describe("NT-05: a low review reaches the admins", () => {
     api.t.sqlite.prepare("update bookings set status = 'completed' where id = ?").run(b.id);
     defaultTelegram().calls.length = 0;
     expect((await api.as(ANNA)("POST", `/api/bookings/${b.id}/review`, { rating: 2, comment: "Довго чекала" })).status).toBe(201);
-    expect(to(ADMIN.id)[0]?.text).toBe("⚠️ Відгук 2★ від Олена про Оксана Коваль: «Довго чекала»");
+    expect(to(ADMIN.id)[0]?.text).toBe("⚠️ Відгук 2★: Олена\nМайстер: Оксана Коваль\n«Довго чекала»");
 
     const b2 = await book(kyiv(TUE, "15:00"));
     api.t.sqlite.prepare("update bookings set status = 'completed' where id = ?").run(b2.id);
@@ -154,5 +158,20 @@ describe("NT-05: a low review reaches the admins", () => {
     const r = await api.as(ANNA)("POST", "/api/bookings", bookingBody(tenantId, kyiv(TUE, "11:00")));
     defaultTelegram().fail = null;
     expect(r.status).toBe(201);
+  });
+});
+
+describe("NT-06: the salon's photo never costs the client the confirmation", () => {
+  it("Telegram could not load the photo → the same message without it", async () => {
+    defaultTelegram().fail = { code: 400, description: "Bad Request: failed to get HTTP URL content", times: 1 };
+    await book();
+    const got = to(ANNA.id);
+    expect(got.map((m) => m.photo !== undefined)).toEqual([true, false]);
+    expect(got[1]?.html).toBe(got[0]?.html);
+    expect(got[1]?.buttons).toEqual(got[0]?.buttons);
+  });
+
+  it("the cover of every niche exists as JPEG", () => {
+    for (const p of ["salon", "barbershop", "clinic", "sto"]) expect(existsSync(`webapp/public/media/${p}/cover.jpg`), p).toBe(true);
   });
 });

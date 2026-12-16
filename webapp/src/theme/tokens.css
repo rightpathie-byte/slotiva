@@ -7,153 +7,108 @@
 /* ---------- Powder · light ---------- */
 :root[data-theme="powder"][data-mode="light"],
 .theme-preview[data-theme="powder"][data-mode="light"] {
-  --bg: #fbf5f5;
+  --bg: #faedf1;
   --surface: #ffffff;
-  --surface-soft: #f6e1e6;
-  --text: #2b1a20;
-  --text-muted: #7d6870;
-  --border: #f0e1e5;
-  --border-dashed: #e3c9d0;
-  --accent: #a3344e;
-  --accent-strong: #872840;
+  --surface-soft: #faedf1;
+  --tint: #f6d5df;
+  --tint-strong: #f0c3d1;
+  --text: #2a161d;
+  --text-muted: #705a64;
+  --border: #f2e0e6;
+  --accent: #a81c50;
   --on-accent: #ffffff;
-  --soft-text: #872840;
-  --cta-bg: #2b1a20;
-  --cta-text: #ffffff;
-  --cover: #f2d7de;
-  --cover-text: #8c4f60;
-  --star: #d99a2b;
-  --shadow-color: rgba(110, 30, 55, 0.1);
-  --accent-glow: rgba(163, 52, 78, 0.28);
+  --tint-accent: var(--accent);
 }
 
 /* ---------- Powder · dark ---------- */
 :root[data-theme="powder"][data-mode="dark"],
 .theme-preview[data-theme="powder"][data-mode="dark"] {
-  --bg: #161013;
-  --surface: #221a1e;
-  --surface-soft: #3a2730;
-  --text: #f6eef1;
-  --text-muted: #b8a7ae;
-  --border: #34292e;
-  --border-dashed: #57424a;
-  --accent: #f08aa4;
-  --accent-strong: #f5a9bc;
-  --on-accent: #161013;
-  --soft-text: #f9c6d3;
-  --cta-bg: #f08aa4;
-  --cta-text: #161013;
-  --cover: #3a2730;
-  --cover-text: #f9c6d3;
-  --star: #d99a2b;
-  --shadow-color: transparent;
-  --accent-glow: transparent;
+  --bg: #170f13;
+  --surface: #261b20;
+  --surface-soft: #37282f;
+  --tint: #52293a;
+  --tint-strong: #6b3f50;
+  --text: #faf0f3;
+  --text-muted: #bda9b1;
+  --border: #3b2c33;
+  --accent: #ff9db9;
+  --on-accent: #2a0a16;
+  --tint-accent: var(--text);
 }
 
 /* ---------- Sage · light ---------- */
 :root[data-theme="sage"][data-mode="light"],
 .theme-preview[data-theme="sage"][data-mode="light"] {
-  --bg: #f6f5f0;
+  --bg: #e9f1ea;
   --surface: #ffffff;
-  --surface-soft: #e3ece1;
-  --text: #1f2420;
-  --text-muted: #626b63;
-  --border: #e5e7df;
-  --border-dashed: #cdd5c9;
-  --accent: #48694d;
-  --accent-strong: #37533b;
+  --surface-soft: #e9f1ea;
+  --tint: #cfe6d6;
+  --tint-strong: #c3decb;
+  --text: #14241b;
+  --text-muted: #54655a;
+  --border: #dde8df;
+  --accent: #1c6b47;
   --on-accent: #ffffff;
-  --soft-text: #37533b;
-  --cta-bg: #1f2420;
-  --cta-text: #ffffff;
-  --cover: #dce5d6;
-  --cover-text: #4e6550;
-  --star: #c9932e;
-  --shadow-color: rgba(30, 50, 30, 0.1);
-  --accent-glow: rgba(72, 105, 77, 0.28);
+  --tint-accent: var(--accent);
 }
 
 /* ---------- Sage · dark ---------- */
 :root[data-theme="sage"][data-mode="dark"],
 .theme-preview[data-theme="sage"][data-mode="dark"] {
-  --bg: #121412;
-  --surface: #1c1f1c;
-  --surface-soft: #26332a;
-  --text: #eef2ec;
-  --text-muted: #a3aba2;
-  --border: #2b2f2b;
-  --border-dashed: #43504a;
-  --accent: #9ccb9f;
-  --accent-strong: #b8ddba;
-  --on-accent: #121412;
-  --soft-text: #c9e5cb;
-  --cta-bg: #9ccb9f;
-  --cta-text: #121412;
-  --cover: #26332a;
-  --cover-text: #c9e5cb;
-  --star: #c9932e;
-  --shadow-color: transparent;
-  --accent-glow: transparent;
+  --bg: #0f1512;
+  --surface: #1b2420;
+  --surface-soft: #2a3731;
+  --tint: #25463a;
+  --tint-strong: #38594a;
+  --text: #eef6f0;
+  --text-muted: #a5b5aa;
+  --border: #2d3a33;
+  --accent: #86d9a8;
+  --on-accent: #06210f;
+  --tint-accent: var(--text);
 }
 
 /* ---------- Sand · light ---------- */
 :root[data-theme="sand"][data-mode="light"],
 .theme-preview[data-theme="sand"][data-mode="light"] {
-  --bg: #f5efe8;
-  --surface: #fffdfa;
-  --surface-soft: #ede0d2;
-  --text: #231c16;
-  --text-muted: #75685c;
-  --border: #e8ddd1;
-  --border-dashed: #d8c7b5;
-  --accent: #8c5a35;
-  --accent-strong: #714629;
-  --on-accent: #fffdfa;
-  --soft-text: #714629;
-  --cta-bg: #8c5a35;
-  --cta-text: #fffdfa;
-  --cover: #e6d5c3;
-  --cover-text: #7a5a40;
-  --star: #c98f2b;
-  --shadow-color: rgba(60, 40, 20, 0.1);
-  --accent-glow: rgba(140, 90, 53, 0.28);
+  --bg: #f5ece1;
+  --surface: #ffffff;
+  --surface-soft: #f5ece1;
+  --tint: #eed9c0;
+  --tint-strong: #e4c8a9;
+  --text: #241a12;
+  --text-muted: #6b5c4f;
+  --border: #ebdfd0;
+  --accent: #8f4312;
+  --on-accent: #ffffff;
+  --tint-accent: var(--accent);
 }
 
 /* ---------- Sand · dark ---------- */
 :root[data-theme="sand"][data-mode="dark"],
 .theme-preview[data-theme="sand"][data-mode="dark"] {
-  --bg: #141414;
-  --surface: #1e1e1d;
-  --surface-soft: #33291f;
-  --text: #f3f1ee;
-  --text-muted: #aba7a1;
-  --border: #2e2d2b;
-  --border-dashed: #4a443d;
-  --accent: #e0b48a;
-  --accent-strong: #ebc8a6;
-  --on-accent: #141414;
-  --soft-text: #f0d3b6;
-  --cta-bg: #e0b48a;
-  --cta-text: #141414;
-  --cover: #33291f;
-  --cover-text: #f0d3b6;
-  --star: #c98f2b;
-  --shadow-color: transparent;
-  --accent-glow: transparent;
+  --bg: #141110;
+  --surface: #241e19;
+  --surface-soft: #342b24;
+  --tint: #4d3420;
+  --tint-strong: #64492f;
+  --text: #f7f1ea;
+  --text-muted: #b9aca0;
+  --border: #3a3129;
+  --accent: #f2ab72;
+  --on-accent: #2a1405;
+  --tint-accent: var(--text);
 }
 
-/* ---------- Status colors, "now" line, avatars: shared by all themes (§2.4) ---------- */
+/* ---------- Status colors, overlay, avatars: shared by all themes (§2.4) ---------- */
 :root[data-mode="light"] {
   color-scheme: light;
-  --ok-bg: #e2f3ea;
-  --ok-text: #1e7a52;
-  --wait-bg: #fbf0d9;
-  --wait-text: #8a5a00;
-  --err-bg: #fdecea;
-  --err-text: #b42318;
-  --now-line: #e5484d;
-  --overlay: rgba(20, 10, 15, 0.4);
-  --cover-chip: rgba(255, 255, 255, 0.92);
+  --wait-bg: #fbeecd;
+  --wait-text: #7a5200;
+  --err-bg: #fbe3e3;
+  --err-text: #a3242e;
+  --overlay: rgba(8, 14, 11, 0.5);
+  --cover-dim: none;
   --av1-bg: #f6e1e6;
   --av1-text: #8c4f60;
   --av2-bg: #ddebf0;
@@ -166,15 +121,12 @@
 
 :root[data-mode="dark"] {
   color-scheme: dark;
-  --ok-bg: #1c3a2e;
-  --ok-text: #a9e6cf;
-  --wait-bg: #4a3a16;
-  --wait-text: #f5d58a;
-  --err-bg: #4a1f1c;
-  --err-text: #f5b5ad;
-  --now-line: #ff6b6b;
-  --overlay: rgba(0, 0, 0, 0.4);
-  --cover-chip: rgba(30, 30, 30, 0.86);
+  --wait-bg: #46371a;
+  --wait-text: #f2cb7d;
+  --err-bg: #4a2226;
+  --err-text: #ffa3a3;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --cover-dim: brightness(0.8);
   --av1-bg: #4a2f3e;
   --av1-text: #fadce9;
   --av2-bg: #24414a;
@@ -185,60 +137,15 @@
   --av4-text: #f0d9bd;
 }
 
-/* ---------- Fonts and per-theme type tweaks (§3) ---------- */
-:root[data-theme="powder"],
-.theme-preview[data-theme="powder"] {
-  --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Manrope", system-ui, sans-serif;
-  --display-size: 32px;
-  --display-line: 36px;
-  --title-size: 23px;
-  --title-line: 28px;
-}
-:root[data-theme="sage"],
-.theme-preview[data-theme="sage"] {
-  --font-serif: "Lora", Georgia, serif;
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --display-size: 28px;
-  --display-line: 34px;
-  --title-size: 20px;
-  --title-line: 26px;
-}
-:root[data-theme="sand"],
-.theme-preview[data-theme="sand"] {
-  --font-serif: "Literata", Georgia, serif;
-  --font-sans: "Inter", system-ui, sans-serif;
-  --display-size: 28px;
-  --display-line: 34px;
-  --title-size: 20px;
-  --title-line: 26px;
-}
-
-/* ---------- Style switches (§2.5): ticketStyle solid (Powder, Sand) / soft (Sage) ---------- */
-:root[data-theme="powder"],
-.theme-preview[data-theme="powder"],
-:root[data-theme="sand"],
-.theme-preview[data-theme="sand"] {
-  --ticket-bg: var(--accent);
-  --ticket-text: var(--on-accent);
-  --ticket-muted: color-mix(in srgb, var(--on-accent) 85%, transparent);
-  --ticket-action: var(--on-accent);
-  --ticket-dash: color-mix(in srgb, var(--on-accent) 45%, transparent);
-}
-:root[data-theme="sage"],
-.theme-preview[data-theme="sage"] {
-  --ticket-bg: var(--surface-soft);
-  --ticket-text: var(--text);
-  --ticket-muted: var(--text-muted);
-  --ticket-action: var(--accent);
-  --ticket-dash: var(--border-dashed);
-}
-
-/* ---------- Shape (§4) ---------- */
+/* ---------- The same in every theme: status aliases, font (§3), shape (§4) ---------- */
 :root {
+  --ok-bg: var(--tint);
+  --ok-text: var(--tint-accent);
+  --now-line: var(--text);
+  --font: "Wix Madefor Display", system-ui, sans-serif;
   --radius-sm: 12px;
   --radius-md: 16px;
-  --radius-lg: 20px;
-  --radius-xl: 24px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

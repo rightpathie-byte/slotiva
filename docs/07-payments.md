@@ -193,7 +193,7 @@ created ──► processing ──► success ──► reversed (повне п
 
 Сторінка оплати відкривається через `Telegram.WebApp.openLink(pageUrl)`. Після оплати mono веде на `redirectUrl` = `${PUBLIC_URL}/pay/return?b=<bookingId>&l=<мова>` — проста сторінка Worker'а «Перевіряємо оплату. Поверніться в Telegram» (mono веде сюди і після відмови, рішення 77) з кнопкою `https://t.me/<BOT_USERNAME>?start=bk_<bookingId>`. Mini App тим часом сама показує результат через полінг (S-PAY-WAIT), тож повертатися вручну не обов'язково.
 
-Після налаштування Main Mini App у BotFather (етап 10) кнопка стане `?startapp=done_<bookingId>` і відкриватиме застосунок одразу.
+Після налаштування Main Mini App у BotFather (етап 13) кнопка стане `?startapp=done_<bookingId>` і відкриватиме застосунок одразу.
 
 ## 11. Безпека платежів
 

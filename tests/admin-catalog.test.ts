@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { outsideNewWeek, weekIssue } from "../src/core/hours";
 import { clock } from "../src/api/context";
 import { bookingBody, call, createTestApi, H, idemKey, kyiv, makeMember, MARYNA, MIN, NOW, OKSANA, productionSalon, SVC, type Caller, type TestApi } from "./helpers/api";
-import { defaultTelegram } from "./helpers/setup";
+import { defaultTelegram, isMessage, shown } from "./helpers/setup";
 
 const TUE = "2026-12-15";
 const WED = "2026-12-16";
@@ -40,8 +40,8 @@ interface Msg {
 }
 const sent = (chatId: number): Msg[] =>
   defaultTelegram()
-    .calls.filter((c) => c.method === "sendMessage" && Number(c.body.chat_id) === chatId)
-    .map((c) => ({ text: String(c.body.text), buttons: ((c.body.reply_markup as { inline_keyboard?: Msg["buttons"][] } | undefined)?.inline_keyboard ?? []).flat() }));
+    .calls.filter((c) => isMessage(c) && Number(c.body.chat_id) === chatId)
+    .map((c) => ({ text: shown(c), buttons: ((c.body.reply_markup as { inline_keyboard?: Msg["buttons"][] } | undefined)?.inline_keyboard ?? []).flat() }));
 const one = <T,>(sql: string, ...args: (string | number)[]) => api.t.sqlite.prepare(sql).get(...args) as T;
 
 const SERVICE = { nameUk: "Парафін", nameEn: "", priceMinor: 25_000, durationMin: 30, paymentMode: "inherit", icon: "hand", visible: true };
@@ -234,10 +234,10 @@ describe("AD-17: «Майстер не може працювати» (E2, F-A8)"
     expect(one("select status from bookings where id = ?", b.id)).toEqual({ status: "cancelled_salon" });
 
     const [changed] = sent(ANNA.id);
-    expect(changed?.text).toMatch(/^Невелика зміна: Оксана.* не зможе прийняти вас, тож вт, 15 груд о 11:00 вас прийме Марина.*\. Усе інше без змін\.$/);
+    expect(changed?.text).toMatch(/^Невелика зміна: вас прийме Марина.*\nвт, 15 грудня, 11:00–.+\n[^]+\nОксана.* не зможе прийняти вас\. Усе інше без змін\.$/);
     expect(changed?.buttons.map((x) => x.text)).toEqual(["Підходить", "Обрати інший час", "Скасувати"]);
     const [away] = sent(BEN.id);
-    expect(away?.text).toMatch(/^Unfortunately, .+ can't see you on Tue, Dec 15 at 3:00 PM\. Choose another time or pro:$/);
+    expect(away?.text).toMatch(/^Unfortunately, .+ can't see you\nTue, December 15, 3:00–.+\n.+\nChoose another time or pro:$/);
     expect(away?.buttons[0]?.web_app?.url).toContain(`rebook_${b.id}`);
     expect(sent(MARYNA_TG.id).map((m) => m.text.slice(0, 2))).toEqual(["🆕"]);
     expect(sent(OKSANA_TG.id)).toHaveLength(2);
@@ -334,7 +334,7 @@ describe("AD-19: English address (decision 56)", () => {
     const address = async () => (await api.as(BEN)("GET", "/api/salon")).body.salon.address;
     expect(await address()).toEqual({ uk: "вул. Саксаганського, 41, Київ", en: "41 Saksahanskoho St, Kyiv" });
     await book(kyiv(TUE, "11:00"), BEN);
-    expect(sent(BEN.id)[0]?.text).toContain("📍 41 Saksahanskoho St, Kyiv");
+    expect(sent(BEN.id)[0]?.text).toContain("\n41 Saksahanskoho St, Kyiv");
     api.t.sqlite.prepare("update tenants set address_en = null").run();
     expect((await address()).en).toBe("вул. Саксаганського, 41, Київ");
   });

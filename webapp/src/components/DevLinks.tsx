@@ -15,9 +15,11 @@ export function DevLinks({ links }: { links: MeDto["devLinks"] }) {
         return (
           <Button
             key={l.url}
+            size="lg"
             variant="soft"
+            className="!bg-surface !text-accent"
             block
-            icon={telegram ? <MessageCircle size={18} aria-hidden="true" /> : undefined}
+            icon={telegram ? <MessageCircle size={19} aria-hidden="true" /> : undefined}
             onClick={() => (l.url.startsWith("https://t.me/") ? openTelegramLink(l.url) : openLink(l.url))}
           >
             {telegram ? t("s.profile.dev.telegram") : l.label}

@@ -215,6 +215,8 @@ export const MAX_SERVICES_PER_VISIT = 3;
 export const patchMeSchema = z.object({
   lang: z.enum(LANGS).optional(),
   name: z.string().trim().min(1).max(60).optional(),
+  /** Typed by hand on S-CONTACT or in the profile (decision 108); the server normalizes it. */
+  phone: z.string().trim().min(1).max(30).optional(),
 });
 
 export const availabilityQuerySchema = z.object({

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatDateShort, formatTime, hoursSummary } from "../src/core/format";
+import { formatDateFull, formatDateShort, formatTime, hoursSummary } from "../src/core/format";
 import { en } from "../src/texts/en";
 import { uk } from "../src/texts/uk";
 import { en as webEn } from "../webapp/src/texts/en";
@@ -52,6 +52,8 @@ describe("TX-04: bot formats (04-flows §0)", () => {
   it("date and time", () => {
     expect(formatDateShort(at, tz, "uk")).toBe("сб, 19 груд");
     expect(formatDateShort(at, tz, "en")).toBe("Sat, Dec 19");
+    expect(formatDateFull(at, tz, "uk")).toBe("сб, 19 грудня");
+    expect(formatDateFull(at, tz, "en")).toBe("Sat, December 19");
     expect(formatTime(at, tz, "uk")).toBe("14:30");
     expect(formatTime(at, tz, "en")).toBe("2:30 PM");
     expect(formatTime(kyiv("2026-12-19", "09:05"), tz, "uk")).toBe("9:05");

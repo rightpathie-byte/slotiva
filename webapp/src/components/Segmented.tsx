@@ -12,7 +12,7 @@ interface Props<V extends string> {
 export function Segmented<V extends string>({ value, options, onChange }: Props<V>) {
   const id = useId();
   return (
-    <div role="tablist" className="flex rounded-full bg-surface-soft p-1">
+    <div role="tablist" className="flex rounded-[22px] bg-fill p-1">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -26,9 +26,9 @@ export function Segmented<V extends string>({ value, options, onChange }: Props<
               haptic.select();
               onChange(o.value);
             }}
-            className={`relative h-9 flex-1 rounded-full t-callout font-semibold ${on ? "text-text" : "text-text-muted"}`}
+            className={`relative h-11 min-w-0 flex-1 rounded-[18px] t-callout ${on ? "font-bold text-text" : "font-semibold text-text-muted"}`}
           >
-            {on && <motion.span layoutId={id} className="absolute inset-0 rounded-full bg-surface shadow-card" transition={{ duration: 0.2 }} />}
+            {on && <motion.span layoutId={id} className="absolute inset-0 rounded-[18px] bg-tint" transition={{ duration: 0.2 }} />}
             <span className="relative">{o.label}</span>
           </button>
         );

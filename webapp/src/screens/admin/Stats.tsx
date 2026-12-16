@@ -130,7 +130,7 @@ function Figures({ s, today, versus }: { s: StatsDto; today: string; versus: str
   return (
     <>
       <section className="flex flex-col gap-1">
-        <span className="t-caption text-text-muted">{t("adm.st.revenue")}</span>
+        <span className="t-micro font-semibold text-text-muted">{t("adm.st.revenue")}</span>
         <span className="t-display lining-nums tabular-nums">{price(c.revenueMinor, lang)}</span>
         {change(c.revenueMinor, p.revenueMinor) && <span className="t-footnote font-semibold text-accent">{change(c.revenueMinor, p.revenueMinor)}</span>}
         <span className="t-footnote text-text-muted">

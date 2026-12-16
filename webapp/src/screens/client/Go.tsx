@@ -65,9 +65,9 @@ export function Go() {
 
   return (
     <Screen>
-      <div className="flex flex-col gap-4 px-4 pt-6">
+      <div className="flex flex-col gap-2.5 px-3 pt-4">
         <Skeleton className="h-9 w-2/3" />
-        <Skeleton className="h-40 w-full rounded-lg" />
+        <Skeleton className="h-40 w-full" />
       </div>
     </Screen>
   );

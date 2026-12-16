@@ -1,16 +1,19 @@
 // S-PAY-WAIT (F-C3): the bank page is open outside, here we wait for the answer — every 3 s, and at once when the
 // client comes back. Paid → S-SUCCESS; a failed try (E4) and the end of the hold are explained on the same screen.
-import { CircleAlert, Clock, CreditCard, type LucideIcon } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { CircleAlert, Clock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "wouter";
 import { errorToast, useCancelBooking, useOpenPayment, usePayOnsite } from "../../api/mutations";
-import { keys, queryClient, useMe, usePayment } from "../../api/queries";
+import { keys, queryClient, useMe, useMyBookings, usePayment, useSalon } from "../../api/queries";
 import { Button } from "../../components/Button";
+import { Card } from "../../components/Card";
+import { EmptyState } from "../../components/EmptyState";
+import { MainButton } from "../../components/MainButton";
 import { ScreenError } from "../../components/QueryState";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { toast } from "../../components/Toast";
+import { dateShort, price, time } from "../../lib/format";
 import { clockLeft, payStage, TEST_CARD } from "../../lib/payment";
 import { jump } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
@@ -30,13 +33,15 @@ function useCountdown(leftMs: number, answeredAt: number): number {
 export function DemoCard() {
   const t = useT();
   if (useMe().data?.mode !== "demo") return null;
-  return <p className="t-footnote w-full rounded-md bg-surface-soft px-4 py-3 text-soft-text">{t("s.pay.demo", { test_card: TEST_CARD })}</p>;
+  return <p className="t-footnote px-2 text-text-muted">{t("s.pay.demo", { test_card: TEST_CARD })}</p>;
 }
 
 export function PayWait() {
   const t = useT();
   const { id = "" } = useParams<{ id: string }>();
-  const reduce = useReducedMotion();
+  const lang = t.lang;
+  const tz = useSalon().data?.timezone;
+  const b = useMyBookings("upcoming").data?.find((x) => x.id === id);
   const state = usePayment(id);
   const pay = useOpenPayment();
   const onsite = usePayOnsite();
@@ -71,63 +76,64 @@ export function PayWait() {
   if (!s || stage === "done" || stage === "gone") {
     return (
       <Screen onBack={toMy}>
-        <div className="flex flex-col items-center gap-5 px-6 pt-24">
-          <Skeleton className="h-24 w-24 rounded-full" />
-          <Skeleton className="h-9 w-2/3" />
+        <div className="flex flex-col gap-2.5 px-3 pt-3">
+          <Skeleton className="h-44" />
+          <Skeleton className="h-28" />
         </div>
       </Screen>
     );
   }
 
-  const over = stage === "expired" || stage === "late";
-  const Icon: LucideIcon = over ? Clock : stage === "failed" ? CircleAlert : CreditCard;
   const busy = cancel.isPending || onsite.isPending;
-  return (
-    <Screen onBack={toMy} switcher={false}>
-      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-5 px-6 pb-6 pt-10 text-center">
-        <motion.span
-          className="flex h-24 w-24 items-center justify-center rounded-full bg-surface-soft text-soft-text"
-          animate={stage === "waiting" && !reduce ? { scale: [1, 1.06, 1] } : { scale: 1 }}
-          transition={stage === "waiting" && !reduce ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" } : { duration: 0.2 }}
-        >
-          <Icon size={40} strokeWidth={1.75} aria-hidden="true" />
-        </motion.span>
+  if (stage === "expired" || stage === "late") {
+    return (
+      <Screen onBack={toMy}>
+        <div className="px-3 pt-3" aria-live="polite">
+          <Card>
+            <EmptyState icon={Clock} text={t(stage === "late" ? "s.pay.late" : "s.pay.expired")} />
+          </Card>
+        </div>
+        <MainButton text={t("s.pay.again")} onClick={() => jump(`/go/rebook_${id}`)} />
+      </Screen>
+    );
+  }
 
-        <div className="flex flex-col items-center gap-3" aria-live="polite">
-          {stage === "waiting" && <h1 className="t-display">{t("s.pay.title")}</h1>}
-          {!over && <p className="t-title tnum" aria-hidden="true">{clockLeft(left)}</p>}
-          <p className="t-body max-w-[320px] text-text-muted">
-            {stage === "waiting"
-              ? t("s.pay.text", { time: clockLeft(left) })
-              : stage === "failed"
-                ? t("s.pay.fail", { mm: Math.max(1, Math.ceil(left / 60_000)) })
-                : t(stage === "late" ? "s.pay.late" : "s.pay.expired")}
+  return (
+    <Screen onBack={toMy}>
+      <div className="flex flex-col gap-2.5 px-3 pb-4 pt-3">
+        <div className="flex flex-col items-center gap-1 rounded-lg bg-tint px-4 py-6 text-center">
+          <p className="t-callout font-semibold">{t("s.pay.held")}</p>
+          <p className="tnum text-[60px] font-bold leading-[66px] tracking-[-0.02em]" role="timer">
+            {clockLeft(left)}
           </p>
+          {b && tz && <p className="t-body">{t("s.when", { day: dateShort(b.startAt, tz, lang), time: time(b.startAt, tz, lang) })}</p>}
         </div>
 
-        <div className="mt-2 flex w-full max-w-sm flex-col gap-2.5">
-          {over ? (
-            <Button size="lg" block onClick={() => jump(`/go/rebook_${id}`)}>
-              {t("s.pay.again")}
-            </Button>
+        <div aria-live="polite">
+          {stage === "failed" ? (
+            <p className="t-body flex gap-3 rounded-lg bg-err-bg p-4 text-err-text">
+              <CircleAlert size={22} className="shrink-0" aria-hidden="true" />
+              {t("s.pay.fail", { mm: Math.max(1, Math.ceil(left / 60_000)) })}
+            </p>
           ) : (
-            <>
-              <Button size="lg" block loading={pay.isPending} disabled={busy} onClick={openPage}>
-                {t(stage === "failed" ? "s.pay.retry" : "s.pay.back")}
-              </Button>
-              {s.canPayOnsite && (
-                <Button size="lg" variant="soft" block loading={onsite.isPending} disabled={busy} onClick={payThere}>
-                  {t("s.pay.onsite")}
-                </Button>
-              )}
-              <Button size="lg" variant="ghost" block loading={cancel.isPending} disabled={busy} onClick={drop}>
-                {t("s.pay.cancel")}
-              </Button>
-            </>
+            <Card className="flex flex-col gap-1.5 px-4 py-5">
+              <h1 className="text-[20px] font-bold leading-[25px]">{t("s.pay.title")}</h1>
+              {b && <p className="t-body text-text-muted">{t("s.pay.text", { prepay: price(b.prepayMinor, lang) })}</p>}
+            </Card>
           )}
         </div>
-        {!over && <DemoCard />}
+
+        {s.canPayOnsite && (
+          <Button size="lg" variant="soft" block className="!text-accent" loading={onsite.isPending} disabled={busy} onClick={payThere}>
+            {t("s.pay.onsite")}
+          </Button>
+        )}
+        <DemoCard />
+        <Button variant="plain" block loading={cancel.isPending} disabled={busy} onClick={drop}>
+          {t("s.pay.cancel")}
+        </Button>
       </div>
+      <MainButton text={t(stage === "failed" ? "s.pay.retry" : "s.pay.back")} disabled={busy} progress={pay.isPending} onClick={openPage} />
     </Screen>
   );
 }

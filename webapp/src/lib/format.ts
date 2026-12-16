@@ -10,7 +10,7 @@ import { uk } from "../texts/uk";
 
 // Words straight from the dictionaries: this file stays free of React/Telegram, so tests can import it.
 const WORDS = { uk, en };
-const text = (lang: Lang, key: "u.uah" | "u.h" | "u.min" | "rel.today" | "rel.tomorrow") => WORDS[lang][key];
+const text = (lang: Lang, key: "u.uah" | "u.h" | "u.min" | "rel.today" | "rel.tomorrow" | "rel.today.low" | "rel.tomorrow.low") => WORDS[lang][key];
 
 export { formatDateShort as dateShort, formatTime as time, formatMinute as minute };
 
@@ -71,6 +71,28 @@ export function slotLabel(ms: number, tz: string, lang: Lang, now = Date.now()):
   const d = diffDays(todayIn(tz, now), utcToLocal(ms, tz).date);
   const day = d === 0 ? text(lang, "rel.today") : d === 1 ? text(lang, "rel.tomorrow") : formatDateShort(ms, tz, lang);
   return `${day}, ${formatTime(ms, tz, lang)}`;
+}
+
+/** {day} inside a sentence: «завтра» · «сб, 19 груд». */
+export function dayWord(ms: number, tz: string, lang: Lang, now = Date.now()): string {
+  const d = diffDays(todayIn(tz, now), utcToLocal(ms, tz).date);
+  return d === 0 ? text(lang, "rel.today.low") : d === 1 ? text(lang, "rel.tomorrow.low") : formatDateShort(ms, tz, lang);
+}
+
+/** «завтра, 10:00» — on buttons. */
+export function slotPhrase(ms: number, tz: string, lang: Lang, now = Date.now()): string {
+  return `${dayWord(ms, tz, lang, now)}, ${formatTime(ms, tz, lang)}`;
+}
+
+/** The date above a big time: «завтра, чт 17 грудня» · «пн, 21 грудня» / «tomorrow, Thu, December 17». */
+export function dateLong(ms: number, tz: string, lang: Lang, now = Date.now()): string {
+  const l = utcToLocal(ms, tz);
+  const near = diffDays(todayIn(tz, now), l.date) <= 1;
+  const wd = WEEKDAY_SHORT[lang][l.weekday];
+  const mon = MONTH_GENITIVE[lang][Number(l.date.slice(5, 7)) - 1];
+  const day = Number(l.date.slice(8, 10));
+  if (lang === "en") return `${near ? `${dayWord(ms, tz, lang, now)}, ` : ""}${wd}, ${mon} ${day}`;
+  return near ? `${dayWord(ms, tz, lang, now)}, ${wd} ${day} ${mon}` : `${wd}, ${day} ${mon}`;
 }
 
 /** A local date "YYYY-MM-DD" as {date} (пт, 19 груд / Fri, Dec 19) — for days, not moments. */

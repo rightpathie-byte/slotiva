@@ -3,7 +3,7 @@
 // someone else changed the booking meanwhile → VERSION_CONFLICT, nothing written.
 import type { z } from "zod";
 import { TIME_HOLDING_STATUSES, type adminCreateBookingSchema, type BookingStatus } from "../../../shared/types";
-import { normalizePhone } from "../../bot/handlers/contact";
+import { normalizePhone } from "../../core/phone";
 import type { Moment } from "../../bot/notify";
 import { newId } from "../../core/ids";
 import { planBookingJobs } from "../../core/jobs";

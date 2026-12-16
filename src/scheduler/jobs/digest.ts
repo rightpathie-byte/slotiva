@@ -2,9 +2,10 @@
 // One job row per master, ref "<tenant>:<tgId>", moved to the next evening each time — the table does not grow.
 import { and, eq, sql } from "drizzle-orm";
 import { DEFAULT_SETTINGS } from "../../../shared/types";
+import { card, withMarker } from "../../bot/card";
 import { masterOpenKeyboard } from "../../bot/keyboards";
 import { digestMoment } from "../../core/digest";
-import { formatDateShort, formatTime, servicesShort } from "../../core/format";
+import { formatDateFull, formatTime, servicesShort } from "../../core/format";
 import { pluralForm } from "../../core/plural";
 import { addDays, dayRangeUtc, HOUR_MS, localDate, MINUTE_MS } from "../../core/time";
 import { dataSourceFor } from "../../data/source";
@@ -19,7 +20,7 @@ const PLAN_EVERY_MIN = 5;
 /** Demo: only visitors who opened the app lately, or every sandbox would get a message every evening. */
 const DEMO_ACTIVE_MS = 24 * HOUR_MS;
 /** Telegram's limit is 4096 characters. */
-const MAX_TEXT = 3900;
+const MAX_TEXT = 3700;
 
 const DIGEST_TIME = sql`coalesce(json_extract(t.settings, '$.digestTime'), ${DEFAULT_SETTINGS.digestTime})`;
 const wanted = (now: number) => sql`(t.mode = 'production' or (t.mode = 'demo' and t.last_active_at >= ${now - DEMO_ACTIVE_MS}))`;
@@ -79,20 +80,20 @@ export async function digestMessage({ db, env, now }: SendCtx, job: ScheduledJob
   const visits = all.filter((b) => b.status === "confirmed").sort((a, b) => a.startAt - b.startAt);
 
   const { lang } = user;
-  const lines: string[] = tenant.mode === "demo" ? [t(lang, "msg.m.demo")] : [];
-  if (visits.length === 0) lines.push(t(lang, "msg.m.digest.empty"));
-  else {
-    lines.push(t(lang, `msg.m.digest.${pluralForm(lang, visits.length)}`, { date: formatDateShort(tomorrow.from, tz, lang), n: visits.length }));
-    let size = lines.join("\n").length;
-    for (const b of visits) {
-      const line = t(lang, "msg.m.digest.line", { time: formatTime(b.startAt, tz, lang), client: b.clientName, services_short: servicesShort(b.items, lang) });
-      size += line.length + 1;
-      if (size > MAX_TEXT) {
-        lines.push("…"); // the rest is behind the button
-        break;
-      }
-      lines.push(line);
+  const lines: string[] = [];
+  let size = 0;
+  for (const b of visits) {
+    const line = t(lang, "msg.m.digest.line", { time: formatTime(b.startAt, tz, lang), client: b.clientName, services_short: servicesShort(b.items, lang) });
+    size += line.length + 1;
+    if (size > MAX_TEXT) {
+      lines.push("…"); // the rest is behind the button
+      break;
     }
+    lines.push(line);
   }
-  return { tgId: user.tgId, text: lines.join("\n"), kb: masterOpenKeyboard(env, lang) };
+  const text =
+    visits.length === 0
+      ? t(lang, "msg.m.digest.empty")
+      : card(t(lang, `msg.m.digest.${pluralForm(lang, visits.length)}`, { date: formatDateFull(tomorrow.from, tz, lang), n: visits.length }), lines);
+  return { tgId: user.tgId, text: withMarker(text, tenant.mode === "demo" ? t(lang, "msg.m.demo") : null), kb: masterOpenKeyboard(env, lang) };
 }

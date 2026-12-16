@@ -58,7 +58,6 @@ export function useCreateBooking() {
       // The slot is gone now: availability must be asked again.
       queryClient.removeQueries({ queryKey: ["slots"] });
       queryClient.removeQueries({ queryKey: ["availability"] });
-      queryClient.removeQueries({ queryKey: ["nearest"] });
     },
   });
 }
@@ -133,11 +132,11 @@ export function useReview() {
   });
 }
 
-// ---------- Profile: language (C-12), name ----------
+// ---------- Profile: language (C-12), name, phone (decision 108) ----------
 
 export function usePatchMe() {
   return useMutation({
-    mutationFn: (body: { lang?: Lang; name?: string }) => patch<{ me: MeDto }>("/me", body).then((r) => r.me),
+    mutationFn: (body: { lang?: Lang; name?: string; phone?: string }) => patch<{ me: MeDto }>("/me", body).then((r) => r.me),
     onMutate: (body) => {
       const prev = queryClient.getQueryData<MeDto>(keys.me);
       const prevLang = getLang();

@@ -1,5 +1,5 @@
 // assets/demo/<preset>/* → webapp/public/media/<preset>/*.webp (npm run media).
-// cover → 1280×720, everything else (master photos) → 512×512, both cropped to the center.
+// cover → 1280×720 (and the same as .jpg for the bot's messages: JPEG is the safe format for photos by address), everything else (master photos) → 512×512, both cropped to the center.
 // Files with "-draft" in the name and README files are skipped. Raw assets/ never go to the repo.
 import { mkdir, readdir, stat } from "node:fs/promises";
 import { extname, join, parse } from "node:path";
@@ -36,6 +36,7 @@ async function main(): Promise<void> {
         .resize(w, h, { fit: "cover", position: "attention" })
         .webp({ quality: isCover ? 78 : 80, effort: 6 })
         .toFile(out);
+      if (isCover) await sharp(join(dir, file)).rotate().resize(w, h, { fit: "cover", position: "attention" }).jpeg({ quality: 82, mozjpeg: true }).toFile(join(OUT, preset, `${name}.jpg`));
       console.log(`${preset}/${name}.webp  ${w}×${h}  ${Math.round(info.size / 1024)} KB`);
       count++;
     }

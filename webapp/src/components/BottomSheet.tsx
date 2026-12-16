@@ -22,7 +22,7 @@ export function BottomSheet({ open, onClose, title, children }: Props) {
           <motion.div
             role="dialog"
             aria-modal="true"
-            className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-[28px] bg-surface px-4 pt-2 pb-[calc(20px+var(--safe-bottom))]"
+            className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-xl bg-bg px-3 pt-2 pb-[calc(20px+var(--safe-bottom))]"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
@@ -35,9 +35,9 @@ export function BottomSheet({ open, onClose, title, children }: Props) {
             onDragEnd={(_, info) => info.offset.y > 80 && onClose()}
           >
             <div className="-mt-2 flex h-8 touch-none items-center justify-center" onPointerDown={(e) => drag.start(e)}>
-              <div className="h-1 w-10 rounded-full bg-border-dashed" />
+              <div className="h-[5px] w-10 rounded-full bg-tint-strong" />
             </div>
-            {title && <h2 className="t-title mb-4">{title}</h2>}
+            {title && <h2 className="t-title mb-3 px-2">{title}</h2>}
             {children}
           </motion.div>
         </div>

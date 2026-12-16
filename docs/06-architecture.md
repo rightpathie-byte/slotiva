@@ -36,7 +36,7 @@
 | Роутинг Mini App | **wouter** | 2 КБ, хеш-маршрути, підходить для `startapp`-параметрів |
 | Анімації | `motion` | як RPath |
 | Іконки | `lucide-react`, імпорт вибірково | як RPath |
-| Шрифти | `@fontsource/*` (cyrillic + latin), лише активна тема | `05-design.md` §3 |
+| Шрифти | `@fontsource/wix-madefor-display` (cyrillic + latin), один для всіх тем | `05-design.md` §3 |
 | Тести | Vitest + `node:sqlite`-обгортка під D1 | як RPath (`tests/helpers/d1.ts`) |
 | Медіа | `sharp` лише в скрипті збірки | не потрапляє у Worker |
 
@@ -276,7 +276,7 @@ idx (status, created_at) — звірка.
 | Метод і шлях | Призначення | Відповідь / помилки |
 |---|---|---|
 | `GET /api/me` | Хто я: профіль, ролі, режим, тема, мова, чи є телефон | |
-| `PATCH /api/me` | `{lang?, name?}` | |
+| `PATCH /api/me` | `{lang?, name?, phone?}`; телефон нормалізується до `+380…` (рішення 108) | `VALIDATION` `{fields: ["phone"]}` |
 | `GET /api/salon` | Профіль салону, категорії, послуги, майстри з рейтингом | ETag; кеш у Mini App 5 хв |
 | `GET /api/availability?services=a,b&master=id\|any&from=YYYY-MM-DD&days=14` | Для стрічки днів: кількість вільних слотів на день | |
 | `GET /api/slots?services=…&master=…&date=…` | Слоти дня, згруповані ранок/день/вечір | |
@@ -291,7 +291,7 @@ idx (status, created_at) — звірка.
 | `POST /api/bookings/:id/review` | `{rating, comment?}` | |
 | `GET /ics/:bookingId?t=<hmac>` | Файл .ics «Додати в календар» (без initData, підпис HMAC) | |
 
-Телефон: `WebApp.requestContact()` надсилає контакт **боту**; бот зберігає його, якщо `contact.user_id == from.id`. Mini App після згоди перевіряє `GET /api/me` до появи телефону (≤ 5 спроб).
+Телефон: `WebApp.requestContact()` надсилає контакт **боту**; бот зберігає його, якщо `contact.user_id == from.id`. Mini App після згоди перевіряє `GET /api/me` до появи телефону (≤ 8 спроб, раз на секунду); якщо він не з'явився — поле для номера, `PATCH /api/me`.
 
 ### 7.3 Адмін (`role=admin`)
 

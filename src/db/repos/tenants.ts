@@ -40,7 +40,7 @@ export interface CreateTenantInput {
 
 /**
  * Inserts the tenant row only (1 row + indexes). The catalog is NOT written here: in demo it lives in the preset
- * until the first edit; production copies it right after (scripts/init-tenant.ts, stage 12).
+ * until the first edit; production copies it right after (scripts/init-tenant.ts, stage 13).
  * A concurrent second sandbox for the same visitor is ignored by the unique index; the existing one is returned.
  */
 export async function createTenant(db: Db, tenantId: string, input: CreateTenantInput): Promise<Tenant> {

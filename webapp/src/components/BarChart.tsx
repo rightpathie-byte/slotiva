@@ -35,7 +35,7 @@ export function BarChart({ days, today, lang, title, countLabel }: Props) {
       </div>
       <div className={`grid items-end ${gap}`} style={grid}>
         {days.map((d) => {
-          const tone = d.date === picked || (!chosen && d.date === today) ? "bg-accent" : d.date > today ? "hatched" : "bg-border-dashed";
+          const tone = d.date === picked || (!chosen && d.date === today) ? "bg-accent" : d.date > today ? "hatched" : "bg-tint-strong";
           return (
             <button
               key={d.date}
@@ -51,7 +51,7 @@ export function BarChart({ days, today, lang, title, countLabel }: Props) {
             >
               {week && <span className="t-micro tnum text-center text-text-muted">{d.count || ""}</span>}
               <span
-                className={`block w-full transition-[height] duration-200 ${week ? "rounded-[6px]" : "rounded-[3px]"} ${d.count === 0 ? "bg-surface-soft" : tone}`}
+                className={`block w-full transition-[height] duration-200 ${week ? "rounded-[6px]" : "rounded-[3px]"} ${d.count === 0 ? "bg-fill" : tone}`}
                 style={{ height: d.count === 0 ? 4 : Math.max(8, Math.round((d.count / max) * HEIGHT)) }}
               />
             </button>
@@ -83,7 +83,7 @@ export function ShareBar({ label, pct, note }: { label: string; pct: number; not
           {pct}%
         </span>
       </span>
-      <span className="block h-1.5 overflow-hidden rounded-full bg-surface-soft">
+      <span className="block h-1.5 overflow-hidden rounded-full bg-fill">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
       </span>
     </div>

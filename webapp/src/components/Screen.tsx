@@ -21,11 +21,11 @@ interface Props {
   children: ReactNode;
   onBack?: (() => void) | null;
   className?: string;
-  /** Demo: the role switcher above the content. Off where the screen places it itself or must not be left by accident. */
+  /** Demo: the «Демо» capsule above the content — only on the main screens of the staff roles (decision 106). */
   switcher?: boolean;
 }
 
-export function Screen({ children, onBack = null, className = "", switcher = true }: Props) {
+export function Screen({ children, onBack = null, className = "", switcher = false }: Props) {
   useBackButton(onBack);
   const reduce = useReducedMotion();
   const dir = navDirection();
@@ -42,7 +42,7 @@ export function Screen({ children, onBack = null, className = "", switcher = tru
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
       )}
-      {switcher && <RoleSwitcher className="mx-4 mt-2" />}
+      {switcher && <RoleSwitcher className="mx-3 mt-2" />}
       {children}
     </motion.main>
   );
@@ -50,7 +50,7 @@ export function Screen({ children, onBack = null, className = "", switcher = tru
 
 export function StepHeader({ label, title, subtitle }: { label?: string; title: string; subtitle?: string }) {
   return (
-    <header className="flex flex-col gap-1.5">
+    <header className="flex flex-col gap-1 px-2 pb-0.5">
       {label && <span className="t-footnote truncate font-semibold text-text-muted">{label}</span>}
       <h1 className="t-display">{title}</h1>
       {subtitle && <p className="t-callout text-text-muted">{subtitle}</p>}

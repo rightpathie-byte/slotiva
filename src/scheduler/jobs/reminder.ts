@@ -1,7 +1,8 @@
 // MSG-R24 and MSG-R2 (F-C4).
-import { formatTime, servicesShort } from "../../core/format";
+import { formatTime, localAddress, servicesShort } from "../../core/format";
 import { reminderVerdict } from "../../core/reminders";
 import type { Env } from "../../env";
+import { card, visitLines } from "../../bot/card";
 import { reminderKeyboard } from "../../bot/keyboards";
 import { t } from "../../texts/i18n";
 import type { Visit } from "../load";
@@ -12,10 +13,13 @@ export function buildReminder(env: Env, kind: "reminder24" | "reminder2", v: Vis
   const { booking: b, tenant, user } = v;
   if (!user || user.botBlocked) return null;
   const lang = user.lang;
-  const vars = { time: formatTime(b.startAt, tenant.timezone, lang), services_short: servicesShort(v.items, lang), salon_short: tenant.name, master: v.masterName };
+  const tz = tenant.timezone;
+  const day = kind === "reminder24";
+  const title = day ? t(lang, "msg.r24.title", { time: formatTime(b.startAt, tz, lang), salon_short: tenant.name }) : t(lang, "msg.r2.title", { salon_short: tenant.name });
+  const quote = visitLines({ startAt: b.startAt, endAt: b.endAt, services: servicesShort(v.items, lang), master: v.masterName, address: localAddress(tenant, lang) }, tz, lang);
   return {
     tgId: user.tgId,
-    text: t(lang, kind === "reminder24" ? "msg.r24.text" : "msg.r2.text", vars),
+    text: card(title, quote, [day && t(lang, "msg.r24.text")]),
     kb: reminderKeyboard(env, lang, tenant, { id: b.id, kind, canMove: now < b.cancelDeadlineAt }),
   };
 }

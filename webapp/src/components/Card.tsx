@@ -1,12 +1,8 @@
-// Card (05-design §6): surface, radius lg, border; pressable when it has onClick.
+// Card (05-design §6): surface, radius 24, no border; pressable when it has onClick.
 import type { HTMLAttributes } from "react";
 
-interface Props extends HTMLAttributes<HTMLDivElement> {
-  floating?: boolean;
-}
-
-export function Card({ floating, className = "", onClick, ...rest }: Props) {
-  const base = `rounded-lg bg-surface ${floating ? "shadow-card" : "border border-border"}`;
+export function Card({ className = "", onClick, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  const base = "rounded-lg bg-surface";
   if (onClick) {
     return (
       <div

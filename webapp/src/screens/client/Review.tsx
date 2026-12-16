@@ -1,4 +1,4 @@
-// S-REVIEW (from «Оцінити» in S-MY, C-10): master avatar 64, 5 stars 40 px (tap = rating), comment field,
+// S-REVIEW (from «Оцінити» in S-MY, C-10): master avatar 96, 5 stars 40 px (tap = rating), comment field,
 // MainButton «Надіслати». Optimistic: the «Оцінити» button disappears at once, comes back on an error.
 import { Star } from "lucide-react";
 import { useState } from "react";
@@ -6,11 +6,13 @@ import { useParams } from "wouter";
 import { errorToast, useReview } from "../../api/mutations";
 import { useMyBookings, useSalon } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
+import { Card } from "../../components/Card";
 import { MainButton } from "../../components/MainButton";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { TextArea } from "../../components/TextField";
 import { toast } from "../../components/Toast";
+import { bookingServices } from "../../lib/booking";
 import { back } from "../../lib/nav";
 import { haptic } from "../../lib/telegram";
 import { useT } from "../../texts";
@@ -49,42 +51,44 @@ export function Review() {
 
   return (
     <Screen onBack={goBack}>
-      <div className="flex flex-col items-center gap-5 px-4 pb-6 pt-8 text-center">
+      <div className="flex flex-col gap-2.5 px-3 pb-4 pt-3">
         {b ? (
           <>
-            <Avatar name={b.masterName} photo={master?.photo ?? null} size={64} index={masterIndex} />
-            <h1 className="t-title max-w-[340px]">{t("s.review.title", { master: b.masterName })}</h1>
-            <div className="flex gap-1" role="radiogroup">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={stars === n}
-                  aria-label={String(n)}
-                  onClick={() => {
-                    haptic.select();
-                    setStars(n);
-                  }}
-                  className="pressable flex h-12 w-12 items-center justify-center"
-                >
-                  <Star size={40} strokeWidth={1.5} className={n <= stars ? "fill-star text-star" : "text-border-dashed"} aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-            <div className="w-full">
-              <TextArea value={comment} maxLength={500} placeholder={t("s.review.comment")} onChange={(e) => setComment(e.target.value)} />
-            </div>
+            <Card className="flex flex-col items-center gap-2 px-4 py-[22px] text-center">
+              <Avatar name={b.masterName} photo={master?.photo ?? null} size={96} index={masterIndex} />
+              <h1 className="mt-1 text-[26px] font-bold leading-[30px] tracking-[-0.02em]">{t("s.review.title")}</h1>
+              <p className="t-body text-text-muted">
+                {b.masterName} · {bookingServices(b, t.lang)}
+              </p>
+              <div className="mt-2 flex gap-0.5" role="radiogroup" aria-label={t("s.review.title")}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={stars === n}
+                    aria-label={String(n)}
+                    onClick={() => {
+                      haptic.select();
+                      setStars(n);
+                    }}
+                    className="pressable flex h-14 w-14 items-center justify-center"
+                  >
+                    <Star size={40} strokeWidth={1.6} className={n <= stars ? "fill-accent text-accent" : "text-text-muted"} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </Card>
+            <TextArea value={comment} maxLength={500} placeholder={t("s.review.comment")} onChange={(e) => setComment(e.target.value)} />
           </>
         ) : (
           <>
-            <Skeleton className="h-16 w-16 rounded-full" />
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-12 w-64" />
+            <Skeleton className="h-72" />
+            <Skeleton className="h-28" />
           </>
         )}
       </div>
-      <MainButton text={t("s.review.send")} disabled={stars === 0 || !b} progress={review.isPending} onClick={send} />
+      <MainButton inPage text={t("s.review.send")} disabled={stars === 0 || !b} progress={review.isPending} onClick={send} />
     </Screen>
   );
 }

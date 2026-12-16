@@ -2,7 +2,7 @@
 // PATCH carries only what changed; rules are merged inside SQL (json_patch): two quick changes don't undo each other.
 import { Hono } from "hono";
 import { parseSettings, settingsPatchSchema, type AdminSettingsDto, type SettingsPatch } from "../../../shared/types";
-import { normalizePhone } from "../../bot/handlers/contact";
+import { normalizePhone } from "../../core/phone";
 import { adminsOf, getTenant, patchTenant, type TenantPatch } from "../../db/repos/tenants";
 import type { Tenant } from "../../db/schema";
 import { readJson } from "../client";

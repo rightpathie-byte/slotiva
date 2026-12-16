@@ -16,6 +16,13 @@ export function mastersFor(salon: SalonDto, serviceIds: readonly string[]): Salo
   return salon.masters.filter((m) => serviceIds.every((id) => m.serviceIds.includes(id))).sort((a, b) => a.sort - b.sort);
 }
 
+/** The master to show: «any» with a single possible master is that master. Null = really anyone. */
+export function shownMaster(salon: SalonDto, serviceIds: readonly string[], choice: string): SalonMaster | null {
+  if (choice !== "any") return salon.masters.find((m) => m.id === choice) ?? null;
+  const fit = mastersFor(salon, serviceIds);
+  return fit.length === 1 ? (fit[0] ?? null) : null;
+}
+
 /** Salon rating = average over all reviews of all masters. */
 export function salonRating(salon: SalonDto): { avg: number; count: number } | null {
   let sum = 0;
