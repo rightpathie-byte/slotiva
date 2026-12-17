@@ -287,8 +287,12 @@ adminRoutes.post("/masters/:id/unavailable/preview", async (c) => {
 
 adminRoutes.post("/masters/:id/unavailable/apply", async (c) => {
   const body = await readJson(c, unavailableApplySchema);
-  const { out, events } = await applyUnavailable(c.var.ctx, c.req.param("id"), body);
+  const { out, events, cancelled } = await applyUnavailable(c.var.ctx, c.req.param("id"), body);
   await syncSheetLater(c, ...out.results.filter((r) => r.ok).map((r) => r.bookingId));
+  for (const b of cancelled) {
+    if (b.groupId) await syncVisitLater(c, b);
+    await settlePaymentLater(c, b);
+  }
   await notifyAllLater(c, events, "admin");
   return c.json(out);
 });

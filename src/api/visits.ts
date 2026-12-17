@@ -285,7 +285,7 @@ export async function visitCancelOutcome(ctx: OwnCtx, booking: Booking) {
   const parts = await Promise.all(
     rows.map(async (b) => {
       const paidMinor = await paidMinorOf(ctx.db, ctx.tenant.id, b);
-      return { b, paidMinor, ...cancellationOutcome({ by: "client", now: ctx.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor, unpaid: b.status === "pending_payment" }) };
+      return { b, paidMinor, ...cancellationOutcome({ by: "client", now: ctx.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor, unconfirmed: b.status !== "confirmed" }) };
     }),
   );
   return {

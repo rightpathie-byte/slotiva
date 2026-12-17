@@ -70,7 +70,7 @@ export async function askCancel(ctx: BotContext, tenant: Tenant, b: Booking, fro
   if (isWhole(b, from)) o = await visitCancelOutcome({ db: deps.db, tenant, user, now: deps.now }, b);
   else {
     const paidMinor = await paidMinorOf(deps.db, tenant.id, b);
-    const one = cancellationOutcome({ by: "client", now: deps.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor, unpaid: b.status === "pending_payment" });
+    const one = cancellationOutcome({ by: "client", now: deps.now, cancelDeadlineAt: b.cancelDeadlineAt, paidMinor, unconfirmed: b.status !== "confirmed" });
     o = { late: one.lateCancel, paidMinor, refundMinor: one.refundMinor };
   }
   const { paidMinor } = o;

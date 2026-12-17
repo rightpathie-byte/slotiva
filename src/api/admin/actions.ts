@@ -107,7 +107,7 @@ export async function salonCancel(
   // An unpaid or not yet approved visit to several masters is one thing: one invoice, one answer for all of it.
   const whole = b.groupId !== null && (opts.visit || opts.declined || b.status !== "confirmed");
   if (whole) {
-    const rows = (await visitBookings(ctx.db, ctx.tenant.id, b)).filter((x) => salonCanChange(x, ctx.now));
+    const rows = (await visitBookings(ctx.db, ctx.tenant.id, b)).filter((x) => (opts.declined ? x.status === "pending_approval" : salonCanChange(x, ctx.now)));
     let refundMinor = 0;
     for (const x of rows) refundMinor += await paidMinorOf(ctx.db, ctx.tenant.id, x);
     const change = { status: "cancelled_salon" as const, lateCancelDelta: 0 as const, refundMinor };

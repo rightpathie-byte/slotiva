@@ -10,6 +10,8 @@ export function errorKey(err: unknown): TextKey {
     if (err.code === "NETWORK") return "e.network";
     if (err.code === "INIT_DATA_EXPIRED") return "e.session";
     if (err.code === "DEMO_BUSY") return "e.demo_busy";
+    if (err.code === "DEMO_LIMIT") return "e.demo_limit";
+    if (err.code === "DEADLINE_PASSED") return "e.resch_late";
     if (err.code === "PAYMENT_FAILED") return "t.pay_unavailable";
   }
   return "e.server";

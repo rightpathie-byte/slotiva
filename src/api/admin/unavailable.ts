@@ -17,6 +17,7 @@ import { dayRangeUtc, diffDays, localDate, MINUTE_MS } from "../../core/time";
 import type { TimeWindow } from "../../data/types";
 import { addTimeOff, timeOffFor } from "../../db/repos/catalog";
 import { telegramClientIds } from "../../db/repos/clients";
+import type { Booking } from "../../db/schema";
 import { ApiError, fail } from "../errors";
 import { loadAdminTime, salonCancel, salonTransfer, timeIssue, type ActionCtx } from "./actions";
 import { adminBookingDto } from "./dto";
@@ -66,7 +67,7 @@ export async function previewUnavailable(ctx: ActionCtx, masterId: string, from:
 
 type ApplyInput = z.infer<typeof unavailableApplySchema>;
 
-export async function applyUnavailable(ctx: ActionCtx, masterId: string, input: ApplyInput): Promise<{ out: UnavailableApplyDto; events: NotifyEvent[] }> {
+export async function applyUnavailable(ctx: ActionCtx, masterId: string, input: ApplyInput): Promise<{ out: UnavailableApplyDto; events: NotifyEvent[]; cancelled: Booking[] }> {
   const period = periodOf(ctx, input.from, input.to);
   const catalog = await ctx.source.catalog(ctx.tenant);
   if (!catalog.masters.some((m) => m.id === masterId)) fail("NOT_FOUND");
@@ -76,6 +77,7 @@ export async function applyUnavailable(ctx: ActionCtx, masterId: string, input: 
   }
   const results: UnavailableApplyDto["results"] = [];
   const events: NotifyEvent[] = [];
+  const cancelled: Booking[] = [];
   for (const d of input.decisions) {
     try {
       if (d.action === "transfer") {
@@ -83,7 +85,10 @@ export async function applyUnavailable(ctx: ActionCtx, masterId: string, input: 
         events.push({ kind: "masterChanged", booking, oldMasterId: masterId });
       } else {
         const res = await salonCancel(ctx, d.bookingId, d.version, { master: masterId });
-        if (res.booking) events.push({ kind: "masterAway", booking: res.booking, refundMinor: res.refundMinor });
+        if (res.booking) {
+          cancelled.push(res.booking);
+          events.push({ kind: "masterAway", booking: res.booking, refundMinor: res.refundMinor, whole: res.whole });
+        }
       }
       results.push({ bookingId: d.bookingId, ok: true });
     } catch (e) {
@@ -91,5 +96,5 @@ export async function applyUnavailable(ctx: ActionCtx, masterId: string, input: 
       results.push({ bookingId: d.bookingId, ok: false, code: e.code });
     }
   }
-  return { out: { results }, events };
+  return { out: { results }, events, cancelled };
 }

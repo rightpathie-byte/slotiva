@@ -17,6 +17,8 @@ const TENANT_RESOLVERS = new Set([
   "findDemoTenantByOwner", // demo: the visitor's sandbox is looked up by their Telegram id
   "findProductionTenant", // production: the single salon
   "redeemInvite", // the invite token itself carries the tenant
+  "findInvite", // the same
+  "unansweredVisits", // cron, across salons: every returned booking carries its tenant
   "findPaymentByInvoice", // signed webhook: it names only the invoice, the payment carries the tenant
   "staleInvoices", // cron, across salons: every returned payment carries its tenant
   "openRefunds", // the same

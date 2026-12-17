@@ -76,6 +76,7 @@ export const uk = {
   "msg.cancel-ask.stale": "Запис уже змінено. Подивіться його в «Моїх записах».",
   "msg.declined.title": "На жаль, салон не зможе прийняти вас",
   "msg.declined.text": "Оберіть інший час.",
+  "msg.unanswered.title": "На жаль, салон не встиг підтвердити ваш запис",
   "msg.other-time": "Обрати інший час",
   "msg.r24.title": "⏰ Завтра о {time} чекаємо вас у {salon_short}",
 
@@ -144,6 +145,7 @@ export const uk = {
   "msg.adm.cancel": "❌ Скасування: {client}",
   "msg.adm.cancel.late": "Пізнє скасування",
   "msg.adm.cancel.refund": "Повернено <b>{prepay}</b>",
+  "msg.adm.unanswered": "⌛ Запис не підтвердили вчасно: {client}",
   "msg.adm.paid": "💳 Оплата {amount}",
   "msg.adm.refund": "↩️ Повернення {amount}",
   "msg.adm.refund-fail": "⚠️ Не вдалося автоматично повернути {amount}",

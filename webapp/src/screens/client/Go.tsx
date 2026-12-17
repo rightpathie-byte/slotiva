@@ -10,6 +10,7 @@ import type { BookingDto } from "../../../../shared/types";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { toast } from "../../components/Toast";
+import { canMove } from "../../lib/booking";
 import { jump } from "../../lib/nav";
 import { visitOf } from "../../lib/visit";
 import { getLang, text } from "../../texts";
@@ -50,8 +51,12 @@ export function Go() {
         // Replace this transit screen in history: «Назад» must not land here again.
         history.replaceState(null, "", "#/");
         if (kind === "rebook") startRebook(visit, s);
-        else if (b.startAt > Date.now()) startReschedule(visit, s);
-        else jump("/my");
+        else if (visit.every((x) => canMove(x))) startReschedule(visit, s);
+        else {
+          // An old message: say so before the client picks a new time. What can still be done is in «Мої записи».
+          if (!visit.some((x) => canMove(x)) && visit.some((x) => x.status === "confirmed")) toast("info", text(getLang(), "e.resch_late"));
+          jump("/my");
+        }
       })
       .catch((err) => {
         errorToast(err);

@@ -35,6 +35,8 @@ export type NotifyEvent =
   | { kind: "created"; booking: Booking }
   | { kind: "approved"; booking: Booking }
   | { kind: "declined"; booking: Booking; refundMinor: number }
+  /** Manual approval: the salon has not answered by the start of the visit (decision 122). */
+  | { kind: "unanswered"; booking: Booking; refundMinor: number }
   /** `moves`: the whole visit to several masters was moved at once. */
   | { kind: "rescheduled"; booking: Booking; before: Moment; moves?: readonly { booking: Booking; before: Moment }[] }
   /** By the client (cancelled_client) or the salon (cancelled_salon), from the booking's status. */
@@ -42,7 +44,7 @@ export type NotifyEvent =
   /** «Майстер не може працювати» (F-A8): the visit goes to another master at the same time … */
   | { kind: "masterChanged"; booking: Booking; oldMasterId: string }
   /** … or is cancelled with an apology. */
-  | { kind: "masterAway"; booking: Booking; refundMinor: number }
+  | { kind: "masterAway"; booking: Booking; refundMinor: number; /** an unpaid or unapproved visit falls as a whole */ whole?: boolean }
   // Online payment (F-C3, E4, E5). `amountMinor` = the sum of the invoice (payMismatch: what really came).
   | { kind: "paid"; booking: Booking; amountMinor: number }
   | { kind: "payFailed"; booking: Booking; pageUrl: string | null; canPayOnsite?: boolean }
@@ -105,7 +107,7 @@ export async function notify(deps: NotifyDeps, event: NotifyEvent, actor: Actor)
 async function rowsOf(deps: NotifyDeps, event: NotifyEvent): Promise<Booking[]> {
   const b = event.booking;
   if (event.kind === "rescheduled") return (event.moves ?? [event]).map((m) => m.booking);
-  const single = (event.kind === "cancelled" && !event.whole) || event.kind === "masterChanged" || event.kind === "masterAway" || event.kind === "reviewLow";
+  const single = ((event.kind === "cancelled" || event.kind === "masterAway") && !event.whole) || event.kind === "masterChanged" || event.kind === "reviewLow";
   if (!b.groupId || single) return [b];
   const all = await visitBookings(deps.db, deps.tenant.id, b);
   if (event.kind === "refundFailed" || event.kind === "payMismatch") return all;
@@ -281,6 +283,24 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
         },
       ];
 
+    case "unanswered":
+      return [
+        {
+          audience: { to: "client" },
+          build: (lang) => ({
+            text: card(t(lang, "msg.unanswered.title"), visit(lang), [refundLine(lang, event.refundMinor), t(lang, "msg.declined.text")]),
+            kb: rebook(lang, "msg.other-time"),
+          }),
+        },
+        {
+          audience: { to: "admins" },
+          build: (lang) => ({
+            text: card(t(lang, "msg.adm.unanswered", client), visit(lang), [event.refundMinor > 0 && t(lang, "msg.adm.cancel.refund", { prepay: formatPrice(event.refundMinor, lang) })]),
+            kb: adminOpen(lang),
+          }),
+        },
+      ];
+
     case "rescheduled": {
       const moves = event.moves ?? [event];
       const was = (lang: Lang, list: readonly { before: Moment }[]) => {
@@ -352,14 +372,14 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
         {
           audience: { to: "client" },
           build: (lang) => ({
-            text: card(t(lang, "msg.master-sick.title", { master: v.masterName(b.masterId) }), own(lang, b), [
+            text: card(t(lang, "msg.master-sick.title", { master: v.masterName(b.masterId) }), event.whole ? visit(lang) : own(lang, b), [
               refundLine(lang, event.refundMinor),
               t(lang, "msg.master-sick.again"),
             ]),
             kb: rebook(lang, "msg.other-time"),
           }),
         },
-        masterCancel(b),
+        ...v.rows.map((r) => masterCancel(r)),
       ];
 
     case "paid": {

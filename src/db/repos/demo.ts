@@ -76,6 +76,12 @@ export interface ResetOptions {
   onlyIfOlder: boolean;
 }
 
+/** The visitor's changes of this demo day (DM-08). false = over the limit, nothing is written. */
+export async function countDemoChanges(db: Db, tenantId: string, weight: number, max: number): Promise<boolean> {
+  const [r] = await rawBatch(db, [sql`update tenants set demo_changes = demo_changes + ${weight} where id = ${tenantId} and demo_changes + ${weight} <= ${max}`]);
+  return (r?.meta.changes ?? 0) > 0;
+}
+
 /**
  * The sandbox as on the first day, in one atomic batch: bookings, catalog edits, settings and style are gone; the
  * niche may change. The visitor's own client row stays (their name), only its counters are cleared.
@@ -95,7 +101,8 @@ export async function resetSandbox(db: Db, tenantId: string, tenant: Pick<Tenant
     // Last: `when` reads this row.
     sql`update tenants set preset = ${f.preset}, theme = ${f.theme}, name = ${f.name}, tagline_uk = ${f.taglineUk}, tagline_en = ${f.taglineEn},
       description_uk = ${f.descriptionUk}, description_en = ${f.descriptionEn}, address = ${f.address}, address_en = ${f.addressEn}, lat = ${f.lat}, lng = ${f.lng},
-      phone = null, instagram = null, timezone = ${o.timezone}, settings = ${JSON.stringify(DEFAULT_SETTINGS)}, catalog_materialized = 0, demo_day = ${o.day}
+      phone = null, instagram = null, timezone = ${o.timezone}, settings = ${JSON.stringify(DEFAULT_SETTINGS)}, catalog_materialized = 0,
+      demo_changes = case when coalesce(demo_day, '') < ${o.day} then 0 else demo_changes end, demo_day = ${o.day}
       where id = ${tenantId} and ${when}`,
   ]);
   return (results.at(-1)?.meta.changes ?? 0) > 0;

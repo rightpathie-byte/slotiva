@@ -45,6 +45,12 @@ export type VisitRef = Pick<Booking, "id" | "groupId">;
 /** SQL: the rows of the visit this booking belongs to. `alias` as in `from bookings <alias>`. */
 export const ofVisit = (b: VisitRef, alias = "bookings") => (b.groupId ? sql`${sql.raw(alias)}.group_id = ${b.groupId}` : sql`${sql.raw(alias)}.id = ${b.id}`);
 
+/** SQL: no other booking of the visit carries this mark yet. One visit is one offence, however many masters (decision 122). */
+const firstMark = (tenantId: string, b: VisitRef, mark: SQL, ids: readonly string[] = [b.id]): SQL =>
+  b.groupId
+    ? sql`not exists (select 1 from bookings o where o.tenant_id = ${tenantId} and o.group_id = ${b.groupId} and o.id not in (select value from json_each(${JSON.stringify(ids)})) and ${mark})`
+    : sql`1 = 1`;
+
 export interface NewBookingPart {
   booking: NewBookingInput;
   items: readonly NewBookingItem[];
@@ -456,7 +462,7 @@ export async function cancelBooking(
   const statements = [update];
   if (change.lateCancelDelta > 0) {
     statements.push(sql`update clients set late_cancel_count = late_cancel_count + ${change.lateCancelDelta}
-      where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done}`);
+      where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done} and ${firstMark(tenantId, booking, sql`o.late_cancel = 1`)}`);
   }
   if (change.refundMinor > 0) statements.push(requestRefund(tenantId, booking, change.refundMinor, done, now));
   statements.push(sql`update scheduled_jobs set status = 'cancelled'
@@ -488,13 +494,26 @@ export async function cancelVisit(
     and version = ${lead.version + 1} and status = ${change.status} and updated_at = ${now})`;
   const statements = [update];
   if (change.lateCancelDelta > 0) {
-    statements.push(sql`update clients set late_cancel_count = late_cancel_count + 1 where tenant_id = ${tenantId} and id = ${lead.clientId} and ${done}`);
+    statements.push(sql`update clients set late_cancel_count = late_cancel_count + 1
+      where tenant_id = ${tenantId} and id = ${lead.clientId} and ${done} and ${firstMark(tenantId, lead, sql`o.late_cancel = 1`, visit.map((b) => b.id))}`);
   }
   if (change.refundMinor > 0) statements.push(requestRefund(tenantId, lead, change.refundMinor, done, now));
   statements.push(sql`update scheduled_jobs set status = 'cancelled'
     where tenant_id = ${tenantId} and ref_id in (select value from json_each(${ids})) and status = 'pending' and ${done}`);
   const results = await rawBatch(db, statements);
   return (results[0]?.meta.changes ?? 0) > 0;
+}
+
+/** Cron, across salons: visits whose time has come while the salon has not answered. One booking of each visit. */
+export async function unansweredVisits(db: Db, now: number, limit: number): Promise<Booking[]> {
+  return db
+    .select()
+    .from(bookings)
+    .where(and(eq(bookings.status, "pending_approval"), sql`${bookings.startAt} <= ${now}`))
+    .groupBy(sql`coalesce(${bookings.groupId}, ${bookings.id})`)
+    .orderBy(asc(bookings.startAt))
+    .limit(limit)
+    .all();
 }
 
 /** The salon approves the whole visit at once, from the version the screen showed. false = changed meanwhile. */
@@ -551,12 +570,12 @@ export async function rescheduleVisit(
 
 /**
  * «Прийшов» / «Не прийшов» in ONE batch: the status (only from `booking.version`) and, if it changed, the client's
- * no-show counter. false = version conflict.
+ * no-show counter: once for the whole visit, taken back with its last no-show. false = version conflict.
  */
 export async function markAttendance(
   db: Db,
   tenantId: string,
-  booking: Pick<Booking, "id" | "clientId" | "version">,
+  booking: Pick<Booking, "id" | "groupId" | "clientId" | "version">,
   status: "completed" | "no_show",
   noShowDelta: -1 | 0 | 1,
   now: number,
@@ -568,7 +587,7 @@ export async function markAttendance(
   const statements = [update];
   if (noShowDelta !== 0) {
     statements.push(sql`update clients set no_show_count = max(0, no_show_count + ${noShowDelta})
-      where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done}`);
+      where tenant_id = ${tenantId} and id = ${booking.clientId} and ${done} and ${firstMark(tenantId, booking, sql`o.status = 'no_show'`)}`);
   }
   if (status === "no_show") {
     // No review request after a no-show (JB-08).

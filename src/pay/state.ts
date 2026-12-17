@@ -41,6 +41,8 @@ export function decide(p: PaymentView, s: ProviderState): Decision {
     return refundedMinor > p.refundedMinor ? { do: "refunded", refundedMinor } : { do: "ignore", why: "same" };
   }
   if (s.status === p.status) return { do: "ignore", why: "same" };
+  // Nothing was paid, and still nothing is: a failed page runs out, a closed one reports its last try.
+  if ((p.status === "failure" || p.status === "expired") && s.status !== "success" && s.status !== "reversed") return { do: "ignore", why: "same" };
   if (!MOVES[p.status].includes(s.status)) return { do: "ignore", why: "not-allowed" };
   if (s.status === "success" && (s.amountMinor !== p.amountMinor || s.ccy !== UAH)) return p.status === "failure" ? { do: "ignore", why: "same" } : { do: "mismatch" };
   return { do: "move", to: s.status };

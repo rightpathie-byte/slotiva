@@ -172,7 +172,8 @@ export async function closeInvoices(deps: PayDeps, tenantId: string, list: reado
         await deps.provider.cancelInvoice(p.providerInvoiceId);
       } catch (e) {
         if (!(e instanceof ProviderError)) throw e;
-        logError("pay", e);
+        // 400 / 404: already paid, failed or run out at the bank — no error, its status tells.
+        if (e.status !== 400 && e.status !== 404) logError("pay", e);
         continue; // it lives no longer than the hold; the cron keeps an eye on it until then
       }
     }

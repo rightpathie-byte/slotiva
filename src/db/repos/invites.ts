@@ -21,6 +21,11 @@ export async function listInvites(db: Db, tenantId: string, now: number): Promis
     .all();
 }
 
+/** Tenant resolution by invite, without using it up: is the link good at all? */
+export async function findInvite(db: Db, token: string, now: number): Promise<Invite | null> {
+  return (await db.select().from(invites).where(and(eq(invites.token, token), isNull(invites.usedAt), gt(invites.expiresAt, now))).get()) ?? null;
+}
+
 /**
  * Tenant resolution by invite: the token itself says which tenant it belongs to (no tenantId yet).
  * Marks the invite used atomically; null if unknown, used or expired.

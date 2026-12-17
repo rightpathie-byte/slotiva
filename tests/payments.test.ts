@@ -535,7 +535,7 @@ describe("refunds", () => {
   it("decision 78: leaving the payment screen is not a late cancellation", () => {
     const late = { by: "client" as const, now: 10, cancelDeadlineAt: 5, paidMinor: 0 };
     expect(cancellationOutcome(late).lateCancelDelta).toBe(1);
-    expect(cancellationOutcome({ ...late, unpaid: true })).toMatchObject({ lateCancel: false, lateCancelDelta: 0 });
+    expect(cancellationOutcome({ ...late, unconfirmed: true })).toMatchObject({ lateCancel: false, lateCancelDelta: 0 });
   });
 });
 

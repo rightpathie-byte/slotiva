@@ -21,7 +21,7 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { TabBar } from "../../components/TabBar";
 import { toast } from "../../components/Toast";
 import { MasterAvatar, VisitPartRow } from "../../components/VisitParts";
-import { beforeDeadline, bookingServices, draftFromBooking, mapsUrl } from "../../lib/booking";
+import { beforeDeadline, bookingServices, canMove, draftFromBooking, mapsUrl } from "../../lib/booking";
 import { resetDraft } from "../../lib/draft";
 import { dateShort, dayWord, duration, price, time, timeRange } from "../../lib/format";
 import { forward } from "../../lib/nav";
@@ -35,8 +35,6 @@ let lastTab: Tab = "upcoming";
 
 /** Prepayment that was actually paid: without it the booking would still wait for the payment. */
 const paidDeposit = (b: BookingDto) => (b.status === "confirmed" || b.status === "pending_approval" ? b.prepayMinor : 0);
-/** The client may still move it: before the deadline, and not while the payment is open. */
-const canMove = (b: BookingDto) => beforeDeadline(b) && b.status !== "pending_payment";
 
 /** One booking → S-TIME; a whole visit to several masters → timetables for all of them. */
 export function startReschedule(visit: BookingDto[], salon: SalonDto): void {
@@ -133,7 +131,7 @@ function UpcomingCard({ visit, salon, open, onOpen, onMove, onCancel }: Upcoming
             {t("s.home.directions")}
           </Button>
         )}
-        {visit.some(canMove) && (
+        {visit.some((b) => canMove(b)) && (
           <Button variant="soft" className="min-w-0 flex-1 !px-2" icon={<CalendarSync size={18} aria-hidden="true" />} onClick={onMove}>
             {t("s.my.reschedule")}
           </Button>
@@ -227,8 +225,8 @@ export function MyBookings() {
     });
   };
 
-  // An unpaid booking is never cancelled «late» (decision 78).
-  const lateOnes = (asking ?? []).filter((b) => !beforeDeadline(b) && b.status !== "pending_payment");
+  // A booking not paid or not approved yet is never cancelled «late» (decisions 78, 122).
+  const lateOnes = (asking ?? []).filter((b) => !beforeDeadline(b) && b.status === "confirmed");
   const late = lateOnes.length > 0;
   const paid = (rows: readonly BookingDto[]) => rows.reduce((sum, b) => sum + paidDeposit(b), 0);
   const deposit = paid(lateOnes);
@@ -311,7 +309,7 @@ export function MyBookings() {
               ))}
             </Card>
             {refund > 0 && <p className="t-footnote px-2 text-text-muted">{kept > 0 ? t("d.visit.refund", { prepay: price(refund, lang), rest: price(kept, lang) }) : t("d.cancel.refund", { prepay: price(refund, lang) })}</p>}
-            {asking.every(canMove) && (
+            {asking.every((b) => canMove(b)) && (
               <Button size="lg" block icon={<CalendarSync size={19} aria-hidden="true" />} onClick={() => (setAsking(null), startReschedule(asking, s))}>
                 {t("d.cancel.move")}
               </Button>
@@ -329,7 +327,7 @@ export function MyBookings() {
       <BottomSheet open={choosing !== null} onClose={() => setChoosing(null)} title={t(choosing?.what === "move" ? "d.visit.what.move" : "d.visit.what.cancel")}>
         {choosing && s && (
           <Card className="divide-y divide-border px-4">
-            {(choosing.what === "cancel" || choosing.visit.every(canMove)) && (
+            {(choosing.what === "cancel" || choosing.visit.every((b) => canMove(b))) && (
               <button type="button" onClick={() => choose(choosing.visit)} className="pressable w-full py-3.5">
                 <InfoRow
                   left={<IconTile icon={UsersRound} size={46} />}

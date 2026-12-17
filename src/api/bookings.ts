@@ -225,7 +225,7 @@ export async function cancelClientBooking(
     now,
     cancelDeadlineAt: booking.cancelDeadlineAt,
     paidMinor: await paidMinorOf(db, tenant.id, booking),
-    unpaid: booking.status === "pending_payment",
+    unconfirmed: booking.status !== "confirmed",
   });
   const ok = await cancelBooking(db, tenant.id, booking, outcome, now);
   const fresh = await getBooking(db, tenant.id, booking.id);

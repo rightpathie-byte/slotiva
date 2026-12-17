@@ -169,6 +169,7 @@
 | catalog_materialized | integer (bool) | демо: каталог уже в D1 |
 | seed | integer | демо: зерно синтетики |
 | demo_day | text | `YYYY-MM-DD` останнього скидання |
+| demo_changes | integer | Демо: витрачений за демо-день запас змін (DM-08) |
 | sheets_id | text null | ID Google-таблиці |
 | last_active_at, created_at | integer | idx (mode, last_active_at) — для прибирання |
 
@@ -270,7 +271,7 @@ idx (status, created_at) — звірка.
 - Валідація тіла й query — zod-схеми з `shared/types.ts`; помилка → `422 VALIDATION`.
 - Відповідь помилки завжди `{ "error": { "code": "...", "details"?: {...} } }`. Тексти для людей формує Mini App за кодом (`04-flows.md`).
 
-**Коди помилок:** `UNAUTHORIZED`, `INIT_DATA_EXPIRED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `SLOT_TAKEN`, `LIMIT_ACTIVE`, `CLIENT_BLOCKED`, `PREPAY_REQUIRED`, `DEADLINE_PASSED`, `OUT_OF_HOURS`, `OVERLAP`, `HAS_BOOKINGS`, `VERSION_CONFLICT`, `PAYMENT_FAILED`, `RATE_LIMITED`, `DEMO_BUSY` (503, `details.links` — контакти розробника), `INTERNAL`.
+**Коди помилок:** `UNAUTHORIZED`, `INIT_DATA_EXPIRED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `SLOT_TAKEN`, `LIMIT_ACTIVE`, `CLIENT_BLOCKED`, `PREPAY_REQUIRED`, `DEADLINE_PASSED`, `OUT_OF_HOURS`, `OVERLAP`, `HAS_BOOKINGS`, `VERSION_CONFLICT`, `PAYMENT_FAILED`, `RATE_LIMITED`, `DEMO_LIMIT` (429, денний запас змін у демо), `DEMO_BUSY` (503, `details.links` — контакти розробника), `INTERNAL`.
 
 ### 7.2 Клієнт
 
@@ -361,6 +362,7 @@ idx (status, created_at) — звірка.
 | Автостатус `completed` (через 1 год після кінця, не no_show) | щохвилини | одним UPDATE, ≤ 50 візитів |
 | Планування дайджестів на `digestTime` салону | раз на 5 хв | 2 запити; у демо — лише активні за 24 год |
 | Звіт розробнику за вчора | з 09:00 за Києвом, раз на добу | 6 підзапитів |
+| Записи без відповіді салону, час яких настав (JB-11) | щохвилини | 1 візит за запуск |
 | Прибирання неактивних пісочниць | щохвилини 04:00–07:00 за Києвом | 3 пісочниці, 4 підзапити |
 
 **Коли створюються завдання:** при записі — `reminder24` (якщо до візиту > 24 год), `reminder2` (якщо > 2 год), `review` (кінець + 2 год), `expire_payment` (якщо оплата), `sheets_sync`. При перенесенні — старі `cancelled`, нові створюються. При скасуванні — усі `cancelled`, крім `sheets_sync`: після кожної зміни запису він планується заново на «зараз» (лише якщо підключено таблицю). `digest` — щодня на `digestTime` для кожного майстра з прив'язаним Telegram.

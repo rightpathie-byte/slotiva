@@ -1,0 +1,1 @@
+ALTER TABLE `tenants` ADD `demo_changes` integer DEFAULT 0 NOT NULL;

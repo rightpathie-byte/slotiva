@@ -240,6 +240,8 @@ export const en: Record<TextKey, string> = {
   "t.niche": "Done: this is now {salon_name}",
   "t.reset": "Demo data refreshed",
   "e.demo_busy": "The demo is overloaded right now. Try again in an hour.",
+  "e.demo_limit": "Too many changes in the demo today. Carry on tomorrow.",
+  "e.resch_late": "It's too late to reschedule: the visit is too soon.",
   "s.profile.dev": "I want this bot",
   "s.profile.dev.text": "I'll set it up for your business in a few days: services, pros, payments and reminders. No subscription.",
   "s.profile.dev.telegram": "Message on Telegram",

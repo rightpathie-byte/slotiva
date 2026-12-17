@@ -53,6 +53,8 @@ export const tenants = sqliteTable(
     catalogMaterialized: integer("catalog_materialized").notNull(),
     seed: integer("seed").notNull(),
     demoDay: text("demo_day"),
+    /** Demo: what the visitor has changed this demo day, for the daily allowance (DM-08). */
+    demoChanges: integer("demo_changes").notNull().default(0),
     sheetsId: text("sheets_id"),
     lastActiveAt: integer("last_active_at").notNull(),
     createdAt: integer("created_at").notNull(),

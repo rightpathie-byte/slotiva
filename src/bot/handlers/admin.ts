@@ -6,7 +6,7 @@ import { resolveRoles } from "../../api/auth";
 import { ApiError } from "../../api/errors";
 import { dataSourceFor } from "../../data/source";
 import { getBooking, visitBookings } from "../../db/repos/bookings";
-import { redeemInvite } from "../../db/repos/invites";
+import { findInvite, redeemInvite } from "../../db/repos/invites";
 import { addMembership, getTenant } from "../../db/repos/tenants";
 import { webAppUrl } from "../../env";
 import { payDeps, settleCancelled, tell } from "../../pay/reconcile";
@@ -18,11 +18,13 @@ import { notify } from "../notify";
 /** /start inv_m_<token> | inv_a_<token>. The token itself names the salon; used once, valid 7 days. */
 export async function redeem(ctx: BotContext, role: "master" | "admin", token: string): Promise<void> {
   const { deps, user, lang } = ctx.state;
-  const inv = await redeemInvite(deps.db, token, deps.now);
+  const inv = await findInvite(deps.db, token, deps.now);
   const tenant = inv && inv.role === role ? await getTenant(deps.db, inv.tenantId) : null;
   // Demo: every visitor lives in their own sandbox, so an invite works only for the sandbox's owner.
   const foreignDemo = tenant?.mode === "demo" && tenant.ownerTgId !== user.tgId;
-  if (!inv || !tenant || foreignDemo || (role === "master" && !inv.masterId)) {
+  const fits = inv && tenant && !foreignDemo && (role === "admin" || inv.masterId !== null);
+  // Used up only by the person it fits; of two at once, one gets it.
+  if (!fits || !(await redeemInvite(deps.db, token, deps.now))) {
     await reply(ctx, t(lang, "msg.invite-bad.text"));
     return;
   }

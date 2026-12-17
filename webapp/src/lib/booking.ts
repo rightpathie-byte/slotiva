@@ -77,6 +77,9 @@ export function beforeDeadline(b: Pick<BookingDto, "cancelDeadlineAt">, now = Da
   return now < b.cancelDeadlineAt;
 }
 
+/** Before the deadline, and not while the payment is open. */
+export const canMove = (b: Pick<BookingDto, "cancelDeadlineAt" | "status">, now = Date.now()): boolean => beforeDeadline(b, now) && b.status !== "pending_payment";
+
 // ---------- Optimistic list changes (cancel, reschedule, review) ----------
 
 export const withoutBooking = (list: BookingDto[], id: string): BookingDto[] => list.filter((b) => b.id !== id);

@@ -87,6 +87,7 @@ export const ERROR_CODES = [
   "SHEETS_NO_ACCESS",
   "RATE_LIMITED",
   "DEMO_BUSY",
+  "DEMO_LIMIT",
   "INTERNAL",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

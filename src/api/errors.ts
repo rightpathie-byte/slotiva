@@ -22,6 +22,7 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   SHEETS_NO_ACCESS: 422,
   RATE_LIMITED: 429,
   DEMO_BUSY: 503,
+  DEMO_LIMIT: 429,
   INTERNAL: 500,
 };
 

@@ -34,7 +34,8 @@ export async function payWebhook(c: Context<{ Bindings: Env }>): Promise<Respons
   const { state } = parsed;
   const payment = await findPaymentByInvoice(db, state.providerInvoiceId);
   if (!payment) {
-    logError("pay", new Error(`webhook: unknown invoice ${state.providerInvoiceId}, ${state.status}`));
+    // News about a page we have not saved yet is repeated by the cron's check; money without an invoice is an alarm.
+    if (state.status === "success") logError("pay", new Error(`webhook: unknown invoice ${state.providerInvoiceId}, ${state.status}`));
     return c.text("ok");
   }
 

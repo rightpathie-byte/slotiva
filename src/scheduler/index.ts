@@ -12,6 +12,7 @@ import { runDevReport } from "./jobs/devReport";
 import { planDigests } from "./jobs/digest";
 import { runExpirePayments, runPaymentChecks, runRefundChecks } from "./jobs/payments";
 import { runSheetsSync } from "./jobs/sheets";
+import { runUnanswered } from "./jobs/unanswered";
 import { runMessages } from "./messages";
 
 /** The auto-status and the planning of digests. */
@@ -32,6 +33,7 @@ export async function runScheduled(env: Env, now: number, counter: Counter = { n
   await part("expire_payment", () => runExpirePayments(deps, counter));
   await part("payment_check", () => runPaymentChecks(deps, counter));
   await part("refund_check", () => runRefundChecks(deps, counter));
+  await part("unanswered", () => runUnanswered(deps, counter));
   if (fits(counter, SMALL_COST)) {
     await part("autoComplete", () => runAutoComplete(env, deps.db, now));
     await part("planDigests", () => planDigests(deps.db, now));

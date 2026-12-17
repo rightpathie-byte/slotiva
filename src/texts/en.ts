@@ -67,6 +67,7 @@ export const en: Record<TextKey, string> = {
   "msg.cancel-ask.stale": "This booking has already changed. See it in \"My bookings\".",
   "msg.declined.title": "Unfortunately, the salon can't see you",
   "msg.declined.text": "Please choose another time.",
+  "msg.unanswered.title": "Unfortunately, the salon didn't confirm your booking in time",
   "msg.other-time": "Choose another time",
   "msg.r24.title": "⏰ See you tomorrow at {time} at {salon_short}",
 
@@ -134,6 +135,7 @@ export const en: Record<TextKey, string> = {
   "msg.adm.cancel": "❌ Cancelled: {client}",
   "msg.adm.cancel.late": "Late cancellation",
   "msg.adm.cancel.refund": "<b>{prepay}</b> refunded",
+  "msg.adm.unanswered": "⌛ Not approved in time: {client}",
   "msg.adm.paid": "💳 Payment {amount}",
   "msg.adm.refund": "↩️ Refund {amount}",
   "msg.adm.refund-fail": "⚠️ Couldn't refund {amount} automatically",

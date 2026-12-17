@@ -6,6 +6,7 @@ import { authenticate, requireAdmin, requireDemo, requireMaster } from "./auth";
 import { adminRoutes } from "./admin";
 import { clientRoutes } from "./client";
 import { demoRoutes } from "./demo";
+import { demoBudget } from "./demoBudget";
 import { masterRoutes } from "./master";
 import type { AppEnv } from "./context";
 import { ApiError, errorResponse } from "./errors";
@@ -23,6 +24,10 @@ export const api = new Hono<AppEnv>();
 
 api.onError(handleApiError);
 api.use("*", authenticate);
+
+// Screens that only read: a soft limit too, every request costs D1 reads.
+for (const path of ["/me", "/salon", "/bookings/my", "/master/*"]) api.use(path, rateLimit("screen"));
+api.use("*", demoBudget);
 
 api.route("/", clientRoutes);
 
