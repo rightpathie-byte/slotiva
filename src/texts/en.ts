@@ -70,6 +70,8 @@ export const en: Record<TextKey, string> = {
   "msg.unanswered.title": "Unfortunately, the salon didn't confirm your booking in time",
   "msg.other-time": "Choose another time",
   "msg.r24.title": "⏰ See you tomorrow at {time} at {salon_short}",
+  "msg.r24.title.today": "⏰ See you today at {time} at {salon_short}",
+  "msg.r24.title.date": "⏰ See you on {date} at {time} at {salon_short}",
 
   // Reminders (F-C4) and their buttons
   "msg.r24.text": "Still on?",

@@ -2,10 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clock } from "../src/api/context";
 import { MAX_DEMO_CHANGES } from "../src/api/demoBudget";
+import { PRESETS } from "../shared/types";
+import { generateDemoBookings } from "../src/core/demo/synthetic";
 import { takeErrors } from "../src/core/log";
 import { runScheduled } from "../src/scheduler";
 import { SUBREQUEST_BUDGET } from "../src/scheduler/budget";
-import { canMove } from "../webapp/src/lib/booking";
+import { canMove, knownServices } from "../webapp/src/lib/booking";
 import { bookingBody, call, createTestApi, H, idemKey, kyiv, makeMember, MIN, NOW, OKSANA, productionSalon, SVC, type Caller, type TestApi, type TgUser } from "./helpers/api";
 import { installFakeMono, MONO_TOKEN, type FakeMono } from "./helpers/fakeMono";
 import { defaultTelegram, isMessage, shown } from "./helpers/setup";
@@ -237,5 +239,97 @@ describe("«Перенести» from an old message", () => {
     expect(canMove(b, 999)).toBe(true);
     expect(canMove(b, 1000)).toBe(false);
     expect(canMove({ ...b, status: "pending_payment" }, 999)).toBe(false);
+  });
+});
+
+describe("full walk through the app (step 4)", () => {
+  const book = async (who: Caller, tenant: string, hhmm: string) => (await who("POST", "/api/bookings", bookingBody(tenant, kyiv(WED, hhmm)))).body.booking.id as string;
+  const starts = (day: { morning: { startAt: number }[]; afternoon: { startAt: number }[]; evening: { startAt: number }[] }) => [...day.morning, ...day.afternoon, ...day.evening].map((s) => s.startAt);
+  const slotsUrl = (svc: string, extra = "") => `/api/slots?services=${encodeURIComponent(svc)}&master=${encodeURIComponent(OKSANA(tid))}&date=${WED}${extra}`;
+
+  it("MV-35: moving a booking, its own time is not taken: a quarter of an hour later is offered", async () => {
+    const id = await book(anna, tid, "11:00");
+    const svc = SVC(tid, "manicure-classic");
+    expect(starts((await anna("GET", slotsUrl(svc))).body)).not.toContain(kyiv(WED, "11:15"));
+    const r = await anna("GET", slotsUrl(svc, `&move=${id}`));
+    expect(starts(r.body)).toContain(kyiv(WED, "11:15"));
+    expect((await anna("POST", `/api/bookings/${id}/reschedule`, { startAt: kyiv(WED, "11:15") })).status).toBe(200);
+    // Someone else's booking opens nothing.
+    expect((await api.as({ id: 777, first_name: "Чужий" })("GET", slotsUrl(svc, `&move=${id}`))).status).toBe(404);
+  });
+
+  it("MV-35: a service hidden since can still be moved, by its booked length", async () => {
+    const id = await book(anna, tid, "11:00");
+    const svc = SVC(tid, "manicure-classic");
+    api.t.sqlite.prepare("update services set visible = 0, duration_min = 240 where id = ?").run(svc);
+    const q = `services=${encodeURIComponent(svc)}&master=${encodeURIComponent(OKSANA(tid))}&move=${id}`;
+    expect((await anna("GET", `/api/slots?${q}&date=${WED}`)).status).toBe(200);
+    const days = await anna("GET", `/api/availability?${q}&from=${WED}&days=3`);
+    expect(days.status).toBe(200);
+    expect(days.body.days[0].free).toBeGreaterThan(20);
+  });
+
+  it("NT-09: «Надіслати нагадування зараз» names the real day", async () => {
+    const demo = createTestApi();
+    const me = demo.as({ id: 902, first_name: "Гість", language_code: "uk" });
+    const salon = (await me("GET", "/api/me")).body;
+    expect(salon).toBeTruthy();
+    const t = demo.t.sqlite.prepare("select id from tenants").get() as { id: string };
+    const days = (await me("GET", `/api/availability?services=${encodeURIComponent(SVC(t.id, "manicure-classic"))}&master=any&from=${WED}&days=14`)).body.days as { date: string; free: number }[];
+    const free = days.filter((d) => d.free > 0);
+    const send = async (date: string) => {
+      const d = (await me("GET", `/api/slots?services=${encodeURIComponent(SVC(t.id, "manicure-classic"))}&master=any&date=${date}`)).body;
+      const r = await me("POST", "/api/bookings", { ...bookingBody(t.id, starts(d).at(-1) as number), master: "any" });
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      defaultTelegram().calls.length = 0;
+      expect((await me("POST", `/api/admin/bookings/${r.body.booking.id}/remind-now`)).status).toBe(200);
+      return texts(902)[0] as string;
+    };
+    const far = free.find((d) => d.date > "2026-12-18")!;
+    expect(await send(far.date)).toMatch(new RegExp(`^⏰ ..?, ${Number(far.date.slice(8))} груд(ня)? о `));
+    const day = free[0]!.date;
+    const now = clock.now;
+    clock.now = () => kyiv(day, "00:30");
+    expect(await send(day)).toMatch(/^⏰ Сьогодні о /);
+    clock.now = now;
+  });
+
+  it("NT-10: demo: the admin's own action shows what the master receives", async () => {
+    const demo = createTestApi();
+    const me = demo.as({ id: 903, first_name: "Гість", language_code: "uk" });
+    await me("GET", "/api/me");
+    const t = demo.t.sqlite.prepare("select id from tenants").get() as { id: string };
+    const q = `services=${encodeURIComponent(SVC(t.id, "manicure-classic"))}&master=any`;
+    const days = (await me("GET", `/api/availability?${q}&from=${WED}&days=14`)).body.days as { date: string; free: number }[];
+    const d = (await me("GET", `/api/slots?${q}&date=${days.find((x) => x.free > 0)!.date}`)).body;
+    const { booking } = (await me("POST", "/api/bookings", { ...bookingBody(t.id, starts(d)[0] as number), master: "any" })).body;
+    defaultTelegram().calls.length = 0;
+    await me("POST", `/api/admin/bookings/${booking.id}/cancel`, { version: (demo.t.sqlite.prepare("select version v from bookings").get() as { v: number }).v });
+    const got = texts(903);
+    expect(got).toHaveLength(2); // the client and the master; the admin knows what they did
+    expect(got.some((x) => x.includes("Демо: так отримає майстер"))).toBe(true);
+  });
+
+  it("MV-37: moving the whole visit never offers the time it already has", async () => {
+    const services = [SVC(tid, "manicure-classic"), SVC(tid, "brow-shape"), SVC(tid, "haircut-women")].join();
+    const first = (await anna("GET", `/api/plans?services=${encodeURIComponent(services)}`)).body.plans[0].parts as { services: string[]; masterId: string; startAt: number }[];
+    const made = await anna("POST", "/api/visits", { name: "Анна", idempotencyKey: idemKey(), parts: first.map((x) => ({ services: x.services, master: x.masterId, startAt: x.startAt })) });
+    expect(made.status).toBe(201);
+    const { plans } = (await anna("GET", `/api/plans?visit=${made.body.bookings[0].id}`)).body;
+    expect(plans.length).toBeGreaterThan(0);
+    for (const x of plans) expect(x.parts[0].startAt).not.toBe(first[0]!.startAt);
+  });
+
+  it.each(PRESETS)("DM-09: %s — no quick job crowds the made-up diary", (preset) => {
+    const n = new Map<string, number>();
+    const list = [1, 2, 3, 4, 5].flatMap((seed) => generateDemoBookings({ preset, tenantId: "t", seed, tz: "Europe/Kyiv", fromDate: "2026-12-14", toDate: "2027-01-10", now: NOW }));
+    for (const b of list) n.set(b.services[0]!.id, (n.get(b.services[0]!.id) ?? 0) + 1);
+    expect(Math.max(...n.values()) / list.length).toBeLessThan(0.33);
+  });
+
+  it("MV-36: a draft keeps only services the salon still has", () => {
+    const services = [{ id: "a" }, { id: "b" }];
+    expect(knownServices({ services }, ["x", "a", "y"])).toEqual(["a"]);
+    expect(knownServices({ services }, ["b", "a"])).toEqual(["b", "a"]);
   });
 });

@@ -1,8 +1,8 @@
 // MSG-R24 and MSG-R2 (F-C4).
-import { formatTime, localAddress, servicesShort } from "../../core/format";
+import { formatDateFull, formatTime, localAddress, servicesShort } from "../../core/format";
 import { reminderVerdict } from "../../core/reminders";
 import type { Env } from "../../env";
-import { localDate } from "../../core/time";
+import { diffDays, localDate } from "../../core/time";
 import { card, partsLines } from "../../bot/card";
 import { reminderKeyboard } from "../../bot/keyboards";
 import { t } from "../../texts/i18n";
@@ -22,7 +22,16 @@ export function buildReminder(env: Env, kind: "reminder24" | "reminder2", v: Vis
   const parts = [{ booking: b, items: v.items, masterName: v.masterName }, ...sameDay(v)]
     .sort((x, y) => x.booking.startAt - y.booking.startAt)
     .map((p) => ({ startAt: p.booking.startAt, endAt: p.booking.endAt, services: servicesShort(p.items, lang), master: p.masterName }));
-  const title = day ? t(lang, "msg.r24.title", { time: formatTime(b.startAt, tz, lang), salon_short: tenant.name }) : t(lang, "msg.r2.title", { salon_short: tenant.name });
+  // Sent by the clock it is always «завтра»; by the demo's button the visit may be on any day.
+  const ahead = diffDays(localDate(now, tz), localDate(b.startAt, tz));
+  const words = { time: formatTime(b.startAt, tz, lang), salon_short: tenant.name };
+  const title = !day
+    ? t(lang, "msg.r2.title", { salon_short: tenant.name })
+    : ahead === 1
+      ? t(lang, "msg.r24.title", words)
+      : ahead === 0
+        ? t(lang, "msg.r24.title.today", words)
+        : t(lang, "msg.r24.title.date", { ...words, date: formatDateFull(b.startAt, tz, lang) });
   const quote = partsLines(parts, localAddress(tenant, lang), tz, lang);
   return {
     tgId: user.tgId,

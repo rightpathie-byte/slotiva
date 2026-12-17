@@ -41,6 +41,8 @@ export interface PlanOptions {
   /** Two services in a row by one master become one booking. Off when existing bookings are moved: each stays itself. */
   merge: boolean;
   bufferMin: number;
+  /** A visit being moved: when it starts now. Offering that again would move nothing. */
+  notAt?: number;
 }
 
 /** Longer waiting in all is not «one visit» any more. */
@@ -136,6 +138,7 @@ function bestOfDay(orders: readonly PlanUnit[][], d: PlanDay, opts: PlanOptions,
         for (let t = d.day.grid(s); t + first.durationMin * MINUTE_MS <= e; t += stepMin * MINUTE_MS) {
           if (tried.has(t)) continue;
           tried.add(t);
+          if (t === opts.notAt) continue;
           const startMinute = d.day.localMinute(t);
           if (!fits(startMinute)) continue;
           // Nothing left to improve: this start cannot beat a timetable without waiting that begins earlier.

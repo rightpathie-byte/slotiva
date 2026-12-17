@@ -79,8 +79,11 @@ function OneTime() {
   const masters = s ? mastersFor(s, services) : [];
   const nobody = !!s && !resch && services.length > 0 && masters.length === 0;
   const asked = s && !nobody ? today : null;
-  const avail = useAvailability(services, draft.master, asked, horizon);
-  const suggested = useTips(services, draft.master, tz, asked, horizon);
+  // Its own old time is not taken: moving by a quarter of an hour is as good as any.
+  const movedId = part ? part.bookingId : draft.reschedule;
+  const own = movedId ? { id: movedId, whole: draft.visit !== null } : null;
+  const avail = useAvailability(services, draft.master, asked, horizon, own);
+  const suggested = useTips(services, draft.master, tz, asked, horizon, own);
   // The client's other masters of the same visit: no one can be in two places at once.
   const lengthMs = moving ? moving.endAt - moving.startAt : totals(s ? pickServices(s, services) : []).minutes * 60_000;
   const others = part
@@ -88,7 +91,7 @@ function OneTime() {
     : moving?.groupId
       ? (upcoming.data ?? []).filter((b) => b.groupId === moving.groupId && b.id !== moving.id)
       : [];
-  const open = (x: { startAt: number }) => !others.some((o) => meets(o, { startAt: x.startAt, endAt: x.startAt + lengthMs }));
+  const open = (x: { startAt: number }) => !(resch && x.startAt === moving?.startAt) && !others.some((o) => meets(o, { startAt: x.startAt, endAt: x.startAt + lengthMs }));
   const tips = suggested?.filter((x) => open(x.slot)) ?? null;
   const freeDays = useMemo(() => new Map(avail.data?.map((d) => [d.date, d.free]) ?? []), [avail.data]);
   const maxFree = Math.max(1, ...freeDays.values());
@@ -111,7 +114,7 @@ function OneTime() {
     updateDraft({ date: utcToLocal(earliest, tz).date, startAt: earliest });
   }, [earliest, resch, touched, tz]);
 
-  const slots = useDaySlots(services, draft.master, nobody ? null : date);
+  const slots = useDaySlots(services, draft.master, nobody ? null : date, own);
 
   // Six bars from the first free day; they move along when the chosen day is outside.
   const [from, setFrom] = useState<string | null>(null);

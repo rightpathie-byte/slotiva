@@ -52,6 +52,16 @@ export async function loadBusy(ctx: ApiCtx, req: Pick<SlotRequest, "masters">, f
   return { busy, timeOff };
 }
 
+/** Bookings being moved do not stand in their own way (OV-04): each is dropped from the busy list once. */
+export function withoutBookings(load: Load, moving: readonly { masterId: string; startAt: number; endAt: number }[]): Load {
+  const busy = [...load.busy];
+  for (const m of moving) {
+    const i = busy.findIndex((b) => b.masterId === m.masterId && b.startAt === m.startAt && b.endAt === m.endAt);
+    if (i >= 0) busy.splice(i, 1);
+  }
+  return { ...load, busy };
+}
+
 /** The masters' day as the slot algorithm needs it: hours, breaks, time off and bookings. */
 export function slotMasters(ctx: ApiCtx, catalog: Catalog, masters: readonly CatalogMaster[], load: Load, date: string, opts: { ignoreBusy?: boolean } = {}): SlotMaster[] {
   const wd = weekday(date);

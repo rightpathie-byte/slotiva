@@ -24,8 +24,8 @@ export const keys = {
   salon: ["salon"] as const,
   my: (tab: "upcoming" | "past") => ["bookings", tab] as const,
   bookings: ["bookings"] as const,
-  availability: (services: string, master: string, from: string, days: number) => ["availability", services, master, from, days] as const,
-  slots: (services: string, master: string, date: string) => ["slots", services, master, date] as const,
+  availability: (services: string, master: string, from: string, days: number, move: string) => ["availability", services, master, from, days, move] as const,
+  slots: (services: string, master: string, date: string, move: string) => ["slots", services, master, date, move] as const,
 };
 
 export function useMe() {
@@ -57,20 +57,27 @@ export function usePayment(id: string) {
 
 const qs = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
 
-export function useAvailability(services: string[], master: string, from: string | null, days: number) {
+/** The booking being moved; `whole`: together with the rest of its visit. */
+export interface Moving {
+  id: string;
+  whole: boolean;
+}
+const movingQs = (m: Moving | null): Record<string, string> => (m ? { move: m.id, ...(m.whole ? { whole: "1" } : {}) } : {});
+
+export function useAvailability(services: string[], master: string, from: string | null, days: number, moving: Moving | null = null) {
   const s = services.join(",");
   return useQuery({
-    queryKey: keys.availability(s, master, from ?? "", days),
-    queryFn: () => get<{ days: AvailabilityDayDto[] }>(`/availability?${qs({ services: s, master, from: from ?? "", days })}`).then((r) => r.days),
+    queryKey: keys.availability(s, master, from ?? "", days, moving?.id ?? ""),
+    queryFn: () => get<{ days: AvailabilityDayDto[] }>(`/availability?${qs({ services: s, master, from: from ?? "", days, ...movingQs(moving) })}`).then((r) => r.days),
     enabled: services.length > 0 && !!from,
   });
 }
 
-export function useDaySlots(services: string[], master: string, date: string | null) {
+export function useDaySlots(services: string[], master: string, date: string | null, moving: Moving | null = null) {
   const s = services.join(",");
   return useQuery({
-    queryKey: keys.slots(s, master, date ?? ""),
-    queryFn: () => get<DaySlotsDto>(`/slots?${qs({ services: s, master, date: date ?? "" })}`),
+    queryKey: keys.slots(s, master, date ?? "", moving?.id ?? ""),
+    queryFn: () => get<DaySlotsDto>(`/slots?${qs({ services: s, master, date: date ?? "", ...movingQs(moving) })}`),
     enabled: services.length > 0 && !!date,
   });
 }
@@ -82,12 +89,12 @@ export function usePlans(of: { services: string } | { visit: string }) {
 }
 
 /** «Найраніше», «Після обіду», «У вихідний» for the services and master. Null while loading. */
-export function useTips(services: string[], master: string, tz: string, today: string | null, horizon: number): Tip[] | null {
-  const avail = useAvailability(services, master, today, horizon);
+export function useTips(services: string[], master: string, tz: string, today: string | null, horizon: number, moving: Moving | null = null): Tip[] | null {
+  const avail = useAvailability(services, master, today, horizon, moving);
   const want = tipDays(avail.data ?? []);
-  const first = useDaySlots(services, master, want.first);
-  const second = useDaySlots(services, master, want.second);
-  const weekend = useDaySlots(services, master, want.weekend?.date ?? null);
+  const first = useDaySlots(services, master, want.first, moving);
+  const second = useDaySlots(services, master, want.second, moving);
+  const weekend = useDaySlots(services, master, want.weekend?.date ?? null, moving);
   if (avail.error) return [];
   if (!avail.data || [first, second, weekend].some((q) => q.isLoading)) return null;
   return pickTips(want, { first: first.data, second: second.data, weekend: weekend.data }, tz);

@@ -146,7 +146,8 @@ async function deliver(deps: NotifyDeps, event: NotifyEvent, actor: Actor): Prom
   const clientUser = client?.tgId != null && messages.some((m) => m.audience.to === "client") ? await getUser(db, client.tgId) : null;
   const send: SendDeps = { api: botApi(env), db, sleep: deps.sleep };
   const demo = tenant.mode === "demo";
-  const notActor = (tgId: number) => actor.as === "client" || tgId !== actor.tgId;
+  // In the demo one visitor is everybody: as the admin they still see what the masters receive.
+  const notActor = (tgId: number, to: "admins" | "master") => actor.as === "client" || tgId !== actor.tgId || (demo && to === "master" && actor.as === "admin");
 
   for (const m of messages) {
     const a = m.audience;
@@ -159,7 +160,7 @@ async function deliver(deps: NotifyDeps, event: NotifyEvent, actor: Actor): Prom
           ? [{ tgId: clientUser.tgId, lang: clientUser.lang }]
           : []
         : staff
-            .filter((s) => !s.botBlocked && notActor(s.tgId) && (a.to === "admins" ? s.role === "admin" : forMaster(s, a.masterId)))
+            .filter((s) => !s.botBlocked && notActor(s.tgId, a.to === "admins" ? "admins" : "master") && (a.to === "admins" ? s.role === "admin" : forMaster(s, a.masterId)))
             .map((s) => ({ tgId: s.tgId, lang: s.lang, masterId: s.masterId }));
     for (const r of recipients) {
       const built = await m.build(r.lang);

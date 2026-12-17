@@ -7,6 +7,9 @@ export function pickServices(salon: SalonDto, ids: readonly string[]): ServiceDt
   return ids.map((id) => salon.services.find((s) => s.id === id)).filter((s): s is ServiceDto => !!s);
 }
 
+/** A draft or a past visit may name services the salon has removed or hidden since: only those it still has, in the same order. */
+export const knownServices = (salon: { services: readonly { id: string }[] }, ids: readonly string[]): string[] => ids.filter((id) => salon.services.some((s) => s.id === id));
+
 export function totals(services: readonly ServiceDto[]): { minutes: number; priceMinor: number } {
   return services.reduce((a, s) => ({ minutes: a.minutes + s.durationMin, priceMinor: a.priceMinor + s.priceMinor }), { minutes: 0, priceMinor: 0 });
 }
@@ -67,7 +70,7 @@ export function minPriceByCategory(salon: SalonDto): Map<string, number> {
  */
 export function draftFromBooking(b: BookingDto, salon: SalonDto, mode: "rebook" | "reschedule"): { services: string[]; master: string } {
   const ids = b.items.map((i) => i.serviceId);
-  const services = mode === "reschedule" ? ids : ids.filter((id) => salon.services.some((s) => s.id === id));
+  const services = mode === "reschedule" ? ids : knownServices(salon, ids);
   const master = salon.masters.some((m) => m.id === b.masterId) ? b.masterId : "any";
   return { services, master };
 }

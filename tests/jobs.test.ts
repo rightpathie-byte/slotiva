@@ -475,7 +475,7 @@ describe("«Надіслати нагадування зараз» (F-D5)", () =
     const b = (await me("POST", "/api/bookings", bookingBody(salon, FRI))).body.booking;
     quiet();
     expect((await me("POST", `/api/admin/bookings/${b.id}/remind-now`)).status).toBe(200);
-    expect(to(ANNA.id)[0]!.text).toMatch(/^⏰ Завтра о 11:00/);
+    expect(to(ANNA.id)[0]!.text).toMatch(/^⏰ пт, 18 грудня о 11:00/); // not «завтра»: the visit is in two days
     expect(to(ANNA.id)[0]!.buttons).toHaveLength(3);
     expect(demo.t.sqlite.prepare("select status from scheduled_jobs where kind = 'reminder24'").get()).toEqual({ status: "pending" });
     await me("POST", `/api/bookings/${b.id}/cancel`);

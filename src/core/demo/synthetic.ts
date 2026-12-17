@@ -39,6 +39,8 @@ export interface SyntheticRequest {
 export const SYN_CLIENT_PREFIX = "syn_c_";
 
 const STEP = 15;
+/** A service this short is a quick job. */
+const QUICK_MIN = 15;
 /** A free half-day now and then: room for long services. The rest is fuller, so the average stays at ~60%. */
 const EMPTY_SPAN = 0.15;
 const LOAD_MIN = 0.62;
@@ -116,7 +118,8 @@ function fill(services: PlanMaster["services"], length: number, load: number, rn
   const out: PlanMaster["services"] = [];
   let left = Math.round(length * load);
   for (;;) {
-    const fits = services.filter((s) => s.durationMin <= left);
+    // A quick job closes a gap once, not over and over: otherwise it would head the salon's «Топ послуг».
+    const fits = services.filter((s) => s.durationMin <= left && (s.durationMin > QUICK_MIN || !out.includes(s)));
     if (fits.length === 0) return out;
     const s = pick(fits, rng);
     out.push(s);

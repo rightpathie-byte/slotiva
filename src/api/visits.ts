@@ -15,7 +15,7 @@ import type { Catalog, CatalogMaster, CatalogService } from "../data/types";
 import { bookingItemsFor, cancelVisit, createVisit, rescheduleVisit, visitBookings, type MoveTo, type NewBookingPart } from "../db/repos/bookings";
 import { paidMinorOf } from "../db/repos/payments";
 import type { Booking, Client } from "../db/schema";
-import { bookableDays, loadBusy, slotMasters, slotRequest, type Load } from "./availability";
+import { bookableDays, loadBusy, slotMasters, slotRequest, type Load, withoutBookings } from "./availability";
 import { bookingClient, checkLimits, ownBooking, PAYMENT_HOLD_MS, repeated, type OwnCtx } from "./bookings";
 import type { ApiCtx } from "./context";
 import { fail } from "./errors";
@@ -32,16 +32,6 @@ function dayOf(ctx: ApiCtx, catalog: Catalog, masters: readonly CatalogMaster[],
     masters: list,
   });
   return { day, masters: list };
-}
-
-function withoutOwn(load: Load, own: readonly Booking[]): Load {
-  if (own.length === 0) return load;
-  const busy = [...load.busy];
-  for (const o of own) {
-    const i = busy.findIndex((b) => b.masterId === o.masterId && b.startAt === o.startAt && b.endAt === o.endAt);
-    if (i >= 0) busy.splice(i, 1);
-  }
-  return { ...load, busy };
 }
 
 const uniq = <T>(list: readonly T[]): T[] => [...new Set(list)];
@@ -79,13 +69,13 @@ export async function visitPlans(ctx: ApiCtx, q: { services?: readonly string[];
   const masters = catalog.masters.filter((m) => ids.has(m.id));
   const { today, last } = bookableDays(ctx);
   const tz = ctx.tenant.timezone;
-  const load = withoutOwn(await loadBusy(ctx, { masters }, dayRangeUtc(today, tz).from, dayRangeUtc(last, tz).to), own);
+  const load = withoutBookings(await loadBusy(ctx, { masters }, dayRangeUtc(today, tz).from, dayRangeUtc(last, tz).to), own);
   const days: PlanDay[] = [];
   for (let date = today, offset = 0; diffDays(date, last) >= 0; date = addDays(date, 1), offset++) {
     days.push({ date, offset, weekend: weekday(date) >= 5, day: dayOf(ctx, catalog, masters, load, date).day });
   }
   const { slotStepMin, bufferMin } = ctx.settings;
-  return planVisits(units, days, { merge: own.length === 0, bufferMin, stepMin: slotStepMin }).map((p) => ({
+  return planVisits(units, days, { merge: own.length === 0, bufferMin, stepMin: slotStepMin, notAt: own.length > 0 ? Math.min(...own.map((b) => b.startAt)) : undefined }).map((p) => ({
     kind: p.kind,
     waitMin: p.waitMin,
     parts: p.parts.map((x) => ({
@@ -130,7 +120,7 @@ async function place(ctx: ApiCtx, catalog: Catalog, wanted: readonly Wanted[], o
   });
   const masters = catalog.masters.filter((m) => wanted.some((w) => w.masters.includes(m)));
   const dates = wanted.map((w) => localDate(w.startAt, tz)).sort();
-  const load = withoutOwn(await loadBusy(ctx, { masters }, dayRangeUtc(dates[0] as string, tz).from, dayRangeUtc(dates[dates.length - 1] as string, tz).to), own);
+  const load = withoutBookings(await loadBusy(ctx, { masters }, dayRangeUtc(dates[0] as string, tz).from, dayRangeUtc(dates[dates.length - 1] as string, tz).to), own);
   const days = new Map(uniq(dates).map((d) => [d, dayOf(ctx, catalog, masters, load, d)]));
 
   const out: Placed[] = [];

@@ -79,6 +79,8 @@ export const uk = {
   "msg.unanswered.title": "На жаль, салон не встиг підтвердити ваш запис",
   "msg.other-time": "Обрати інший час",
   "msg.r24.title": "⏰ Завтра о {time} чекаємо вас у {salon_short}",
+  "msg.r24.title.today": "⏰ Сьогодні о {time} чекаємо вас у {salon_short}",
+  "msg.r24.title.date": "⏰ {date} о {time} чекаємо вас у {salon_short}",
 
   // Reminders (F-C4) and their buttons
   "msg.r24.text": "Усе в силі?",

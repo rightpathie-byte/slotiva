@@ -139,7 +139,7 @@ export function Today() {
                     <button key={w.masterId} type="button" onClick={() => newBooking({ masterId: w.masterId, startAt: w.startAt })} className="pressable flex min-h-[60px] min-w-0 items-center gap-2 rounded-[18px] bg-fill px-3.5 py-2 text-left">
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="t-callout truncate font-bold">{nameOf(w.masterId)}</span>
-                        <span className="t-footnote tnum truncate">{w.startAt - now < 15 * MINUTE_MS ? t("adm.until", { time: time(w.endAt, tz, lang) }) : timeRange(w.startAt, w.endAt, tz, lang)}</span>
+                        <span className="t-footnote tnum">{w.startAt - now < 15 * MINUTE_MS ? t("adm.until", { time: time(w.endAt, tz, lang) }) : timeRange(w.startAt, w.endAt, tz, lang)}</span>
                       </span>
                       <Plus size={20} className="shrink-0 text-accent" aria-hidden="true" />
                     </button>

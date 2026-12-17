@@ -296,6 +296,8 @@
 | | UA | EN |
 |---|---|---|
 | заголовок | ⏰ Завтра о {time} чекаємо вас у {salon_short} | ⏰ See you tomorrow at {time} at {salon_short} |
+| ↳ демо, «Надіслати нагадування зараз», візит сьогодні | ⏰ Сьогодні о {time} чекаємо вас у {salon_short} | ⏰ See you today at {time} at {salon_short} |
+| ↳ демо, візит пізніше, ніж завтра | ⏰ {date} о {time} чекаємо вас у {salon_short} | ⏰ See you on {date} at {time} at {salon_short} |
 | цитата | {візит} з адресою | — |
 | низ | Усе в силі? | Still on? |
 | `[Підтверджую]` | ✅ Підтверджую | ✅ I'll be there |

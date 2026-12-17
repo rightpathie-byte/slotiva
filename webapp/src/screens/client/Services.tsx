@@ -14,7 +14,7 @@ import { ServiceRow } from "../../components/ServiceRow";
 import { Skeleton } from "../../components/Skeleton";
 import { Summary } from "../../components/Summary";
 import { toast } from "../../components/Toast";
-import { minPriceByCategory, pickServices, servicesShort, totals } from "../../lib/booking";
+import { knownServices, minPriceByCategory, pickServices, servicesShort, totals } from "../../lib/booking";
 import { getDraft, updateDraft, useDraft } from "../../lib/draft";
 import { duration, price } from "../../lib/format";
 import { back, forward } from "../../lib/nav";
@@ -47,6 +47,14 @@ export function Services() {
       requestAnimationFrame(() => cards.current.get(focus)?.scrollIntoView({ block: "nearest" }));
     }
   }, [salon.data, open]);
+
+  // Services removed since the draft was made would hold their places in the visit for ever: they are not on the screen.
+  useEffect(() => {
+    if (!salon.data) return;
+    const { services } = getDraft();
+    const known = knownServices(salon.data, services);
+    if (known.length < services.length) updateDraft({ services: known, startAt: null, parts: null, part: null });
+  }, [salon.data]);
 
   const goBack = () => back("/");
 

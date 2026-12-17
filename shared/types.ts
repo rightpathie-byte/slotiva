@@ -220,14 +220,18 @@ export const patchMeSchema = z.object({
   phone: z.string().trim().min(1).max(30).optional(),
 });
 
+/** The client moves this booking (`whole`: all of its visit): its own old time is free, its services are as booked. */
+const movingFields = { move: idString.optional(), whole: z.literal("1").optional() };
+
 export const availabilityQuerySchema = z.object({
   services: servicesCsv,
   master: masterChoice,
   from: dateString,
   days: z.coerce.number().int().min(1).max(31).default(14),
+  ...movingFields,
 });
 
-export const slotsQuerySchema = z.object({ services: servicesCsv, master: masterChoice, date: dateString });
+export const slotsQuerySchema = z.object({ services: servicesCsv, master: masterChoice, date: dateString, ...movingFields });
 
 export const nearestQuerySchema = z.object({ services: servicesCsv, master: masterChoice });
 

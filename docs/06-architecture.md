@@ -284,6 +284,7 @@ idx (status, created_at) — звірка.
 | `GET /api/slots?services=…&master=…&date=…` | Слоти дня, згруповані ранок/день/вечір | |
 | `GET /api/slots/nearest?services=…&master=…` | 2–3 найближчі слоти для «Найближчі вільні» | |
 | `POST /api/bookings` | `{services, master, startAt, name, payOnSite?, idempotencyKey}` | `201 {booking, payment?}` · `409 SLOT_TAKEN {alternatives}` · `422 LIMIT_ACTIVE / CLIENT_BLOCKED / PREPAY_REQUIRED` |
+| `…&move=<bookingId>` до `slots` і `availability` (`&whole=1` — увесь візит) | Час для перенесення: власний старий час вільний, послуги й тривалість — як у записі | `NOT_FOUND` |
 | `GET /api/plans?services=a,b` або `?visit=<bookingId>` | До трьох розкладів до кількох майстрів (`core/plan.ts`): для нових послуг або для перенесення візиту | `VALIDATION` |
 | `POST /api/visits` | `{parts: [{services, master, startAt}], name, payOnSite?, idempotencyKey}` — усі або жоден | `201 {bookings, payment?}` · помилки як у `POST /api/bookings` |
 | `POST /api/visits/:id/reschedule` | `{parts: [{bookingId, startAt, master?}]}` — весь візит одразу | `409 SLOT_TAKEN` · `422 DEADLINE_PASSED` |

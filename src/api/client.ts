@@ -18,7 +18,7 @@ import {
 } from "../../shared/types";
 import { toHex } from "../core/crypto";
 import { occupiesTime } from "../core/slots";
-import { addDays, dayRangeUtc, diffDays } from "../core/time";
+import { addDays, dayRangeUtc, diffDays, MINUTE_MS } from "../core/time";
 import { bookingItemsFor, clientBookings, visitBookings } from "../db/repos/bookings";
 import { normalizePhone } from "../core/phone";
 import { ensureClientForTg, findClientByTg, setClientName, setClientPhone } from "../db/repos/clients";
@@ -28,7 +28,7 @@ import { setUserLang, setUserPhone } from "../db/repos/users";
 import type { Booking } from "../db/schema";
 import { openInvoice, payOnsite, paymentState } from "../pay/invoice";
 import { payDeps, tell } from "../pay/reconcile";
-import { bookableDays, daySlots, loadBusy, nearestSlots, partOfDay, slotRequest, toSlotDto } from "./availability";
+import { bookableDays, daySlots, loadBusy, nearestSlots, partOfDay, slotRequest, toSlotDto, withoutBookings } from "./availability";
 import { cancelClientBooking, createClientBooking, ownBooking, rescheduleClientBooking, reviewClientBooking } from "./bookings";
 import type { ApiCtx, AppEnv } from "./context";
 import { bookingDto, icsUrl, meDto, salonDto } from "./dto";
@@ -127,10 +127,19 @@ clientRoutes.get("/salon", async (c) => {
   return new Response(body, { headers: { ...headers, "Content-Type": "application/json; charset=utf-8" } });
 });
 
+/** The services and masters asked about, and the client's bookings being moved: their old time is free, their length is as booked. */
+async function askedFor(ctx: ApiCtx, q: { services: string[]; master: string; move?: string; whole?: "1" }) {
+  const catalog = await ctx.source.catalog(ctx.tenant);
+  if (!q.move) return { req: slotRequest(catalog, q.services, q.master), moving: [] };
+  const { booking } = await ownBooking(ctx, q.move);
+  const moving = q.whole ? await visitBookings(ctx.db, ctx.tenant.id, booking) : [booking];
+  return { req: slotRequest(catalog, q.services, q.master, { allowHidden: true, durationMin: Math.round((booking.endAt - booking.startAt) / MINUTE_MS) }), moving };
+}
+
 clientRoutes.get("/availability", rateLimit("read"), async (c) => {
   const ctx = c.var.ctx;
   const q = readQuery(c, availabilityQuerySchema);
-  const req = slotRequest(await ctx.source.catalog(ctx.tenant), q.services, q.master);
+  const { req, moving } = await askedFor(ctx, q);
   const { today, last } = bookableDays(ctx);
   const tz = ctx.tenant.timezone;
   const lastAsked = addDays(q.from, q.days - 1);
@@ -138,7 +147,7 @@ clientRoutes.get("/availability", rateLimit("read"), async (c) => {
   // Busy time is loaded once, only for the part of the range clients can book.
   const loadFrom = diffDays(today, q.from) > 0 ? q.from : today;
   const loadTo = diffDays(lastAsked, last) > 0 ? lastAsked : last;
-  const load = diffDays(loadFrom, loadTo) >= 0 ? await loadBusy(ctx, req, dayRangeUtc(loadFrom, tz).from, dayRangeUtc(loadTo, tz).to) : null;
+  const load = diffDays(loadFrom, loadTo) >= 0 ? withoutBookings(await loadBusy(ctx, req, dayRangeUtc(loadFrom, tz).from, dayRangeUtc(loadTo, tz).to), moving) : null;
   for (let i = 0; i < q.days; i++) {
     const date = addDays(q.from, i);
     days.push({ date, free: load ? daySlots(ctx, req, load, date).slots.length : 0 });
@@ -157,9 +166,9 @@ clientRoutes.get("/slots/nearest", rateLimit("read"), async (c) => {
 clientRoutes.get("/slots", rateLimit("read"), async (c) => {
   const ctx = c.var.ctx;
   const q = readQuery(c, slotsQuerySchema);
-  const req = slotRequest(await ctx.source.catalog(ctx.tenant), q.services, q.master);
+  const { req, moving } = await askedFor(ctx, q);
   const day = dayRangeUtc(q.date, ctx.tenant.timezone);
-  const { slots } = daySlots(ctx, req, await loadBusy(ctx, req, day.from, day.to), q.date);
+  const { slots } = daySlots(ctx, req, withoutBookings(await loadBusy(ctx, req, day.from, day.to), moving), q.date);
   const out: DaySlotsDto = { date: q.date, morning: [], afternoon: [], evening: [] };
   for (const s of slots) out[partOfDay(s.startAt, ctx.tenant.timezone)].push(toSlotDto(s));
   return c.json(out);

@@ -25,7 +25,7 @@ import { paidMinorOf } from "../db/repos/payments";
 import { addReview } from "../db/repos/reviews";
 import type { Booking, Client } from "../db/schema";
 import type { Moment } from "../bot/notify";
-import { daySlots, loadBusy, nearestSlots, slotRequest, toSlotDto, type Load, type SlotRequest } from "./availability";
+import { daySlots, loadBusy, nearestSlots, slotRequest, toSlotDto, withoutBookings, type Load, type SlotRequest } from "./availability";
 import type { ApiCtx } from "./context";
 import { fail } from "./errors";
 
@@ -180,10 +180,7 @@ export async function rescheduleClientBooking(ctx: ApiCtx, bookingId: string, in
     { allowHidden: true, durationMin },
   );
 
-  const loaded = await loadDay(ctx, req, input.startAt);
-  // The booking's own time does not block its move (OV-04): drop it from the busy list once.
-  const selfIdx = loaded.busy.findIndex((b) => b.masterId === booking.masterId && b.startAt === booking.startAt && b.endAt === booking.endAt);
-  const load: Load = { ...loaded, busy: loaded.busy.filter((_, i) => i !== selfIdx) };
+  const load = withoutBookings(await loadDay(ctx, req, input.startAt), [booking]);
   const candidates = candidatesAt(ctx, req, load, input.startAt);
   if (candidates.length === 0) return slotTaken(ctx, req, input.startAt);
 
