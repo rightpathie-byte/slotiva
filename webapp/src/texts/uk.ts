@@ -391,6 +391,8 @@ export const uk = {
   "adm.new.phone": "Телефон",
   "adm.new.bad_phone": "Перевірте номер телефону.",
   "adm.new.cta": "Створити запис на {time}",
+  "adm.new.plans": "Готові варіанти",
+  "adm.new.elsewhere": "У цей час клієнт в іншого майстра.",
   "adm.new.need.client": "Оберіть або додайте клієнта",
   "adm.new.need.name": "Введіть ім'я клієнта",
   "adm.new.need.phone": "Введіть телефон клієнта",

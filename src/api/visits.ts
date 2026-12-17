@@ -143,8 +143,8 @@ async function place(ctx: ApiCtx, catalog: Catalog, wanted: readonly Wanted[], o
 }
 
 /** One rule for a whole day: free cancellation until N hours before the first master of that day. */
-function deadlines(ctx: ApiCtx, placed: readonly Placed[]): number[] {
-  const day = (p: Placed) => localDate(p.startAt, ctx.tenant.timezone);
+export function visitDeadlines(ctx: Pick<ApiCtx, "tenant" | "settings">, placed: readonly { startAt: number }[]): number[] {
+  const day = (p: { startAt: number }) => localDate(p.startAt, ctx.tenant.timezone);
   return placed.map((p) => cancelDeadlineAt(Math.min(...placed.filter((x) => day(x) === day(p)).map((x) => x.startAt)), ctx.settings.cancelDeadlineH));
 }
 
@@ -177,7 +177,7 @@ export async function createClientVisit(ctx: ApiCtx, input: CreateVisitInput): P
   for (let i = 0; i < TRIES; i++) {
     const placed = await place(ctx, catalog, wanted);
     if (!placed) break;
-    const until = deadlines(ctx, placed);
+    const until = visitDeadlines(ctx, placed);
     const parts = wanted.map((w, n): NewBookingPart => {
       const { masterId, startAt, endAt } = placed[n] as Placed;
       return {
@@ -252,7 +252,7 @@ export async function rescheduleClientVisit(ctx: ApiCtx, bookingId: string, inpu
   for (let i = 0; i < TRIES; i++) {
     const placed = await place(ctx, catalog, wanted, rows);
     if (!placed) break;
-    const until = deadlines(ctx, placed);
+    const until = visitDeadlines(ctx, placed);
     const moves = rows.map((booking, n) => {
       const to: MoveTo = { ...(placed[n] as Placed), cancelDeadlineAt: until[n] as number };
       return { booking, to, jobs: planBookingJobs({ startAt: to.startAt, endAt: to.endAt, now, reviewDelayH: settings.reviewDelayH, holdUntil: null }) };

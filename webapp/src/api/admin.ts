@@ -68,7 +68,7 @@ export function useMasterWeek(monday: string | null) {
 
 /** Everything a staff action may have changed, the client's own screens included (demo: the same person). */
 export function refreshAll(): Promise<unknown> {
-  for (const key of ["slots", "availability", "nearest"]) queryClient.removeQueries({ queryKey: [key] });
+  for (const key of ["slots", "availability", "nearest", "plans"]) queryClient.removeQueries({ queryKey: [key] });
   return Promise.all([["admin"], ["master"], ["bookings"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
@@ -126,6 +126,17 @@ export interface NewBookingBody {
 
 export function useAdminCreate() {
   return useMutation({ mutationFn: (body: NewBookingBody) => post<{ booking: AdminBookingDto }>("/admin/bookings", body), onSettled: refreshAll });
+}
+
+export interface NewVisitBody {
+  client: NewBookingBody["client"];
+  parts: { services: string[]; master: string; startAt: number }[];
+  idempotencyKey: string;
+}
+
+/** Several masters in one visit: all parts or none. */
+export function useAdminCreateVisit() {
+  return useMutation({ mutationFn: (body: NewVisitBody) => post<{ bookings: AdminBookingDto[] }>("/admin/visits", body), onSettled: refreshAll });
 }
 
 /** `silent`: the caller shows errors itself. */

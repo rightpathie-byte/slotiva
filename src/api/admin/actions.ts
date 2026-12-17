@@ -2,7 +2,7 @@
 // buttons (F-A9) call the same functions. Every change is conditional on the version the screen showed (OV-08):
 // someone else changed the booking meanwhile → VERSION_CONFLICT, nothing written.
 import type { z } from "zod";
-import { TIME_HOLDING_STATUSES, type adminCreateBookingSchema, type BookingStatus } from "../../../shared/types";
+import { TIME_HOLDING_STATUSES, type adminCreateBookingSchema, type adminCreateVisitSchema, type BookingStatus } from "../../../shared/types";
 import { normalizePhone } from "../../core/phone";
 import type { Moment } from "../../bot/notify";
 import { newId } from "../../core/ids";
@@ -17,13 +17,12 @@ import {
   bookingItemsFor,
   cancelBooking,
   cancelVisit,
-  createBooking,
+  createVisit,
   findBookingByIdempotencyKey,
   getBooking,
   markAttendance,
   rescheduleBooking,
   visitBookings,
-  type NewBookingItem,
 } from "../../db/repos/bookings";
 import { timeOffFor, type TimeOffRow } from "../../db/repos/catalog";
 import { createPhoneClient, findClientsByPhone, getClient } from "../../db/repos/clients";
@@ -33,6 +32,7 @@ import type { Booking, Client } from "../../db/schema";
 import { slotRequest } from "../availability";
 import type { ApiCtx } from "../context";
 import { fail } from "../errors";
+import { visitDeadlines } from "../visits";
 
 export type ActionCtx = Pick<ApiCtx, "db" | "tenant" | "settings" | "source" | "now">;
 
@@ -185,8 +185,8 @@ export function timeIssue(
  * Is [startAt, startAt + duration) free for the master (A-03): working time and the buffer from other bookings,
  * stored and synthetic. Throws OUT_OF_HOURS, or OVERLAP with the other booking's client and time (S-ADM-NEW).
  */
-async function checkAdminTime(ctx: ActionCtx, masterId: string, startAt: number, endAt: number, ignoreId?: string): Promise<void> {
-  const load = await loadAdminTime(ctx, [masterId], { from: startAt, to: endAt });
+async function checkAdminTime(ctx: ActionCtx, masterId: string, startAt: number, endAt: number, { ignoreId, catalog }: { ignoreId?: string; catalog?: Catalog } = {}): Promise<void> {
+  const load = await loadAdminTime(ctx, [masterId], { from: startAt, to: endAt }, catalog);
   const issue = timeIssue(ctx, load, masterId, startAt, endAt, ignoreId);
   if (issue?.code === "OUT_OF_HOURS") fail("OUT_OF_HOURS");
   if (issue?.code === "OVERLAP") fail("OVERLAP", { client: issue.other?.clientName ?? "", startAt: issue.other?.startAt ?? 0, endAt: issue.other?.endAt ?? 0 });
@@ -220,7 +220,7 @@ export async function salonReschedule(
     );
   }
   const endAt = input.startAt + durationMin * MINUTE_MS;
-  await checkAdminTime(ctx, masterId, input.startAt, endAt, b.id);
+  await checkAdminTime(ctx, masterId, input.startAt, endAt, { ignoreId: b.id });
   const jobs = planBookingJobs({ startAt: input.startAt, endAt, now: ctx.now, reviewDelayH: ctx.settings.reviewDelayH, holdUntil: null });
   const ok = await rescheduleBooking(
     ctx.db,
@@ -286,49 +286,62 @@ async function clientFor(ctx: ActionCtx, input: AdminCreateInput["client"]): Pro
   return known[0] ?? createPhoneClient(ctx.db, ctx.tenant.id, { name: input.name, phone, now: ctx.now });
 }
 
+export type AdminVisitInput = z.infer<typeof adminCreateVisitSchema>;
+
 /**
- * A-03: the admin books for a client. Client limits and blocks do not apply (F-A3), payment on site, confirmed
- * at once. The same conditional insert as for clients guards against double booking.
+ * A-03: the admin books for a client, with one master or several at once (decision 124). Client limits and blocks do
+ * not apply (F-A3), payment on site, confirmed at once. The same conditional insert as for clients guards against
+ * double booking: all parts or none.
  */
-export async function createAdminBooking(ctx: ActionCtx, input: AdminCreateInput): Promise<{ booking: Booking; created: boolean }> {
+export async function createAdminVisit(ctx: ActionCtx, input: AdminVisitInput): Promise<{ bookings: Booking[]; created: boolean }> {
   const { db, tenant, settings, now } = ctx;
   // E7: a repeated request finds its own booking first, otherwise it would "overlap" with itself.
   const previous = await findBookingByIdempotencyKey(db, tenant.id, input.idempotencyKey);
-  if (previous) return { booking: previous, created: false };
-  if (input.startAt < now - PAST_GRACE_MS) fail("VALIDATION", { fields: ["startAt"] });
+  if (previous) return { bookings: await visitBookings(db, tenant.id, previous), created: false };
   const catalog = await ctx.source.catalog(tenant);
-  const req = slotRequest(catalog, input.services, input.master, { allowHidden: true });
-  const endAt = input.startAt + req.durationMin * MINUTE_MS;
-  await checkAdminTime(ctx, input.master, input.startAt, endAt);
+  const parts = input.parts
+    .map((p) => {
+      const req = slotRequest(catalog, p.services, p.master, { allowHidden: true });
+      return { services: req.services, master: p.master, startAt: p.startAt, endAt: p.startAt + req.durationMin * MINUTE_MS };
+    })
+    .sort((a, b) => a.startAt - b.startAt);
+  if (parts.some((p) => p.startAt < now - PAST_GRACE_MS)) fail("VALIDATION", { fields: ["startAt"] });
+  // The client cannot be with two masters at once.
+  if (parts.some((p, i) => p.startAt < (parts[i - 1]?.endAt ?? 0))) fail("VALIDATION", { fields: ["parts"] });
+  for (const p of parts) await checkAdminTime(ctx, p.master, p.startAt, p.endAt, { catalog });
   const client = await clientFor(ctx, input.client); // after the time check: a refused booking leaves no new client
 
-  const items: NewBookingItem[] = req.services.map((s) => ({ serviceId: s.id, nameUk: s.nameUk, nameEn: s.nameEn, priceMinor: s.priceMinor, durationMin: s.durationMin }));
-  const { totalMinor } = totals(items);
-  const jobs = planBookingJobs({ startAt: input.startAt, endAt, now, reviewDelayH: settings.reviewDelayH, holdUntil: null });
-  const res = await createBooking(
+  const until = visitDeadlines(ctx, parts);
+  const res = await createVisit(
     db,
     tenant.id,
-    {
-      id: newId(),
-      locationId: catalog.location.id,
-      clientId: client.id,
-      masterId: input.master,
-      startAt: input.startAt,
-      endAt,
-      status: "confirmed",
-      source: client.tgId !== null ? "telegram" : "phone",
-      totalMinor,
-      prepayMinor: 0,
-      paymentMode: "onsite",
-      cancelDeadlineAt: cancelDeadlineAt(input.startAt, settings.cancelDeadlineH),
-      holdUntil: null,
-      idempotencyKey: input.idempotencyKey,
-    },
-    items,
-    jobs,
+    parts.map((p, n) => ({
+      booking: {
+        id: newId(),
+        locationId: catalog.location.id,
+        clientId: client.id,
+        masterId: p.master,
+        startAt: p.startAt,
+        endAt: p.endAt,
+        status: "confirmed",
+        source: client.tgId !== null ? "telegram" : "phone",
+        totalMinor: totals(p.services).totalMinor,
+        prepayMinor: 0,
+        paymentMode: "onsite",
+        cancelDeadlineAt: until[n] as number,
+        holdUntil: null,
+        idempotencyKey: n === 0 ? input.idempotencyKey : `${input.idempotencyKey}:${n + 1}`,
+      },
+      items: p.services.map((s) => ({ serviceId: s.id, nameUk: s.nameUk, nameEn: s.nameEn, priceMinor: s.priceMinor, durationMin: s.durationMin })),
+      jobs: planBookingJobs({ startAt: p.startAt, endAt: p.endAt, now, reviewDelayH: settings.reviewDelayH, holdUntil: null }),
+    })),
     { now, bufferMin: settings.bufferMin },
   );
-  if (res.result === "created") return { booking: res.booking, created: true };
-  if (res.result === "duplicate") return { booking: res.booking, created: false };
-  fail("OVERLAP", { client: "", startAt: 0, endAt: 0 });
+  if (res.result === "slot_taken") fail("OVERLAP", { client: "", startAt: 0, endAt: 0 });
+  return { bookings: res.bookings, created: res.result === "created" };
+}
+
+export async function createAdminBooking(ctx: ActionCtx, { services, master, startAt, ...input }: AdminCreateInput): Promise<{ booking: Booking; created: boolean }> {
+  const { bookings, created } = await createAdminVisit(ctx, { ...input, parts: [{ services, master, startAt }] });
+  return { booking: bookings[0] as Booking, created };
 }

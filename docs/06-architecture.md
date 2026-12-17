@@ -307,6 +307,7 @@ idx (status, created_at) — звірка.
 | `GET /api/admin/schedule?from&to&masters` | Записи, перерви, закритий час, вільні вікна за період |
 | `GET /api/admin/bookings/:id` | Картка з історією клієнта |
 | `POST /api/admin/bookings` | Ручний запис (`source=phone` або існуючий клієнт) |
+| `POST /api/admin/visits` | `{client, parts: [{services, master, startAt}], idempotencyKey}` — ручний запис до кількох майстрів, усі частини або жодна |
 | `POST /api/admin/bookings/:id/{arrived\|no-show\|cancel\|reschedule\|approve\|decline}` | Дії; тіло містить `version` |
 | `POST /api/admin/bookings/:id/remind-now` | Лише demo: надіслати нагадування негайно |
 | `GET/POST/PATCH/DELETE /api/admin/{categories\|services\|masters}` | Каталог (DELETE = soft-delete; з майбутніми записами → `409 HAS_BOOKINGS {n}`) |

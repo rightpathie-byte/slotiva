@@ -381,6 +381,8 @@ export const en: Record<TextKey, string> = {
   "adm.new.phone": "Phone",
   "adm.new.bad_phone": "Check the phone number.",
   "adm.new.cta": "Create booking for {time}",
+  "adm.new.plans": "Ready options",
+  "adm.new.elsewhere": "The client is with another pro at this time.",
   "adm.new.need.client": "Choose or add a client",
   "adm.new.need.name": "Enter the client's name",
   "adm.new.need.phone": "Enter the client's phone",

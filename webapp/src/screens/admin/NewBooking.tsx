@@ -4,7 +4,7 @@ import { Search, UserPlus, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AdminClientDto } from "../../../../shared/types";
 import { MAX_SERVICES_PER_VISIT } from "../../../../shared/types";
-import { staffErrorToast, useAdminCreate, useAdminWeek, useClientSearch } from "../../api/admin";
+import { staffErrorToast, useAdminCreate, useAdminCreateVisit, useAdminWeek, useClientSearch } from "../../api/admin";
 import { useSalon } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
@@ -22,12 +22,14 @@ import { SearchField, TextField } from "../../components/TextField";
 import { toast } from "../../components/Toast";
 import { dateShort, duration, price, time, timeRange, todayIn } from "../../lib/format";
 import { back } from "../../lib/nav";
-import { isPhone, missingStep, type BookingStep } from "../../lib/newBooking";
+import { isPhone, missingStep, type BookingStep, type VisitPart } from "../../lib/newBooking";
 import { timeIssue, weekStart } from "../../lib/schedule";
 import { haptic } from "../../lib/telegram";
 import { useDebounced } from "../../lib/useDebounced";
+import { needsSplit, visitWhen } from "../../lib/visit";
 import { useT } from "../../texts";
 import { TimePicker } from "./TimePicker";
+import { VisitTimes } from "./VisitTimes";
 
 interface Preset {
   /** Where «Назад» and a created booking lead: «Сьогодні» by default. */
@@ -54,6 +56,7 @@ export function NewBooking() {
   const lang = t.lang;
   const salon = useSalon();
   const create = useAdminCreate();
+  const createVisit = useAdminCreateVisit();
   const tz = salon.data?.timezone ?? "Europe/Kyiv";
 
   const [client, setClient] = useState<AdminClientDto | null>(null);
@@ -68,6 +71,9 @@ export function NewBooking() {
   const [masterId, setMasterId] = useState<string | null>(preset.masterId ?? null);
   const [date, setDate] = useState(() => (preset.date && preset.date > todayIn(tz) ? preset.date : todayIn(tz)));
   const [startAt, setStartAt] = useState<number | null>(preset.startAt ?? null);
+
+  // No one master does all the services: a part for each (decision 124).
+  const [parts, setParts] = useState<VisitPart[] | null>(null);
 
   const search = useDebounced(q.trim());
   const results = useClientSearch(search, !client && !adding);
@@ -84,6 +90,8 @@ export function NewBooking() {
   // Only one pro does all of it: nothing to choose.
   const master = able.find((m) => m.id === masterId) ?? (services.length > 0 && able.length === 1 ? (able[0] ?? null) : null);
 
+  const split = !!s && able.length === 0 && needsSplit(s, services);
+
   const issue = week.data && master && startAt !== null && durationMin > 0 ? timeIssue(week.data, { masterId: master.id, date, tz, durationMin }, startAt) : null;
   const issueText = !issue || !master
     ? null
@@ -93,7 +101,8 @@ export function NewBooking() {
 
   const phoneOk = isPhone(phone);
   const who = client ? { id: client.id } : adding && name.trim() && phoneOk ? { name: name.trim(), phone: phone.trim() } : null;
-  const missing = missingStep({ hasClient: client !== null, adding, name, phone, services: chosen.length, hasMaster: master !== null, timeOk: startAt !== null && !issue });
+  const missing = missingStep({ hasClient: client !== null, adding, name, phone, services: chosen.length, hasMaster: split || master !== null, timeOk: split ? parts !== null : startAt !== null && !issue });
+  const begins = split ? (parts?.[0]?.startAt ?? null) : startAt;
   const showStep = (step: BookingStep) => {
     const id = step === "name" || step === "phone" ? "client" : step;
     haptic.warning();
@@ -102,25 +111,29 @@ export function NewBooking() {
   };
 
   // One key per set of choices: a repeated tap is the same booking, changed choices are a new one (E7).
-  const choices = JSON.stringify([who, services, masterId, startAt]);
+  const choices = JSON.stringify([who, services, split ? parts : [masterId, startAt]]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const idempotencyKey = useMemo(() => crypto.randomUUID(), [choices]);
 
   const submit = () => {
-    if (!who || !master || startAt === null || missing) return;
-    create.mutate(
-      { client: who, services, master: master.id, startAt, idempotencyKey },
-      {
-        onSuccess: () => {
-          toast("success", t("t.adm.created"));
-          back(home);
-        },
-        onError: (err) => staffErrorToast(err, { tz, master: master.name }),
-      },
-    );
+    if (!who || missing) return;
+    const onSuccess = () => {
+      toast("success", t("t.adm.created"));
+      back(home);
+    };
+    if (split) {
+      if (!parts) return;
+      return createVisit.mutate(
+        { client: who, parts: parts.map((p) => ({ services: p.services, master: p.master, startAt: p.startAt })), idempotencyKey },
+        { onSuccess, onError: (err) => staffErrorToast(err, { tz }) },
+      );
+    }
+    if (!master || startAt === null) return;
+    create.mutate({ client: who, services, master: master.id, startAt, idempotencyKey }, { onSuccess, onError: (err) => staffErrorToast(err, { tz, master: master.name }) });
   };
 
   const toggle = (id: string) => {
+    setParts(null);
     if (services.includes(id)) {
       setOpen("services");
       return setServices(services.filter((x) => x !== id));
@@ -246,7 +259,13 @@ export function NewBooking() {
               )}
             </section>
 
-            {chosen.length > 0 && (
+            {split && (
+              <section id="new-time" className={BLOCK}>
+                <VisitTimes key={services.join()} salon={s} masters={masters} services={services} date={date} preset={{ masterId, startAt }} week={week.data} onChange={setParts} />
+              </section>
+            )}
+
+            {chosen.length > 0 && !split && (
               <section id="new-master" className={BLOCK}>
                 {master && open !== "master" ? (
                   <Card className="p-4">
@@ -310,14 +329,14 @@ export function NewBooking() {
       </div>
       <MainButton
         inPage
-        text={missing || startAt === null ? t(`adm.new.need.${missing ?? "time"}`) : t("adm.new.cta", { time: time(startAt, tz, lang) })}
+        text={missing || begins === null ? t(`adm.new.need.${missing ?? "time"}`) : t("adm.new.cta", { time: time(begins, tz, lang) })}
         disabled={!s || !week.data}
-        progress={create.isPending}
+        progress={create.isPending || createVisit.isPending}
         onClick={() => (missing ? showStep(missing) : submit())}
         summary={
           chosen.length > 0 ? (
             <span className="t-callout flex justify-between gap-3 px-2">
-              <span className="truncate text-text-muted">{[startAt !== null ? dateShort(startAt, tz, lang) : null, duration(durationMin, lang)].filter(Boolean).join(" · ")}</span>
+              <span className="truncate text-text-muted">{split && parts ? visitWhen(parts, tz, lang) : [begins !== null ? dateShort(begins, tz, lang) : null, duration(durationMin, lang)].filter(Boolean).join(" · ")}</span>
               <span className="tnum shrink-0 font-semibold">{price(total, lang)}</span>
             </span>
           ) : undefined

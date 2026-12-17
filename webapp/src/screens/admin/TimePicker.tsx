@@ -20,19 +20,24 @@ interface Props {
   tz: string;
   durationMin: number;
   ignoreId?: string;
+  /** The client's time with other masters in the same visit. */
+  taken?: readonly { startAt: number; endAt: number }[];
   date: string;
   onDate: (date: string) => void;
   value: number | null;
   onPick: (startAt: number) => void;
 }
 
-export function TimePicker({ master, tz, durationMin, ignoreId, date, onDate, value, onPick }: Props) {
+export function TimePicker({ master, tz, durationMin, ignoreId, taken = [], date, onDate, value, onPick }: Props) {
   const t = useT();
   const now = useNow();
   const today = todayIn(tz, now);
   const [start, setStart] = useState(() => (diffDays(today, date) < 7 ? today : date));
   const week = useAdminWeek(weekStart(date));
   const options = week.data ? timeOptions(week.data, { masterId: master.id, date, tz, durationMin, ignoreId }, now) : null;
+
+  const withOther = (startAt: number) => taken.some((x) => startAt < x.endAt && startAt + durationMin * 60_000 > x.startAt);
+  const full = !!options?.every((o) => o.busy !== null || withOther(o.startAt));
 
   const shift = (n: -7 | 7) => setStart((d) => (diffDays(today, addDays(d, n)) < 0 ? today : addDays(d, n)));
   const [choosing, setChoosing] = useState(false);
@@ -62,23 +67,25 @@ export function TimePicker({ master, tz, durationMin, ignoreId, date, onDate, va
         <ScreenError error={week.error} onRetry={() => week.refetch()} />
       ) : !options ? (
         <SlotsSkeleton />
-      ) : options.length === 0 ? (
-        <p className="t-callout py-4 text-center text-text-muted">{t("adm.new.day_off")}</p>
       ) : (
-        <div className="grid grid-cols-4 gap-2">
+        <>
+        {full && <p className="t-callout py-1 text-center text-text-muted">{t("adm.new.day_off")}</p>}
+        <div className="grid grid-cols-4 gap-2 max-[359px]:grid-cols-3">
           {options.map((o) => {
             const on = o.startAt === value;
+            const elsewhere = withOther(o.startAt);
+            const off = elsewhere || o.busy !== null;
             return (
               <button
                 key={o.startAt}
                 type="button"
                 aria-pressed={on}
-                aria-disabled={o.busy !== null}
+                aria-disabled={off}
                 onClick={() =>
-                  o.busy ? toast("info", t("e.overlap", { client: o.busy.clientName, time_range: timeRange(o.busy.startAt, o.busy.endAt, tz, t.lang) })) : onPick(o.startAt)
+                  elsewhere ? toast("info", t("adm.new.elsewhere")) : o.busy ? toast("info", t("e.overlap", { client: o.busy.clientName, time_range: timeRange(o.busy.startAt, o.busy.endAt, tz, t.lang) })) : onPick(o.startAt)
                 }
                 className={`pressable tnum h-[46px] rounded-[15px] t-callout font-semibold ${
-                  on ? "bg-accent text-on-accent" : o.busy ? "text-text-muted line-through" : "bg-fill text-text"
+                  on ? "bg-accent text-on-accent" : off ? "text-text-muted line-through" : "bg-fill text-text"
                 }`}
               >
                 {time(o.startAt, tz, t.lang)}
@@ -86,6 +93,7 @@ export function TimePicker({ master, tz, durationMin, ignoreId, date, onDate, va
             );
           })}
         </div>
+        </>
       )}
     </div>
   );

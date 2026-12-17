@@ -278,6 +278,55 @@ describe("moving and cancelling", () => {
   });
 });
 
+describe("AD-24: the admin books a visit to several masters", () => {
+  const own = () => [
+    { services: [svc("manicure-classic")], master: M("oksana"), startAt: kyiv(WED, "11:00") },
+    { services: [svc("brow-shape")], master: M("viktoriia"), startAt: kyiv(WED, "12:00") },
+    { services: [svc("haircut-women")], master: M("alina"), startAt: kyiv(WED, "13:00") },
+  ];
+  const make = (over: Record<string, unknown> = {}) =>
+    admin("POST", "/api/admin/visits", { client: { name: "Марта", phone: "+380671234567" }, parts: own(), idempotencyKey: idemKey(), ...over });
+
+  it("one visit, confirmed at once; each master gets their part; the same key again makes nothing new", async () => {
+    const idempotencyKey = idemKey();
+    const r = await make({ idempotencyKey });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.bookings.map((b: { status: string; source: string }) => [b.status, b.source])).toEqual(Array(3).fill(["confirmed", "phone"]));
+    const list = rows();
+    expect(new Set(list.map((b) => b.group_id)).size).toBe(1);
+    expect(list[0]!.group_id).toBeTruthy();
+    expect(new Set(list.map((b) => b.cancel_deadline_at)).size).toBe(1);
+    expect(texts(OKSANA_TG.id)).toHaveLength(1);
+    expect((await make({ idempotencyKey })).status).toBe(200);
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("a client from Telegram gets one message about the whole visit", async () => {
+    await visit();
+    const clientId = rows()[0]!.client_id;
+    quiet();
+    const r = await make({ client: { id: clientId }, parts: own().map((p) => ({ ...p, startAt: p.startAt + 24 * H })) });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(texts(ANNA.id)).toHaveLength(1);
+    expect(texts(ANNA.id)[0]).toContain("Аліна");
+  });
+
+  it("one part is taken or out of hours → nothing is booked and no client is left", async () => {
+    expect((await api.as(IRA)("POST", "/api/bookings", bookingBody(tid, kyiv(WED, "13:00"), { services: [svc("haircut-women")], master: M("alina") }))).status).toBe(201);
+    expect((await make()).body.error.code).toBe("OVERLAP");
+    expect((await make({ parts: own().map((p, i) => (i === 2 ? { ...p, startAt: kyiv(WED, "05:00") } : p)) })).body.error.code).toBe("OUT_OF_HOURS");
+    expect(rows()).toHaveLength(1);
+    expect((await admin("GET", "/api/admin/clients?q=Марта")).body.clients).toEqual([]);
+  });
+
+  it("the client in two places at once, a master without the service, a client's request → refused", async () => {
+    expect((await make({ parts: own().map((p) => ({ ...p, startAt: kyiv(WED, "11:00") })) })).status).toBe(422);
+    expect((await make({ parts: own().map((p) => ({ ...p, master: M("oksana") })) })).status).toBe(422);
+    expect((await anna("POST", "/api/admin/visits", { client: { name: "Марта", phone: "+380671234567" }, parts: own(), idempotencyKey: idemKey() })).status).toBe(403);
+    expect(rows()).toHaveLength(0);
+  });
+});
+
 describe("salon side", () => {
   it("MV-25: the card shows the rest of the visit; cancel one part or all", async () => {
     const list = await visit();

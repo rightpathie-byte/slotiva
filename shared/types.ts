@@ -253,6 +253,12 @@ export const plansQuerySchema = z
 
 const partServices = z.array(idString).min(1).max(MAX_SERVICES_PER_VISIT);
 
+/** The parts of one visit: up to three services in all, none of them twice. */
+const oneVisit = ({ parts }: { parts: readonly { services: readonly string[] }[] }) => {
+  const all = parts.flatMap((p) => p.services);
+  return all.length <= MAX_SERVICES_PER_VISIT && new Set(all).size === all.length;
+};
+
 /** One client, one visit, several masters: all parts are booked or none. */
 export const createVisitSchema = z
   .object({
@@ -261,13 +267,7 @@ export const createVisitSchema = z
     payOnSite: z.boolean().optional(),
     idempotencyKey: createBookingSchema.shape.idempotencyKey,
   })
-  .refine(
-    ({ parts }) => {
-      const all = parts.flatMap((p) => p.services);
-      return all.length <= MAX_SERVICES_PER_VISIT && new Set(all).size === all.length;
-    },
-    { path: ["parts"] },
-  );
+  .refine(oneVisit, { path: ["parts"] });
 
 export const rescheduleVisitSchema = z.object({
   parts: z.array(z.object({ bookingId: idString, startAt: z.number().int().positive(), master: masterChoice.optional() })).min(1).max(MAX_SERVICES_PER_VISIT),
@@ -408,16 +408,27 @@ export const adminCancelSchema = z.object({ version: versionField, scope: z.enum
 
 export const adminRescheduleSchema = z.object({ version: versionField, startAt: momentField, master: idString.optional() });
 
+const adminClient = z.union([
+  z.object({ id: idString }),
+  z.object({ name: z.string().trim().min(1).max(60), phone: z.string().trim().min(5).max(24) }),
+]);
+
 export const adminCreateBookingSchema = z.object({
-  client: z.union([
-    z.object({ id: idString }),
-    z.object({ name: z.string().trim().min(1).max(60), phone: z.string().trim().min(5).max(24) }),
-  ]),
+  client: adminClient,
   services: z.array(idString).min(1).max(MAX_SERVICES_PER_VISIT).refine((a) => new Set(a).size === a.length),
   master: idString,
   startAt: momentField,
   idempotencyKey: z.string().min(8).max(64),
 });
+
+/** The admin books one visit to several masters: all parts or none. */
+export const adminCreateVisitSchema = z
+  .object({
+    client: adminClient,
+    parts: z.array(z.object({ services: partServices, master: idString, startAt: momentField })).min(2).max(MAX_SERVICES_PER_VISIT),
+    idempotencyKey: z.string().min(8).max(64),
+  })
+  .refine(oneVisit, { path: ["parts"] });
 
 export const timeOffSchema = z
   .object({

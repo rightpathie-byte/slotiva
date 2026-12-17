@@ -4,6 +4,7 @@ import { Hono, type Context } from "hono";
 import {
   adminCancelSchema,
   adminCreateBookingSchema,
+  adminCreateVisitSchema,
   adminRescheduleSchema,
   adminScheduleQuerySchema,
   clientSearchSchema,
@@ -38,7 +39,7 @@ import type { ApiCtx, AppEnv } from "../context";
 import { fail } from "../errors";
 import { catalogRoutes } from "./catalog";
 import { applyUnavailable, previewUnavailable } from "./unavailable";
-import { approve, createAdminBooking, markVisit, salonCancel, salonReschedule, syntheticBooking } from "./actions";
+import { approve, createAdminBooking, createAdminVisit, markVisit, salonCancel, salonReschedule, syntheticBooking } from "./actions";
 import { settingsRoutes } from "./settings";
 import { sheetsRoutes } from "./sheets";
 import { statsRoutes } from "./stats";
@@ -247,6 +248,17 @@ adminRoutes.post("/bookings", async (c) => {
   if (created) await syncSheetLater(c, booking.id);
   if (created) await notifyLater(c, { kind: "created", booking }, "admin");
   return c.json({ booking: await freshDto(c, booking.id) }, created ? 201 : 200);
+});
+
+/** Several masters in one visit (decision 124). One message and one `group_id`, as when the client books. */
+adminRoutes.post("/visits", async (c) => {
+  const { bookings, created } = await createAdminVisit(c.var.ctx, await readJson(c, adminCreateVisitSchema));
+  const first = bookings[0];
+  if (created && first) {
+    await syncSheetLater(c, ...bookings.map((b) => b.id));
+    await notifyLater(c, { kind: "created", booking: first }, "admin");
+  }
+  return c.json({ bookings: await Promise.all(bookings.map((b) => freshDto(c, b.id))) }, created ? 201 : 200);
 });
 
 // ── Закрити час ─────────────────────────────────────────────────────────────
