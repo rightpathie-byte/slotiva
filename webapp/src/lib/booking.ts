@@ -75,6 +75,9 @@ export function draftFromBooking(b: BookingDto, salon: SalonDto, mode: "rebook" 
   return { services, master };
 }
 
+/** Demo: a past visit that was made up for the visitor (its id comes from core/demo/synthetic.ts). */
+export const isMadeUp = (b: Pick<BookingDto, "id">): boolean => b.id.startsWith("syn_");
+
 /** Upcoming booking the client may still move or cancel for free (RU-05: not after the deadline). */
 export function beforeDeadline(b: Pick<BookingDto, "cancelDeadlineAt">, now = Date.now()): boolean {
   return now < b.cancelDeadlineAt;

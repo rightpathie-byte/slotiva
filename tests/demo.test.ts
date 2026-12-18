@@ -15,6 +15,7 @@ import { getPreset, presetCatalog } from "../src/presets";
 import { runScheduled } from "../src/scheduler";
 import { SUBREQUEST_BUDGET } from "../src/scheduler/budget";
 import { IDLE_MS, SANDBOXES_PER_RUN } from "../src/scheduler/jobs/demoCleanup";
+import { isMadeUp } from "../webapp/src/lib/booking";
 import { latestOnly } from "../webapp/src/lib/latestOnly";
 import { roleOf } from "../webapp/src/lib/role";
 import { bookingBody, call, createTestApi, H, idemKey, MIN, NOW, OKSANA, SVC, type Caller, type TestApi } from "./helpers/api";
@@ -237,7 +238,47 @@ describe("A living salon from the first minute (D-01, D-02)", () => {
     expect((await guest("GET", "/api/admin/clients?q=")).body.clients[0].synthetic).toBeUndefined();
   });
 
-  it("a made-up visit holds its time: the client can't take it", async () => {
+  it.each(PRESETS)("DM-11: %s — the visitor already has three past visits, rated, newest first; nothing is written", async (preset) => {
+    const { t, tenant } = await demoTenant(preset);
+    const ids = new Set(presetCatalog(preset, "ten1").services.map((s) => s.id));
+    for (let d = 0; d < 14; d++) {
+      const now = NOW + d * DAY;
+      const list = await new DemoSource(t.db, now).visitorHistory(tenant);
+      expect(list).toHaveLength(3);
+      expect(new Set(list.map((b) => b.services[0]!.id)).size).toBe(3);
+      expect(list.map((b) => b.startAt)).toEqual(list.map((b) => b.startAt).sort((a, b) => b - a));
+      for (const b of list) {
+        expect(b.status).toBe("completed");
+        expect(b.endAt).toBeLessThan(now - 2 * DAY);
+        expect(ids).toContain(b.services[0]!.id);
+      }
+    }
+    expect(t.written.total).toBe(0);
+    expect(await new ProductionSource(t.db).visitorHistory(tenant)).toEqual([]);
+  });
+
+  it("DM-11: «Минулі» of a new visitor is not empty, «Майбутні» is; own visits join the list", async () => {
+    const tid = await open();
+    const past = (await guest("GET", "/api/bookings/my?tab=past")).body.bookings;
+    expect(past).toHaveLength(3);
+    for (const b of past) {
+      expect(b).toMatchObject({ status: "completed", reviewed: true, prepayMinor: 0, icsUrl: null, groupId: null });
+      expect(b.masterName).toBeTruthy();
+      expect(b.items[0].name.en).toBeTruthy();
+      expect((await guest("POST", `/api/bookings/${b.id}/cancel`)).status).toBe(404);
+    }
+    expect(past.every(isMadeUp)).toBe(true);
+    expect((await guest("GET", "/api/bookings/my?tab=upcoming")).body.bookings).toEqual([]);
+    expect(count("bookings")).toBe(0);
+    const { booking } = await book(tid);
+    await guest("POST", `/api/bookings/${booking.id}/cancel`);
+    const both = (await guest("GET", "/api/bookings/my?tab=past")).body.bookings;
+    expect(both).toHaveLength(4);
+    expect(both[0].id).toBe(booking.id);
+    expect(isMadeUp(both[0])).toBe(false);
+  });
+
+  it("SL-14: a made-up visit holds its time: the client can't take it", async () => {
     const tid = await open();
     const busy = (await week()).find((b) => b.startAt > NOW + 2 * H)!;
     const r = await guest("POST", "/api/bookings", bookingBody(tid, busy.startAt, { services: [busy.items[0]!.serviceId], master: busy.masterId }));

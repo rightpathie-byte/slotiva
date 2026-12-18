@@ -31,7 +31,7 @@ import { payDeps, tell } from "../pay/reconcile";
 import { bookableDays, daySlots, loadBusy, nearestSlots, partOfDay, slotRequest, toSlotDto, withoutBookings } from "./availability";
 import { cancelClientBooking, createClientBooking, ownBooking, rescheduleClientBooking, reviewClientBooking } from "./bookings";
 import type { ApiCtx, AppEnv } from "./context";
-import { bookingDto, icsUrl, meDto, salonDto } from "./dto";
+import { bookingDto, historyDto, icsUrl, meDto, salonDto } from "./dto";
 import { inBackground, notifyLater, settlePaymentLater, syncSheetLater } from "./background";
 import { fail, validationDetails } from "./errors";
 import { rateLimit } from "./rateLimit";
@@ -272,7 +272,11 @@ clientRoutes.get("/bookings/my", async (c) => {
   const q = readQuery(c, myBookingsQuerySchema);
   const client = await findClientByTg(ctx.db, ctx.tenant.id, ctx.user.tgId);
   const rows = client ? await clientBookings(ctx.db, ctx.tenant.id, client.id, q.tab, ctx.now) : [];
-  return c.json({ bookings: await bookingDtos(c, ctx, rows) });
+  const own = await bookingDtos(c, ctx, rows);
+  const history = q.tab === "past" ? await ctx.source.visitorHistory(ctx.tenant) : [];
+  if (history.length === 0) return c.json({ bookings: own });
+  const catalog = await ctx.source.catalog(ctx.tenant);
+  return c.json({ bookings: [...own, ...history.map((b) => historyDto(b, catalog))].sort((a, b) => b.startAt - a.startAt) });
 });
 
 clientRoutes.post("/bookings/:id/reschedule", rateLimit("write"), async (c) => {

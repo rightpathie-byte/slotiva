@@ -1,6 +1,7 @@
 // DB rows → API DTOs (shared/types.ts).
 import { parseContactLinks } from "../bot/keyboards";
 import type { BookingDto, MeDto, SalonDto } from "../../shared/types";
+import type { SyntheticBooking } from "../core/demo/synthetic";
 import { icsToken } from "../core/ics";
 import { mustPrepay } from "../core/rules";
 import { masterNameOf, type Catalog, type MasterRating } from "../data/types";
@@ -33,6 +34,28 @@ export function bookingDto(b: Booking, items: readonly BookingItem[], catalog: C
     lateCancel: b.lateCancel,
     reviewed: extra.reviewed,
     icsUrl: extra.icsUrl,
+  };
+}
+
+/** Demo: a made-up past visit as the visitor's own. Already rated: there is no row in D1 to attach a review to. */
+export function historyDto(b: SyntheticBooking, catalog: Catalog): BookingDto {
+  return {
+    id: b.id,
+    groupId: null,
+    status: b.status,
+    masterId: b.masterId,
+    masterName: masterNameOf(catalog, b.masterId),
+    startAt: b.startAt,
+    endAt: b.endAt,
+    items: b.services.map((s) => ({ serviceId: s.id, name: s.name, priceMinor: s.priceMinor, durationMin: s.durationMin })),
+    totalMinor: b.totalMinor,
+    prepayMinor: 0,
+    paymentMode: "onsite",
+    cancelDeadlineAt: b.startAt,
+    holdUntil: null,
+    lateCancel: false,
+    reviewed: true,
+    icsUrl: null,
   };
 }
 

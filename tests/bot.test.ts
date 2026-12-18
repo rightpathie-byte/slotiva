@@ -113,7 +113,7 @@ describe("pure helpers", () => {
 });
 
 describe("POST /bot/webhook", () => {
-  it("rejects a request without the secret", async () => {
+  it("AC-09: rejects a request without the secret", async () => {
     expect((await post(command(OLYA, "/start"), null)).status).toBe(401);
     expect((await post(command(OLYA, "/start"), "wrong")).status).toBe(401);
   });

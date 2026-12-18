@@ -16,7 +16,7 @@ import { ServiceTile } from "../../components/ServiceTile";
 import { Skeleton } from "../../components/Skeleton";
 import { QuickSlots } from "../../components/SlotChip";
 import { TabBar } from "../../components/TabBar";
-import { draftFromBooking, mapsUrl, minPriceByCategory, pickServices, salonRating, servicesShort, totals } from "../../lib/booking";
+import { draftFromBooking, isMadeUp, mapsUrl, minPriceByCategory, pickServices, salonRating, servicesShort, totals } from "../../lib/booking";
 import { resetDraft, restorableDraft, type Draft } from "../../lib/draft";
 import { dayWord, duration, price, rating, slotPhrase, time, timeRange, todayIn } from "../../lib/format";
 import { forward } from "../../lib/nav";
@@ -47,7 +47,8 @@ export function Home() {
   }, []);
 
   const s = salon.data;
-  const last = past.data?.find((b) => b.status === "completed");
+  // A made-up visit of the demo does not count: a new visitor sees what the salon offers first.
+  const last = past.data?.find((b) => b.status === "completed" && !isMadeUp(b));
   const again = last && s ? draftFromBooking(last, s, "rebook") : null;
   const repeat = again && again.services.length > 0 && !me.data?.blocked ? again : null;
   const tips = useTips(repeat?.services ?? [], repeat?.master ?? "any", s?.timezone ?? "Europe/Kyiv", s && repeat ? todayIn(s.timezone) : null, Math.min(s?.rules.horizonDays ?? 30, 31));

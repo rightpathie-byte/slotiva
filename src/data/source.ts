@@ -5,7 +5,7 @@
 import { and, eq } from "drizzle-orm";
 import { occupiesTime } from "../core/slots";
 import { generateDemoBookings, type SyntheticBooking } from "../core/demo/synthetic";
-import { localDate } from "../core/time";
+import { addDays, localDate, weekday } from "../core/time";
 import type { Db } from "../db/client";
 import { busyBookings, scheduleBookings, statsRows } from "../db/repos/bookings";
 import { materializeCatalog, readCatalog } from "../db/repos/catalog";
@@ -18,6 +18,10 @@ import type { BusyInterval, Catalog, MasterRating, ScheduleBooking, StatsInputs,
 const RATING_DAYS = 30;
 /** Demo: a made-up client's card also shows the visits booked for this many days ahead. */
 const CLIENT_AHEAD_DAYS = 7;
+/** Demo: the visitor's own past visits, in days before this week's Monday; the list stays the same all week. */
+const HISTORY_DAYS = [3, 17, 31];
+/** A day off or a day without a fitting visit: look this many days further back. */
+const HISTORY_TRIES = 7;
 
 export interface DataSource {
   /** The salon's catalog (services, masters, working hours, breaks). */
@@ -35,6 +39,8 @@ export interface DataSource {
   statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs>;
   /** Demo: the made-up clients of the last 30 days, the latest visitors first. Production: nobody. */
   syntheticClients(tenant: Tenant): Promise<SyntheticClient[]>;
+  /** Demo: past visits shown as the visitor's own («Мої записи» → «Минулі»), the latest first. Production: none. */
+  visitorHistory(tenant: Tenant): Promise<SyntheticBooking[]>;
   /** Rating sum and count per master (salon screen). */
   masterRatings(tenant: Tenant, now: number): Promise<MasterRating[]>;
 }
@@ -66,6 +72,10 @@ export class ProductionSource implements DataSource {
   }
 
   async syntheticClients(_tenant: Tenant): Promise<SyntheticClient[]> {
+    return [];
+  }
+
+  async visitorHistory(_tenant: Tenant): Promise<SyntheticBooking[]> {
     return [];
   }
 
@@ -189,6 +199,24 @@ export class DemoSource extends ProductionSource {
     const last = (c: SyntheticClient) => Math.max(...c.bookings.map((b) => (b.startAt <= this.now ? b.startAt : 0)));
     for (const c of byId.values()) c.bookings.sort((a, b) => b.startAt - a.startAt);
     return [...byId.values()].sort((a, b) => last(b) - last(a));
+  }
+
+  /** Borrowed from the made-up diary, one day at a time: no D1 reads or writes, and little CPU. */
+  override async visitorHistory(tenant: Tenant): Promise<SyntheticBooking[]> {
+    const today = localDate(this.now, tenant.timezone);
+    const monday = addDays(today, -weekday(today));
+    const out: SyntheticBooking[] = [];
+    for (const back of HISTORY_DAYS) {
+      for (let i = 0; i < HISTORY_TRIES; i++) {
+        const date = addDays(monday, -back - i);
+        const day = generateDemoBookings({ preset: tenant.preset, tenantId: tenant.id, seed: tenant.seed, tz: tenant.timezone, fromDate: date, toDate: date, now: this.now });
+        const visit = day.find((b) => b.status === "completed" && !out.some((x) => x.services[0]?.id === b.services[0]?.id));
+        if (!visit) continue;
+        out.push(visit);
+        break;
+      }
+    }
+    return out;
   }
 
   /** Synthetic bookings of the window's local days with the admin's overrides ("no-show", "cancel") applied. */
