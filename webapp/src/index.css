@@ -167,6 +167,21 @@ button {
   }
 }
 
+/* Something is wrong (§9): one short shake. */
+.shake {
+  animation: shake 300ms ease-in-out;
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
@@ -175,6 +190,13 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Sizes and positions change at once; colours may still fade. */
+  *,
+  ::before,
+  ::after {
+    transition-property: color, background-color, border-color, opacity;
+  }
+  .shake,
   .skeleton {
     animation: none;
   }

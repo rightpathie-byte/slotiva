@@ -3,6 +3,7 @@
 import { CircleAlert, Clock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "wouter";
+import { ApiError } from "../../api/client";
 import { errorToast, useCancelBooking, useOpenPayment, usePayOnsite } from "../../api/mutations";
 import { keys, queryClient, useMe, useMyBookings, usePayment, useSalon } from "../../api/queries";
 import { Button } from "../../components/Button";
@@ -61,6 +62,12 @@ export function PayWait() {
     if (stage === "done") jump(`/book/success/${id}`, { replace: true });
     if (stage === "gone") jump("/my", { replace: true });
   }, [stage, id]);
+
+  // An old link: there is no such booking, so asking again would not help.
+  const missing = !s && state.error instanceof ApiError && state.error.code === "NOT_FOUND";
+  useEffect(() => {
+    if (missing) jump("/my", { replace: true });
+  }, [missing]);
 
   const toMy = () => jump("/my");
   const openPage = () =>

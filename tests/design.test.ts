@@ -188,3 +188,27 @@ describe("DS-06: what a client downloads", () => {
     expect(reloads(false, "error", { tagName: "LINK", rel: "stylesheet", href: "https://x/assets/index-1.css" })).toBe(1);
   });
 });
+
+describe("DS-07: states of every screen (05-design §8)", () => {
+  const screens = code.filter((f) => /\/screens\/(client|admin|master)\//.test(norm(f)) && f.endsWith(".tsx"));
+
+  it("a screen that shows a skeleton also has words for a failed load: never an endless skeleton", () => {
+    // Go is a transit screen: on a failure it leaves for the home screen with a toast.
+    const bad = screens.filter((f) => !norm(f).endsWith("/Go.tsx") && /<(Slots)?Skeleton/.test(readFileSync(f, "utf8")) && !readFileSync(f, "utf8").includes("<ScreenError"));
+    expect(bad.map(norm)).toEqual([]);
+  });
+});
+
+describe("DS-08: prefers-reduced-motion leaves only short fades (05-design §9)", () => {
+  it("motion follows the phone's setting everywhere, and scrolling is smooth only through lib/motion", () => {
+    expect(readFileSync(`${WEBAPP}/App.tsx`, "utf8")).toContain('<MotionConfig reducedMotion="user">');
+    const bad = code.filter((f) => !norm(f).endsWith("lib/motion.ts") && /behavior:\s*"smooth"/.test(stripComments(readFileSync(f, "utf8"))));
+    expect(bad.map(norm)).toEqual([]);
+  });
+
+  it("CSS: nothing moves, shakes or shimmers", () => {
+    const index = stripComments(readFileSync(`${WEBAPP}/index.css`, "utf8"));
+    const reduced = index.slice(index.indexOf("@media (prefers-reduced-motion: reduce)"));
+    for (const part of [".skeleton", ".shake", ".pressable", "transition-property"]) expect(reduced).toContain(part);
+  });
+});

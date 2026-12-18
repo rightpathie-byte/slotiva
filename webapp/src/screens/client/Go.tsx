@@ -11,6 +11,7 @@ import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { toast } from "../../components/Toast";
 import { canMove } from "../../lib/booking";
+import { failed } from "../../lib/failed";
 import { jump } from "../../lib/nav";
 import { visitOf } from "../../lib/visit";
 import { getLang, text } from "../../texts";
@@ -30,6 +31,8 @@ export function Go() {
   const { payload } = useParams<{ payload: string }>();
   const salon = useSalon();
   const me = useMe();
+
+  const bad = failed(salon, me);
 
   useEffect(() => {
     const s = salon.data;
@@ -65,11 +68,10 @@ export function Go() {
   }, [salon.data, me.data, payload]);
 
   useEffect(() => {
-    if (salon.error) {
-      errorToast(salon.error);
-      jump("/");
-    }
-  }, [salon.error]);
+    if (!bad) return;
+    errorToast(bad.error);
+    jump("/");
+  }, [bad]);
 
   return (
     <Screen>

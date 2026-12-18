@@ -118,7 +118,7 @@ export function DaySlide({ date, children }: { date: string; children: ReactNode
     prev.current = date;
   }
   return (
-    <motion.div key={date} initial={from.current === 0 ? false : { opacity: 0, x: reduce ? 0 : from.current }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}>
+    <motion.div key={date} initial={from.current === 0 ? false : { opacity: 0, x: reduce ? 0 : from.current }} animate={{ opacity: 1, x: 0 }} transition={{ duration: reduce ? 0.15 : 0.2, ease: [0.2, 0.8, 0.2, 1] }}>
       {children}
     </motion.div>
   );

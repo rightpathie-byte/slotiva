@@ -2,12 +2,13 @@
 // does not cover it (08-quality §5.2 #24).
 import { Search } from "lucide-react";
 import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { scrollBehavior } from "../lib/motion";
 
 /** 16 px is a must: iOS zooms the whole page in on focus of a smaller field, and it then scrolls sideways. */
 const BOX = "w-full min-w-0 appearance-none rounded-md border-2 border-transparent bg-fill px-3.5 text-[16px] leading-5 text-text placeholder:text-text-muted focus:border-accent focus:outline-none aria-invalid:border-err-text";
 const reveal = (e: { currentTarget: HTMLElement }) => {
   const el = e.currentTarget;
-  setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
+  setTimeout(() => el.scrollIntoView({ block: "center", behavior: scrollBehavior() }), 300);
 };
 
 export function TextField({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {

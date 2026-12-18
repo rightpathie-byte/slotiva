@@ -1,6 +1,7 @@
 // All masters of one visit in the admin's card (decision 121): one slide each, side by side. The slide in view is the
 // booking the buttons below are about. The next one peeks in from the side, so it is clear there is more.
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { scrollBehavior } from "../lib/motion";
 import { haptic } from "../lib/telegram";
 
 /** The scroll counts as finished when nothing has moved for this long. */
@@ -56,7 +57,7 @@ export function VisitCarousel({ ids, selected, onSelect, label, render }: Props)
             key={id}
             type="button"
             aria-current={id === selected}
-            onClick={() => box.current?.scrollTo({ left: place(box.current, i), behavior: "smooth" })}
+            onClick={() => box.current?.scrollTo({ left: place(box.current, i), behavior: scrollBehavior() })}
             className="w-[88%] shrink-0 snap-center rounded-lg bg-surface p-4 text-left"
           >
             {render(id)}

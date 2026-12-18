@@ -1,12 +1,11 @@
 // S-ONB-1…3 (C-01): illustration from theme tokens (no photo) 240 px, display title, callout text, dots,
 // MainButton «Далі» / «Спробувати», «Пропустити» top right. Shown once (lib/onboarding).
 import { BellRing, CalendarCheck, LayoutDashboard, Star, type LucideIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { useMe } from "../../api/queries";
 import { MainButton } from "../../components/MainButton";
 import { finishOnboarding } from "../../lib/onboarding";
-import { haptic } from "../../lib/telegram";
 import { useT, type TextKey } from "../../texts";
 
 interface Slide {
@@ -34,6 +33,7 @@ export function Onboarding() {
   const t = useT();
   const me = useMe();
   const [i, setI] = useState(0);
+  const reduce = useReducedMotion();
   const demo = me.data?.mode !== "production";
   const slides: Slide[] = [
     { icon: CalendarCheck, title: "s.onb.1.title", text: "s.onb.1.text" },
@@ -58,7 +58,7 @@ export function Onboarding() {
           initial={{ opacity: 0, x: 40 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -40 }}
-          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          transition={{ duration: reduce ? 0.15 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
           className="flex flex-1 flex-col items-center gap-6 px-6 pt-6 text-center"
         >
           <Illustration icon={slide.icon} index={i} />
@@ -74,7 +74,6 @@ export function Onboarding() {
       <MainButton
         text={t(last ? "s.onb.try" : "s.onb.next")}
         onClick={() => {
-          haptic.light();
           if (last) finishOnboarding();
           else setI(i + 1);
         }}

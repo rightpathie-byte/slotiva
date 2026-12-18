@@ -2,6 +2,7 @@
 // stale session screen (E16), draft restore (E8), offline banner and toasts.
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
+import { MotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Route, Router, Switch } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
@@ -12,7 +13,7 @@ import { queryClient, salonQuery, useMe } from "./api/queries";
 import { DevLinks } from "./components/DevLinks";
 import { EmptyState } from "./components/EmptyState";
 import { OfflineBanner } from "./components/OfflineBanner";
-import { Skeleton } from "./components/Skeleton";
+import { ScreenLoading } from "./components/ScreenLoading";
 import { Toaster } from "./components/Toast";
 import { jump } from "./lib/nav";
 import { useOnboarded } from "./lib/onboarding";
@@ -121,24 +122,12 @@ function DemoGate({ children }: { children: ReactNode }) {
   );
 }
 
-/** A tap before the next screens have arrived: their outline, not a blank page (05-design §8). */
-function ScreenLoading() {
-  return (
-    <main className="pt-safe flex flex-col gap-2.5 px-3">
-      <Skeleton className="mt-3 h-10 w-2/3" />
-      <Skeleton className="h-28" />
-      <Skeleton className="h-28" />
-      <Skeleton className="h-28" />
-    </main>
-  );
-}
-
 function Routes() {
   return (
     <Switch>
       <Route path="/" component={Start} />
       <Route path={/^\/(?:admin|master)(?:\/|$)/}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<ScreenLoading />}>
           <StaffRoutes otherwise={<Start />} />
         </Suspense>
       </Route>
@@ -157,6 +146,8 @@ export function App() {
   useInitialRoute();
 
   return (
+    // reducedMotion: slides and layout moves are skipped when the phone asks for less motion; fades stay (05-design §9).
+    <MotionConfig reducedMotion="user">
     <QueryClientProvider client={queryClient}>
       <Router hook={useHashLocation}>
         <MeSync />
@@ -173,5 +164,6 @@ export function App() {
         <Toaster />
       </Router>
     </QueryClientProvider>
+    </MotionConfig>
   );
 }

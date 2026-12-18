@@ -21,6 +21,7 @@ import { SlotChip } from "../../components/SlotChip";
 import { SearchField, TextField } from "../../components/TextField";
 import { toast } from "../../components/Toast";
 import { dateShort, duration, price, time, timeRange, todayIn } from "../../lib/format";
+import { scrollBehavior } from "../../lib/motion";
 import { back } from "../../lib/nav";
 import { isPhone, missingStep, type BookingStep, type VisitPart } from "../../lib/newBooking";
 import { timeIssue, weekStart } from "../../lib/schedule";
@@ -107,7 +108,7 @@ export function NewBooking() {
     const id = step === "name" || step === "phone" ? "client" : step;
     haptic.warning();
     hideKeyboard();
-    document.getElementById(`new-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(`new-${id}`)?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   };
 
   // One key per set of choices: a repeated tap is the same booking, changed choices are a new one (E7).

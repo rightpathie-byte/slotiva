@@ -6,6 +6,7 @@ import { queryClient, useMe, useMyBookings, useSalon } from "../../api/queries";
 import { Card } from "../../components/Card";
 import { IconTile } from "../../components/IconTile";
 import { MainButton } from "../../components/MainButton";
+import { ScreenError } from "../../components/QueryState";
 import { Screen, StepHeader } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { toast } from "../../components/Toast";
@@ -13,6 +14,7 @@ import { BigRange, MasterAvatar, VisitPartRow } from "../../components/VisitPart
 import { pickServices, servicesShort, shownMaster, totals } from "../../lib/booking";
 import { openPart, resetDraft, updateDraft, useDraft } from "../../lib/draft";
 import { dateLong, price } from "../../lib/format";
+import { failed } from "../../lib/failed";
 import { back, forward } from "../../lib/nav";
 import { openLink } from "../../lib/telegram";
 import { days, partMs, span, visitWhen } from "../../lib/visit";
@@ -22,8 +24,10 @@ import { paymentOf, PriceAndRules, refused, useFreshPrice } from "./confirmShare
 export function VisitConfirm() {
   const t = useT();
   const lang = t.lang;
-  const s = useSalon().data;
-  const m = useMe().data;
+  const salon = useSalon();
+  const me = useMe();
+  const s = salon.data;
+  const m = me.data;
   const upcoming = useMyBookings("upcoming");
   const draft = useDraft();
   const create = useCreateVisit();
@@ -40,6 +44,14 @@ export function VisitConfirm() {
   useFreshPrice(s ? totals(pickServices(s, draft.services)).priceMinor : null);
 
   const goBack = () => back("/book/time");
+  const bad = failed(salon, me);
+  if (bad) {
+    return (
+      <Screen onBack={goBack}>
+        <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
+      </Screen>
+    );
+  }
   if (!s || !m || !draft.parts || !ready) {
     return (
       <Screen onBack={goBack}>

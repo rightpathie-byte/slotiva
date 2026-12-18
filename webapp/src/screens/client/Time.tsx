@@ -29,6 +29,7 @@ import { toast } from "../../components/Toast";
 import { bookingServices, mastersFor, pickServices, servicesShort, shownMaster, totals } from "../../lib/booking";
 import { closePart, getDraft, resetDraft, updateDraft, useDraft } from "../../lib/draft";
 import { dateRange, dateShort, dateShortOf, dayCell, dayWord, deviceTime, deviceTzDiffers, price, slotLabel, slotPhrase, time, timeRange, todayIn, tzCity } from "../../lib/format";
+import { failed } from "../../lib/failed";
 import { back, forward } from "../../lib/nav";
 import { haptic } from "../../lib/telegram";
 import { meets, needsSplit, partMs } from "../../lib/visit";
@@ -145,10 +146,11 @@ function OneTime() {
     );
   }
 
-  if (salon.error || avail.error) {
+  const bad = failed(salon, avail);
+  if (bad) {
     return (
       <Screen onBack={goBack}>
-        <ScreenError error={salon.error ?? avail.error} onRetry={() => (salon.error ? salon.refetch() : avail.refetch())} />
+        <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
       </Screen>
     );
   }
@@ -246,7 +248,7 @@ function OneTime() {
                 <h3 className="t-callout font-bold">{dayTitle}</h3>
                 {!date || slots.isPending ? (
                   <SlotsSkeleton />
-                ) : slots.error ? (
+                ) : slots.error && !slots.data ? (
                   <ScreenError error={slots.error} onRetry={() => slots.refetch()} />
                 ) : total === 0 ? (
                   <>
@@ -301,7 +303,7 @@ function OneTime() {
       <MasterSheet open={masterOpen} onClose={() => setMasterOpen(false)} masters={masters} indexOf={indexOf} selected={draft.master} onPick={pickMaster} />
 
       {/* D-RESCH (F-C5): old → new time; a taken slot shows the nearest free ones (E1). */}
-      <BottomSheet open={reschOpen} onClose={() => (setReschOpen(false), setAlternatives(null))} title={alternatives ? t("e1.title") : undefined}>
+      <BottomSheet shake={alternatives !== null} open={reschOpen} onClose={() => (setReschOpen(false), setAlternatives(null))} title={alternatives ? t("e1.title") : undefined}>
         {alternatives ? (
           <div className="flex flex-col gap-2.5">
             {alternatives.map((x) => (

@@ -17,6 +17,7 @@ import { Summary } from "../../components/Summary";
 import { bookingServices, pickServices, servicesShort, totals } from "../../lib/booking";
 import { resetDraft, updateDraft, useDraft } from "../../lib/draft";
 import { price, slotPhrase, time } from "../../lib/format";
+import { failed } from "../../lib/failed";
 import { back, forward } from "../../lib/nav";
 import { haptic } from "../../lib/telegram";
 import { days, emptyParts, partsOfPlan, span, visitOf } from "../../lib/visit";
@@ -40,10 +41,11 @@ export function Plans() {
     back("/my");
     resetDraft();
   };
-  if (salon.error || plans.error) {
+  const bad = failed(salon, plans);
+  if (bad) {
     return (
       <Screen onBack={leave}>
-        <ScreenError error={salon.error ?? plans.error} onRetry={() => (salon.error ? salon.refetch() : plans.refetch())} />
+        <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
       </Screen>
     );
   }

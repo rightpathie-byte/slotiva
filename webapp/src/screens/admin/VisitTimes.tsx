@@ -63,7 +63,7 @@ export function VisitTimes({ salon, masters, services, date, preset, week, onCha
     return (
       <>
         <h2 className="t-headline px-2 pt-1.5">{t("s.plans.title")}</h2>
-        {plans.error ? (
+        {plans.error && !plans.data ? (
           <ScreenError error={plans.error} onRetry={() => plans.refetch()} />
         ) : !plans.data ? (
           <Skeleton className="h-[230px]" />

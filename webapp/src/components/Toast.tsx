@@ -1,7 +1,7 @@
 // Toasts (05-design §6, §9): at the top under Telegram's header, 3 s, swipe up closes; info / success / error.
 // An error toast may carry an action («Спробувати ще раз», E17).
 import { AlertCircle, CheckCircle2, Info } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useSyncExternalStore } from "react";
 import { haptic } from "../lib/telegram";
 
@@ -41,6 +41,7 @@ const TONE: Record<Kind, string> = {
 };
 
 export function Toaster() {
+  const reduce = useReducedMotion();
   const list = useSyncExternalStore(
     (cb) => {
       listeners.add(cb);
@@ -60,7 +61,7 @@ export function Toaster() {
               initial={{ y: -40, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: -40, opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: reduce ? 0.15 : 0.2 }}
               drag="y"
               dragConstraints={{ top: 0, bottom: 0 }}
               onDragEnd={(_, info) => info.offset.y < -20 && dismissToast(t.id)}

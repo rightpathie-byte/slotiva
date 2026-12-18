@@ -26,6 +26,7 @@ import { TabBar } from "../../components/TabBar";
 import { toast } from "../../components/Toast";
 import { DayVisitRow, NowRow, PastToggle } from "../../components/VisitRow";
 import { dateFull, dateRange, dateShort, dateSpan, time, timeRange, todayIn } from "../../lib/format";
+import { failed } from "../../lib/failed";
 import { back, forward, jump } from "../../lib/nav";
 import { dayBookings, dayStats, weekStart, workSpans } from "../../lib/schedule";
 import { useNow } from "../../lib/useNow";
@@ -89,7 +90,7 @@ export function Schedule() {
   const isToday = date === today;
   const todayShown = view === "week" ? monday === weekStart(today) : isToday;
 
-  const error = salon.error ?? week.error;
+  const bad = failed(salon, week);
   return (
     <Screen onBack={() => back("/admin")}>
       <SwipeArea onMove={move} className="flex flex-col gap-2.5 px-3 pb-2 pt-3">
@@ -109,8 +110,8 @@ export function Schedule() {
             { value: "week", label: t("adm.view.week") },
           ]}
         />
-        {error ? (
-          <ScreenError error={error} onRetry={() => (salon.error ? salon.refetch() : week.refetch())} />
+        {bad ? (
+          <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
         ) : !s ? (
           <>
             <Skeleton className="h-12" />

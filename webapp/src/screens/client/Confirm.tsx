@@ -25,6 +25,7 @@ import { BigRange } from "../../components/VisitParts";
 import { pickServices, servicesShort, shownMaster, totals } from "../../lib/booking";
 import { resetDraft, updateDraft, useDraft } from "../../lib/draft";
 import { dateLong, duration, price, slotLabel, time } from "../../lib/format";
+import { failed } from "../../lib/failed";
 import { back, forward } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
 import { useT } from "../../texts";
@@ -60,10 +61,11 @@ function OneConfirm() {
 
   const goBack = () => back("/book/time");
   // A failed refresh is no reason to take away a screen that has its data.
-  if ((salon.error && !salon.data) || (me.error && !me.data)) {
+  const bad = failed(salon, me);
+  if (bad) {
     return (
       <Screen onBack={goBack}>
-        <ScreenError error={salon.error ?? me.error} onRetry={() => (salon.error ? salon.refetch() : me.refetch())} />
+        <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
       </Screen>
     );
   }
@@ -153,7 +155,7 @@ function OneConfirm() {
         <MainButton text={cta} disabled={!name.trim()} progress={create.isPending} onClick={submit} />
       )}
 
-      <BottomSheet open={taken !== null} onClose={() => setTaken(null)} title={t("e1.title")}>
+      <BottomSheet shake open={taken !== null} onClose={() => setTaken(null)} title={t("e1.title")}>
         <div className="flex flex-col gap-2.5">
           {taken?.map((x) => (
             <SlotChip

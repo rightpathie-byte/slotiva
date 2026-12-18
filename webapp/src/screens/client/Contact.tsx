@@ -104,7 +104,7 @@ export function Contact() {
                 onChange={(e) => (setPhone(e.target.value), setBad(false))}
               />
               {bad && (
-                <p role="alert" className="t-callout flex items-center gap-1.5 font-semibold text-err-text">
+                <p role="alert" className="shake t-callout flex items-center gap-1.5 font-semibold text-err-text">
                   <CircleAlert size={18} className="shrink-0" aria-hidden="true" />
                   {t("s.contact.bad")}
                 </p>

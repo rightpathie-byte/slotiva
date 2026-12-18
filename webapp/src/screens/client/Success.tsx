@@ -12,11 +12,13 @@ import { Card } from "../../components/Card";
 import { IconTile } from "../../components/IconTile";
 import { InfoRow } from "../../components/InfoRow";
 import { MainButton } from "../../components/MainButton";
+import { ScreenError } from "../../components/QueryState";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { BigRange, MasterAvatar, VisitPartRow } from "../../components/VisitParts";
 import { bookingServices, mapsUrl } from "../../lib/booking";
 import { dateLong, duration, price } from "../../lib/format";
+import { failed } from "../../lib/failed";
 import { jump } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
 import { days, span, visitOf, visitWhen } from "../../lib/visit";
@@ -38,8 +40,14 @@ export function Success() {
   const reduce = useReducedMotion();
 
   useEffect(() => haptic.success(), []);
+  // The page was reloaded and the booking is gone by now: the list of bookings is the answer, not an endless skeleton.
+  const gone = !!upcoming.data && !upcoming.isFetching && !b;
+  useEffect(() => {
+    if (gone) jump("/my", { replace: true });
+  }, [gone]);
 
   const s = salon.data;
+  const bad = failed(salon, upcoming);
   const home = () => jump("/");
   const route = s ? mapsUrl(s) : null;
   const left = b ? b.startAt - Date.now() : 0;
@@ -71,7 +79,7 @@ export function Success() {
         </div>
 
         {visit && b && s ? (
-          <motion.div className="flex flex-col gap-2.5" initial={{ y: reduce ? 0 : 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.2, delay: reduce ? 0 : 0.35 }}>
+          <motion.div className="flex flex-col gap-2.5" initial={{ y: reduce ? 0 : 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: reduce ? 0.15 : 0.2, delay: reduce ? 0 : 0.35 }}>
             <Card className="flex flex-col gap-3 p-4">
               {days(visit, s.timezone).length > 1 ? (
                 <p className="t-title">{visitWhen(visit, s.timezone, lang)}</p>
@@ -127,6 +135,8 @@ export function Success() {
               </p>
             )}
           </motion.div>
+        ) : bad ? (
+          <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
         ) : (
           <Skeleton className="h-72" />
         )}

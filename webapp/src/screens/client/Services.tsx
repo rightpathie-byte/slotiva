@@ -58,7 +58,7 @@ export function Services() {
 
   const goBack = () => back("/");
 
-  if (salon.error) {
+  if (salon.error && !salon.data) {
     return (
       <Screen onBack={goBack}>
         <ScreenError error={salon.error} onRetry={() => salon.refetch()} />

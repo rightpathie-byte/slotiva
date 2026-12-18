@@ -6,6 +6,7 @@ import { useMe, useMyBookings, useSalon } from "../../api/queries";
 import { IconTile } from "../../components/IconTile";
 import { Chevron, InfoRow } from "../../components/InfoRow";
 import { MainButton } from "../../components/MainButton";
+import { ScreenError } from "../../components/QueryState";
 import { Screen, StepHeader } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { Summary } from "../../components/Summary";
@@ -21,7 +22,8 @@ import { MoveVisitSheet } from "./MoveVisitSheet";
 export function Parts() {
   const t = useT();
   const lang = t.lang;
-  const s = useSalon().data;
+  const salon = useSalon();
+  const s = salon.data;
   const me = useMe();
   const draft = useDraft();
   const upcoming = useMyBookings("upcoming", draft.visit !== null);
@@ -45,6 +47,13 @@ export function Parts() {
     else forward(me.data?.hasPhone ? "/book/confirm" : "/book/contact");
   };
 
+  if (salon.error && !s) {
+    return (
+      <Screen onBack={() => back("/book/time")}>
+        <ScreenError error={salon.error} onRetry={() => salon.refetch()} />
+      </Screen>
+    );
+  }
   return (
     <Screen onBack={() => back("/book/time")}>
       <div className="flex flex-col gap-2.5 px-3 pb-4 pt-1">

@@ -127,3 +127,17 @@ describe("E9: the price changed while booking", () => {
     expect(priceChanged(45_000, 0)).toBe(false);
   });
 });
+
+describe("E17: a failed refresh does not take the loaded data away", () => {
+  const query = (error: unknown, data: unknown) => ({ error, data, refetch: () => undefined });
+
+  it("only a query that failed and has nothing to show is an error of the screen", async () => {
+    const { failed } = await import("../webapp/src/lib/failed");
+    const ok = query(null, []);
+    const stale = query(new Error("x"), []);
+    const empty = query(new Error("y"), undefined);
+    expect(failed(ok, stale)).toBeNull();
+    expect(failed(query(null, undefined))).toBeNull();
+    expect(failed(stale, empty)).toBe(empty);
+  });
+});

@@ -63,7 +63,7 @@ export function TimePicker({ master, tz, durationMin, ignoreId, taken = [], date
           <DayStrip selected={date} onSelect={onDate} days={dateRange(start, 7).map((d) => ({ date: d, ...dayCell(d, t.lang), disabled: false, today: d === today }))} />
         </>
       )}
-      {week.error ? (
+      {week.error && !week.data ? (
         <ScreenError error={week.error} onRetry={() => week.refetch()} />
       ) : !options ? (
         <SlotsSkeleton />

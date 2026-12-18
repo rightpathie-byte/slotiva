@@ -1,7 +1,7 @@
 // Native Telegram MainButton (05-design §1, §6). Outside Telegram it renders an in-page stand-in at the bottom,
 // so the app can be checked in a plain browser. The text crossfades on change (Telegram does it natively).
 import { useEffect, useRef } from "react";
-import { onMainButton, setMainButton, tg } from "../lib/telegram";
+import { haptic, onMainButton, setMainButton, tg } from "../lib/telegram";
 import { Button } from "./Button";
 import { Dock } from "./Dock";
 
@@ -24,7 +24,10 @@ export function MainButton({ text, onClick, disabled = false, progress = false, 
 
   useEffect(() => {
     if (!native) return;
-    const off = onMainButton(() => cb.current());
+    const off = onMainButton(() => {
+      haptic.light(); // like our own primary button (§9): Telegram gives none of its own
+      cb.current();
+    });
     return () => {
       off();
       shown.current = false;

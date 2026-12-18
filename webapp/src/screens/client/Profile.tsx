@@ -41,7 +41,7 @@ export function Profile() {
     <Screen>
       <div className="flex flex-col gap-2.5 px-3 pb-2 pt-3">
         <StepHeader title={t("tab.profile")} />
-        {me.error ? (
+        {me.error && !m ? (
           <ScreenError error={me.error} onRetry={() => me.refetch()} />
         ) : !m ? (
           <>
@@ -138,7 +138,7 @@ function EditForm({ me, onDone }: { me: MeDto; onDone: () => void }) {
         <TextField label={t("s.contact.name")} value={name} maxLength={60} autoComplete="given-name" onChange={(e) => setName(e.target.value)} />
         <TextField label={t("s.profile.phone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="+380" maxLength={20} value={phone} aria-invalid={bad} onChange={(e) => (setPhone(e.target.value), setBad(false))} />
         {bad && (
-          <p role="alert" className="t-callout flex items-center gap-1.5 font-semibold text-err-text">
+          <p role="alert" className="shake t-callout flex items-center gap-1.5 font-semibold text-err-text">
             <CircleAlert size={18} className="shrink-0" aria-hidden="true" />
             {t("s.contact.bad")}
           </p>

@@ -54,7 +54,7 @@ export function Home() {
   const [picked, setPicked] = useState<number | null>(null);
   const slot = repeat ? (tips?.find((x) => x.slot.startAt === picked) ?? tips?.[0])?.slot.startAt : undefined;
 
-  if (salon.error) {
+  if (salon.error && !s) {
     return (
       <Screen>
         <ScreenError error={salon.error} onRetry={() => salon.refetch()} />

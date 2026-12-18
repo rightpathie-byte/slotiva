@@ -82,7 +82,7 @@ export function BookingSheet({ id, masters, tz, onClose }: Props) {
     <BottomSheet open={id !== null} onClose={onClose}>
       {missing ? (
         <p className="t-body py-8 text-center text-text-muted">{t("adm.b.missing")}</p>
-      ) : card.error ? (
+      ) : card.error && !card.data ? (
         <ScreenError error={card.error} onRetry={() => card.refetch()} />
       ) : card.data ? (
         <CardBody key={card.data.booking.id} card={card.data} masters={masters} tz={tz} onClose={onClose} onOpen={setOther} />

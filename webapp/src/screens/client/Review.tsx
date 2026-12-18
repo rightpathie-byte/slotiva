@@ -1,19 +1,21 @@
 // S-REVIEW (from «Оцінити» in S-MY, C-10): master avatar 96, 5 stars 40 px (tap = rating), comment field,
 // MainButton «Надіслати». Optimistic: the «Оцінити» button disappears at once, comes back on an error.
 import { Star } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { errorToast, useReview } from "../../api/mutations";
-import { useMyBookings, useSalon } from "../../api/queries";
+import { useMe, useMyBookings, useSalon } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
 import { Card } from "../../components/Card";
 import { MainButton } from "../../components/MainButton";
+import { ScreenError } from "../../components/QueryState";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { TextArea } from "../../components/TextField";
 import { toast } from "../../components/Toast";
 import { bookingServices } from "../../lib/booking";
-import { back } from "../../lib/nav";
+import { failed } from "../../lib/failed";
+import { back, jump } from "../../lib/nav";
 import { haptic } from "../../lib/telegram";
 import { useT } from "../../texts";
 
@@ -21,6 +23,7 @@ export function Review() {
   const t = useT();
   const { id } = useParams<{ id: string }>();
   const salon = useSalon();
+  const me = useMe();
   const past = useMyBookings("past");
   const review = useReview();
   const [stars, setStars] = useState(0);
@@ -30,6 +33,16 @@ export function Review() {
   const master = salon.data?.masters.find((m) => m.id === b?.masterId);
   const masterIndex = salon.data && master ? salon.data.masters.indexOf(master) : 0;
   const goBack = () => back("/my");
+  const bad = failed(past, me);
+
+  // An old link: no such visit any more. The demo says why (its data is refreshed), a real salon just shows the list.
+  const gone = !!past.data && !past.isFetching && !b;
+  const demo = me.data?.mode === "demo";
+  useEffect(() => {
+    if (!gone || !me.data) return;
+    if (demo) toast("info", t("t.not_found"));
+    jump("/my", { replace: true });
+  }, [gone, demo, !me.data]);
 
   const send = () => {
     if (!b || stars === 0 || review.isPending) return;
@@ -81,6 +94,8 @@ export function Review() {
             </Card>
             <TextArea value={comment} maxLength={500} placeholder={t("s.review.comment")} onChange={(e) => setComment(e.target.value)} />
           </>
+        ) : bad ? (
+          <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
         ) : (
           <>
             <Skeleton className="h-72" />
@@ -88,7 +103,7 @@ export function Review() {
           </>
         )}
       </div>
-      <MainButton inPage text={t("s.review.send")} disabled={stars === 0 || !b} progress={review.isPending} onClick={send} />
+      {b && <MainButton inPage text={t("s.review.send")} disabled={stars === 0} progress={review.isPending} onClick={send} />}
     </Screen>
   );
 }

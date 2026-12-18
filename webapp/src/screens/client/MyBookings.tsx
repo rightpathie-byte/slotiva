@@ -24,6 +24,7 @@ import { MasterAvatar, VisitPartRow } from "../../components/VisitParts";
 import { beforeDeadline, bookingServices, canMove, draftFromBooking, mapsUrl } from "../../lib/booking";
 import { resetDraft } from "../../lib/draft";
 import { dateShort, dayWord, duration, price, time, timeRange } from "../../lib/format";
+import { failed } from "../../lib/failed";
 import { forward } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
 import { days, groupVisits, span, visitWhen } from "../../lib/visit";
@@ -199,7 +200,7 @@ export function MyBookings() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const s = salon.data;
-  const error = salon.error ?? list.error;
+  const bad = failed(salon, list);
   const last = past.data?.find((b) => b.status === "completed");
   const visits = groupVisits(list.data ?? []);
   // The one waiting for its payment comes first: its time is held for a few minutes only.
@@ -257,8 +258,8 @@ export function MyBookings() {
             { value: "past", label: t("s.my.past") },
           ]}
         />
-        {error ? (
-          <ScreenError error={error} onRetry={() => (salon.error ? salon.refetch() : list.refetch())} />
+        {bad ? (
+          <ScreenError error={bad.error} onRetry={() => bad.refetch()} />
         ) : !s || !list.data ? (
           <>
             <Skeleton className="h-52" />

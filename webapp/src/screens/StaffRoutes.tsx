@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Route, Switch } from "wouter";
 import { useMe } from "../api/queries";
 import { ScreenError } from "../components/QueryState";
+import { ScreenLoading } from "../components/ScreenLoading";
 import { Away } from "./admin/Away";
 import { ClientCard } from "./admin/ClientCard";
 import { Clients } from "./admin/Clients";
@@ -32,7 +33,7 @@ function Staff({ role, otherwise, children }: { role: "admin" | "master"; otherw
       </main>
     );
   }
-  if (!me.data) return null;
+  if (!me.data) return <ScreenLoading />;
   const allowed = role === "admin" ? me.data.roles.admin : me.data.roles.masterId !== null;
   return allowed ? children : otherwise;
 }
