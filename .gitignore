@@ -11,3 +11,5 @@ assets/
 .DS_Store
 Thumbs.db
 .claude/
+# Database copies hold clients' names and phones (docs/OPERATIONS.md).
+backups/
