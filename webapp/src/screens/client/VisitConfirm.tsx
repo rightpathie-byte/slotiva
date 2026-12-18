@@ -17,7 +17,7 @@ import { back, forward } from "../../lib/nav";
 import { openLink } from "../../lib/telegram";
 import { days, partMs, span, visitWhen } from "../../lib/visit";
 import { useT } from "../../texts";
-import { paymentOf, PriceAndRules, refused } from "./confirmShared";
+import { paymentOf, PriceAndRules, refused, useFreshPrice } from "./confirmShared";
 
 export function VisitConfirm() {
   const t = useT();
@@ -36,6 +36,8 @@ export function VisitConfirm() {
   useEffect(() => {
     if (!ready && !done.current) back(draft.parts ? "/book/parts" : "/book/time");
   }, [draft.parts, ready]);
+
+  useFreshPrice(s ? totals(pickServices(s, draft.services)).priceMinor : null);
 
   const goBack = () => back("/book/time");
   if (!s || !m || !draft.parts || !ready) {

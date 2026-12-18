@@ -1,5 +1,6 @@
 // What S-CONFIRM has in common for one master and for several: the price, the deadline line, the answers to errors.
 import { MapPin } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { BookingDto, MeDto, SalonDto, ServiceDto } from "../../../../shared/types";
 import { prepayAmount, resolvePaymentMode } from "../../../../src/core/pricing";
 import { ApiError } from "../../api/client";
@@ -9,6 +10,7 @@ import { Card } from "../../components/Card";
 import { IconTile } from "../../components/IconTile";
 import { InfoRow } from "../../components/InfoRow";
 import { toast } from "../../components/Toast";
+import { priceChanged } from "../../lib/booking";
 import { dateShort, price, time } from "../../lib/format";
 import { haptic } from "../../lib/telegram";
 import { groupVisits } from "../../lib/visit";
@@ -22,6 +24,20 @@ export function paymentOf(s: SalonDto, m: MeDto, services: readonly ServiceDto[]
   const usual = resolvePaymentMode(services, s.rules.paymentMode);
   const mode = resolvePaymentMode(services, s.rules.paymentMode, m.mustPrepay);
   return { mode, prepay: prepayAmount(totalMinor, mode, s.rules), forced: m.mustPrepay && usual === "onsite" && mode !== "onsite" };
+}
+
+/**
+ * E9: the salon's data may be some minutes old, so the prices are asked for again when S-CONFIRM opens. A new price is
+ * shown and told about before the client agrees to it. `total`: null until the salon is loaded.
+ */
+export function useFreshPrice(total: number | null): void {
+  const t = useT();
+  const seen = useRef<number | null>(null);
+  useEffect(() => void queryClient.invalidateQueries({ queryKey: keys.salon }), []);
+  useEffect(() => {
+    if (priceChanged(seen.current, total)) toast("info", t("t.price_updated", { price: price(total ?? 0, t.lang) }));
+    if (total) seen.current = total;
+  }, [total, t]);
 }
 
 /** Address, price (or «Зараз / На місці») and the rules under it. `firstAt`: the visit's first start. */

@@ -91,3 +91,8 @@ export const movedBooking = (list: BookingDto[], id: string, startAt: number, du
   list.map((b) => (b.id === id ? { ...b, startAt, endAt: startAt + durationMs } : b)).sort((a, b) => a.startAt - b.startAt);
 
 export const reviewedBooking = (list: BookingDto[], id: string): BookingDto[] => list.map((b) => (b.id === id ? { ...b, reviewed: true } : b));
+
+/** E9: is there a new price to tell about? null / 0 = the price is not known yet, or the draft is already cleared. */
+export function priceChanged(before: number | null, now: number | null): boolean {
+  return !!before && !!now && before !== now;
+}

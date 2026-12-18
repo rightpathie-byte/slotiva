@@ -334,3 +334,20 @@ describe(".ics file (core/ics)", () => {
     for (const line of long.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
   });
 });
+
+describe("E18: something broke on the server", () => {
+  it("the client gets only a code and a request id; the log has the same id and no secrets", async () => {
+    const api = createTestApi();
+    const user = { id: 9001, first_name: "Олена" };
+    expect((await api.as(user)("GET", "/api/me")).status).toBe(200);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    api.t.sqlite.exec("alter table users rename to users_gone");
+    const r = await api.as(user)("GET", "/api/me?secret=1", undefined, { "cf-ray": "ray-1" });
+    expect(r).toMatchObject({ status: 500, body: { error: { code: "INTERNAL", details: { requestId: "ray-1" } } } });
+    expect(JSON.stringify(r.body)).not.toMatch(/users|sql|table/i);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0]![0]).toMatchObject({ source: "api", kind: "GET /api/me", requestId: "ray-1" });
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/tma |auth_date|secret=1/);
+    log.mockRestore();
+  });
+});

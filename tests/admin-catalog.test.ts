@@ -312,6 +312,10 @@ describe("AD-18: client card (A-12)", () => {
     expect(card.bookings).toHaveLength(1);
     expect(card.bookings[0].masterName).toMatch(/^Оксана/);
 
+    // E11: the client blocked the bot — the salon sees that messages do not reach them.
+    api.t.sqlite.prepare("update users set bot_blocked = 1 where tg_id = ?").run(ANNA.id);
+    expect((await admin("GET", `/api/admin/clients/${clientId}`)).body.client.botBlocked).toBe(true);
+
     expect((await admin("POST", `/api/admin/clients/${clientId}/block`)).body.client.blocked).toBe(true);
     const no = await api.as(ANNA)("POST", "/api/bookings", bookingBody(tid, kyiv(WED, "11:00"), { idempotencyKey: idemKey() }));
     expect(no.body.error.code).toBe("CLIENT_BLOCKED");

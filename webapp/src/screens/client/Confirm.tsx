@@ -28,7 +28,7 @@ import { dateLong, duration, price, slotLabel, time } from "../../lib/format";
 import { back, forward } from "../../lib/nav";
 import { haptic, openLink } from "../../lib/telegram";
 import { useT } from "../../texts";
-import { paymentOf, PriceAndRules, refused } from "./confirmShared";
+import { paymentOf, PriceAndRules, refused, useFreshPrice } from "./confirmShared";
 import { VisitConfirm } from "./VisitConfirm";
 
 /** One master or several; decided once, so that clearing the draft after the booking changes nothing here. */
@@ -56,8 +56,11 @@ function OneConfirm() {
     if (!draft.startAt && !done.current) back("/book/time");
   }, [draft.startAt]);
 
+  useFreshPrice(salon.data ? totals(pickServices(salon.data, draft.services)).priceMinor : null);
+
   const goBack = () => back("/book/time");
-  if (salon.error || me.error) {
+  // A failed refresh is no reason to take away a screen that has its data.
+  if ((salon.error && !salon.data) || (me.error && !me.data)) {
     return (
       <Screen onBack={goBack}>
         <ScreenError error={salon.error ?? me.error} onRetry={() => (salon.error ? salon.refetch() : me.refetch())} />

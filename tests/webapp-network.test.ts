@@ -17,7 +17,7 @@ interface QueriesModule {
 async function loadClient(online: boolean, fetchImpl: typeof fetch): Promise<ClientModule> {
   vi.resetModules();
   vi.stubGlobal("window", {});
-  vi.stubGlobal("navigator", { onLine: online });
+  vi.stubGlobal("navigator", { onLine: online, language: "uk" });
   vi.stubGlobal("fetch", fetchImpl);
   return (await import(/* @vite-ignore */ CLIENT)) as ClientModule;
 }
@@ -53,3 +53,23 @@ describe("E17: no network", () => {
   });
 });
 
+
+describe("E16–E18a: every failure has words for a person", () => {
+  it("a code, or an answer that is not even JSON → the right text, never an English system error", async () => {
+    const answer = (status: number, body: string) => vi.fn(async () => new Response(body, { status })) as unknown as typeof fetch;
+    const code = (c: string) => JSON.stringify({ error: { code: c } });
+    const cases: [number, string, string][] = [
+      [502, "<html>Bad gateway</html>", "e.server"],
+      [500, code("INTERNAL"), "e.server"],
+      [429, code("RATE_LIMITED"), "e.rate"],
+      [401, code("INIT_DATA_EXPIRED"), "e.session"],
+    ];
+    const STATE = "../webapp/src/components/QueryState";
+    for (const [status, body, key] of cases) {
+      const { request } = await loadClient(true, answer(status, body));
+      const { errorKey } = (await import(/* @vite-ignore */ STATE)) as { errorKey(err: unknown): string };
+      const err = await request("GET", "/me").catch((e: unknown) => e);
+      expect(errorKey(err), `${status} ${body}`).toBe(key);
+    }
+  });
+});

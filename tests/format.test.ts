@@ -1,6 +1,6 @@
 // TX-04 (08-quality §2.9): Mini App formats for uk-UA and en-US (04-flows §0), always in the salon's zone.
-import { describe, expect, it } from "vitest";
-import { dateFull, dateShortOf, duration, monthTitle, price, rating, slotLabel, time, timeRange, tzCity } from "../webapp/src/lib/format";
+import { afterEach, describe, expect, it } from "vitest";
+import { dateFull, dateShortOf, deviceTime, deviceTzDiffers, duration, monthTitle, price, rating, slotLabel, time, timeRange, tzCity } from "../webapp/src/lib/format";
 import { pluralForm } from "../webapp/src/texts/plural";
 import { kyiv } from "./helpers/api";
 
@@ -53,5 +53,32 @@ describe("TX-04: Mini App formats", () => {
     expect(tzCity("America/New_York", "en")).toBe("New York");
     expect([1, 2, 5, 11, 21, 22, 25].map((n) => pluralForm("uk", n))).toEqual(["one", "few", "many", "many", "one", "few", "many"]);
     expect([1, 2].map((n) => pluralForm("en", n))).toEqual(["one", "many"]);
+  });
+});
+
+describe("E6: a client in another time zone", () => {
+  const home = process.env.TZ;
+  afterEach(() => {
+    if (home === undefined) delete process.env.TZ;
+    else process.env.TZ = home;
+  });
+
+  it("the note above the times shows only when the phone's clock differs from the salon's", () => {
+    const now = kyiv("2026-12-18", "14:30");
+    process.env.TZ = "Europe/Warsaw";
+    expect(deviceTzDiffers(tz, now)).toBe(true);
+    expect(deviceTime("uk", now)).toBe("13:30");
+    expect(deviceTime("en", now)).toBe("1:30 PM");
+    process.env.TZ = "Europe/Kyiv";
+    expect(deviceTzDiffers(tz, now)).toBe(false);
+    process.env.TZ = "Europe/Helsinki"; // another zone, the same time: nothing to warn about
+    expect(deviceTzDiffers(tz, now)).toBe(false);
+  });
+
+  it("the times themselves stay in the salon's zone", () => {
+    process.env.TZ = "America/New_York";
+    expect(time(kyiv("2026-12-18", "14:30"), tz, "uk")).toBe("14:30");
+    expect(tzCity(tz, "uk")).toBe("Києвом");
+    expect(tzCity(tz, "en")).toBe("Kyiv");
   });
 });

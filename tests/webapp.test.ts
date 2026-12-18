@@ -1,7 +1,7 @@
 // Mini App launch bugs found on a phone (stage 5, part A).
 import { describe, expect, it } from "vitest";
 import type { BookingDto, SalonDto } from "../shared/types";
-import { beforeDeadline, draftFromBooking, movedBooking, reviewedBooking, withoutBooking } from "../webapp/src/lib/booking";
+import { beforeDeadline, draftFromBooking, movedBooking, priceChanged, reviewedBooking, withoutBooking } from "../webapp/src/lib/booking";
 import { applyMainButton, isRestorable, mainButtonParams, routeFromHash } from "../webapp/src/lib/launch";
 
 describe("Mini App launch", () => {
@@ -118,3 +118,12 @@ describe("native MainButton", () => {
   });
 });
 
+
+describe("E9: the price changed while booking", () => {
+  it("is told about once both prices are known, and not when the draft is cleared after the booking", () => {
+    expect(priceChanged(45_000, 50_000)).toBe(true);
+    expect(priceChanged(45_000, 45_000)).toBe(false);
+    expect(priceChanged(null, 45_000)).toBe(false);
+    expect(priceChanged(45_000, 0)).toBe(false);
+  });
+});
