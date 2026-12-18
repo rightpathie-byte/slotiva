@@ -2,7 +2,8 @@
 import { CalendarCheck, Car, Check, Eye, HandHeart, LayoutDashboard, Scissors, Sparkles, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { PRESETS, THEMES, type PresetId } from "../../../shared/types";
+import { PRESETS, THEMES } from "../../../shared/constants";
+import type { PresetId } from "../../../shared/types";
 import { useSetDemoTheme, useSetPreset } from "../api/demo";
 import { useMe } from "../api/queries";
 import { jump } from "../lib/nav";

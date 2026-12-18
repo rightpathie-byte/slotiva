@@ -2,34 +2,21 @@
 // stale session screen (E16), draft restore (E8), offline banner and toasts.
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Route, Router, Switch } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import type { MeDto } from "../../shared/types";
+import { prefetchStaff } from "./api/admin";
 import { ApiError, setSessionExpiredHandler } from "./api/client";
 import { queryClient, useMe } from "./api/queries";
 import { DevLinks } from "./components/DevLinks";
 import { EmptyState } from "./components/EmptyState";
 import { OfflineBanner } from "./components/OfflineBanner";
-import { ScreenError } from "./components/QueryState";
 import { Toaster } from "./components/Toast";
 import { jump } from "./lib/nav";
 import { useOnboarded } from "./lib/onboarding";
 import { startParam } from "./lib/telegram";
-import { Away } from "./screens/admin/Away";
-import { ClientCard } from "./screens/admin/ClientCard";
-import { Clients } from "./screens/admin/Clients";
-import { Hours } from "./screens/admin/Hours";
-import { MasterCard } from "./screens/admin/MasterCard";
-import { Masters } from "./screens/admin/Masters";
-import { More } from "./screens/admin/More";
-import { NewBooking } from "./screens/admin/NewBooking";
-import { Schedule } from "./screens/admin/Schedule";
-import { Services as AdminServices } from "./screens/admin/Services";
-import { Settings } from "./screens/admin/Settings";
-import { SheetsConnect } from "./screens/admin/SheetsConnect";
-import { Stats } from "./screens/admin/Stats";
-import { Today } from "./screens/admin/Today";
+import { warmUp } from "./lib/warmUp";
 import { Confirm } from "./screens/client/Confirm";
 import { Contact } from "./screens/client/Contact";
 import { Go } from "./screens/client/Go";
@@ -43,9 +30,12 @@ import { Review } from "./screens/client/Review";
 import { Services } from "./screens/client/Services";
 import { Success } from "./screens/client/Success";
 import { Time } from "./screens/client/Time";
-import { MasterDay } from "./screens/master/MasterDay";
 import { setLang, useT } from "./texts";
 import { setSalonTheme } from "./theme/applyTelegramTheme";
+
+/** The salon's side is a separate file: clients never download it. */
+const loadStaff = () => import("./screens/StaffRoutes");
+const StaffRoutes = lazy(() => loadStaff().then((m) => ({ default: m.StaffRoutes })));
 
 // ---------- E16: one flag for the whole app ----------
 let expired = false;
@@ -92,30 +82,24 @@ function MeSync() {
     setSalonTheme(me.data.salon.theme);
     setLang(me.data.lang);
   }, [me.data]);
+  // An admin or a master gets their part in the background, so that switching to it does not wait.
+  const staff = !!me.data && (me.data.roles.admin || me.data.roles.masterId !== null);
+  useEffect(() => {
+    if (!staff) return;
+    const id = setTimeout(() => {
+      void warmUp(loadStaff);
+      if (me.data) void prefetchStaff(me.data).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(id);
+    // Once per opening and per salon (a new niche is a new salon), not on every refresh of /me.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staff, me.data?.salon.preset]);
   return null;
 }
 
 /** Home, or the onboarding once (C-01) — no jump, so there is nothing to flicker. */
 function Start() {
   return useOnboarded() ? <Home /> : <Onboarding />;
-}
-
-/**
- * Staff screens: anyone else sees the client's home, without an error (F-A1). The server checks roles itself;
- * this only picks the screen.
- */
-function Staff({ role, children }: { role: "admin" | "master"; children: ReactNode }) {
-  const me = useMe();
-  if (me.error && !me.data) {
-    return (
-      <main className="pt-safe">
-        <ScreenError error={me.error} onRetry={() => me.refetch()} />
-      </main>
-    );
-  }
-  if (!me.data) return null;
-  const allowed = role === "admin" ? me.data.roles.admin : me.data.roles.masterId !== null;
-  return allowed ? children : <Start />;
 }
 
 /** The day's limit of new sandboxes is reached: nothing would load, so one screen with the developer's contacts. */
@@ -148,105 +132,10 @@ function Routes() {
       <Route path="/review/:id" component={Review} />
       <Route path="/profile" component={Profile} />
       <Route path="/go/:payload" component={Go} />
-      <Route path="/admin">
-        <Staff role="admin">
-          <Today />
-        </Staff>
-      </Route>
-      <Route path="/admin/day">
-        <Staff role="admin">
-          <Schedule />
-        </Staff>
-      </Route>
-      <Route path="/admin/booking/:id">
-        <Staff role="admin">
-          <Schedule />
-        </Staff>
-      </Route>
-      <Route path="/admin/new">
-        <Staff role="admin">
-          <NewBooking />
-        </Staff>
-      </Route>
-      <Route path="/admin/more">
-        <Staff role="admin">
-          <More />
-        </Staff>
-      </Route>
-      <Route path="/admin/stats">
-        <Staff role="admin">
-          <Stats />
-        </Staff>
-      </Route>
-      <Route path="/admin/settings">
-        <Staff role="admin">
-          <Settings />
-        </Staff>
-      </Route>
-      <Route path="/admin/settings/:section">
-        {({ section }) => (
-          <Staff role="admin">
-            <Settings section={section} />
-          </Staff>
-        )}
-      </Route>
-      <Route path="/admin/sheets">
-        <Staff role="admin">
-          <SheetsConnect />
-        </Staff>
-      </Route>
-      <Route path="/admin/services">
-        <Staff role="admin">
-          <AdminServices />
-        </Staff>
-      </Route>
-      <Route path="/admin/masters">
-        <Staff role="admin">
-          <Masters />
-        </Staff>
-      </Route>
-      <Route path="/admin/clients">
-        <Staff role="admin">
-          <Clients />
-        </Staff>
-      </Route>
-      <Route path="/admin/masters/:id">
-        {({ id }) => (
-          <Staff role="admin">
-            <MasterCard id={decodeURIComponent(id)} />
-          </Staff>
-        )}
-      </Route>
-      <Route path="/admin/masters/:id/hours">
-        {({ id }) => (
-          <Staff role="admin">
-            <Hours id={decodeURIComponent(id)} />
-          </Staff>
-        )}
-      </Route>
-      <Route path="/admin/masters/:id/away">
-        {({ id }) => (
-          <Staff role="admin">
-            <Away id={decodeURIComponent(id)} />
-          </Staff>
-        )}
-      </Route>
-      <Route path="/admin/clients/:id">
-        {({ id }) => (
-          <Staff role="admin">
-            <ClientCard id={decodeURIComponent(id)} />
-          </Staff>
-        )}
-      </Route>
-      <Route path="/master">
-        <Staff role="master">
-          <MasterDay key="day" />
-        </Staff>
-      </Route>
-      <Route path="/master/week">
-        <Staff role="master">
-          <MasterDay key="week" view="week" />
-        </Staff>
+      <Route path={/^\/(?:admin|master)(?:\/|$)/}>
+        <Suspense fallback={null}>
+          <StaffRoutes otherwise={<Start />} />
+        </Suspense>
       </Route>
       {/* Unknown route (old link, a screen of a later stage) → home. */}
       <Route component={Start} />

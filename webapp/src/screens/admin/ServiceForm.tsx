@@ -1,7 +1,8 @@
 // The service form (F-A5). Bookings keep their own name and price, so an edit never changes them (E9).
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
-import { SERVICE_PAYMENT_MODES, type AdminCatalogDto, type AdminServiceDto } from "../../../../shared/types";
+import { SERVICE_PAYMENT_MODES } from "../../../../shared/constants";
+import type { AdminCatalogDto, AdminServiceDto } from "../../../../shared/types";
 import { useSaveItem, useUpcoming, type ServiceBody } from "../../api/catalog";
 import { Button } from "../../components/Button";
 import { Notice } from "../../components/Notice";

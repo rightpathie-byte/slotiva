@@ -73,6 +73,7 @@ export const en: Record<TextKey, string> = {
 
   "e.session": "Session expired. Close and reopen the app.",
   "e.network": "Couldn't connect. Check your internet and try again.",
+  "e.rate": "Too many actions in a row. Wait a minute and try again.",
   "e.server": "Something went wrong on our side. Please try again in a minute.",
   "e.retry": "Try again",
   "e.refresh": "Refresh",

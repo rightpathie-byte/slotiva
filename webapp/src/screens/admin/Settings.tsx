@@ -3,7 +3,8 @@
 // Demo: the niche is here too, next to the style; changing it starts the sandbox over.
 import { CalendarClock, CalendarX, Check, Languages, Palette, ShieldCheck, Shapes, Store, UsersRound, Wallet } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LANGS, PAYMENT_MODES, PREPAY_TYPES, TIMEZONES, type AdminSettingsDto, type SettingsPatch } from "../../../../shared/types";
+import { LANGS, PAYMENT_MODES, PREPAY_TYPES, TIMEZONES } from "../../../../shared/constants";
+import type { AdminSettingsDto, SettingsPatch } from "../../../../shared/types";
 import { usePatchMe } from "../../api/mutations";
 import { useMe } from "../../api/queries";
 import { useSaveSettings, useSettings } from "../../api/settings";

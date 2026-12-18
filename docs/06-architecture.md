@@ -56,6 +56,7 @@
 │  ├─ optimize-media.ts           # assets/ → webapp/public/media/ (WebP 512 / 1280×720)
 │  └─ init-tenant.ts              # продакшн: створити салон із пресету + перших адмінів
 ├─ shared/
+│  ├─ constants.ts                # списки й межі без zod: звідси їх бере Mini App
 │  └─ types.ts                    # DTO API, коди помилок, enum-и статусів (спільні з Mini App)
 ├─ src/
 │  ├─ index.ts                    # Hono: /bot/webhook, /api/*, /pay/*, /ics/*, /media/*, scheduled()
@@ -355,6 +356,8 @@ idx (status, created_at) — звірка.
 Обробники: `/start` (+ payload `inv_m_`, `inv_a_`, `rebook_`, …), `/book`, `/my`, `/lang`, `/help`, `/admin` (demo), `message:contact`, callback-кнопки (`r:confirm:<id>`, `r:cancel:<id>`, `rv:<id>:<1-5>`, `adm:approve:<id>`, …), текст (коментар відгуку, якщо `bot_state.awaiting`, інакше E19). Усі надсилання — через `bot/send.ts`: 403 → `users.bot_blocked = 1`.
 
 ### 8.3 Cron — один `* * * * *`
+
+Спершу один запит `scheduler/due.ts`: що з таблиці нижче має роботу саме зараз. Решта не запускається, тож порожня хвилина — це 1 запит (кожна п'ята — 2).
 
 | Що | Коли | Ліміт за запуск |
 |---|---|---|

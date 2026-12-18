@@ -32,8 +32,10 @@ export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => get<{ me: MeDto }>("/me").then((r) => r.me) });
 }
 
+export const salonQuery = { queryKey: keys.salon, queryFn: () => get<{ salon: SalonDto }>("/salon").then((r) => r.salon), staleTime: 5 * 60_000 };
+
 export function useSalon() {
-  return useQuery({ queryKey: keys.salon, queryFn: () => get<{ salon: SalonDto }>("/salon").then((r) => r.salon), staleTime: 5 * 60_000 });
+  return useQuery(salonQuery);
 }
 
 export function useMyBookings(tab: "upcoming" | "past", enabled = true) {

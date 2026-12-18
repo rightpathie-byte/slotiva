@@ -2,7 +2,7 @@
 // (4th → hint T-LIMIT3, not an error); MainButton «Далі · 1 послуга» with names, duration and price above it.
 import { Ban, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { MAX_SERVICES_PER_VISIT } from "../../../../shared/types";
+import { MAX_SERVICES_PER_VISIT } from "../../../../shared/constants";
 import { useMe, useSalon } from "../../api/queries";
 import { EmptyState } from "../../components/EmptyState";
 import { iconFor } from "../../components/icons";

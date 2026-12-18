@@ -18,13 +18,16 @@
         addEventListener(
           "error",
           function (e) {
+            if (window.slotivaWarming) return; // loading ahead of time may fail quietly
             var t = e.target;
             var url = (t && (t.src || t.href)) || "";
             if ((t.tagName === "SCRIPT" || t.tagName === "LINK") && url.indexOf("/assets/") > -1) reloadOnce();
           },
           true,
         );
-        addEventListener("vite:preloadError", reloadOnce);
+        addEventListener("vite:preloadError", function () {
+          if (!window.slotivaWarming) reloadOnce();
+        });
         // Even when a stale file came back as HTML (no error event): no styles or an empty #root → reload once.
         addEventListener("load", function () {
           setTimeout(function () {

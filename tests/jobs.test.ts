@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clock } from "../src/api/context";
 import { logError, takeErrors } from "../src/core/log";
 import { digestMoment } from "../src/core/digest";
+import { couldBe, utcToLocal } from "../src/core/time";
 import { reminderVerdict, reviewVerdict } from "../src/core/reminders";
 import { runScheduled } from "../src/scheduler";
 import { SUBREQUEST_BUDGET } from "../src/scheduler/budget";
@@ -483,5 +484,34 @@ describe("«Надіслати нагадування зараз» (F-D5)", () =
 
     const p = await book(FRI);
     expect((await api.as(ADMIN)("POST", `/api/admin/bookings/${p.id}/remind-now`)).status).toBe(404);
+  });
+});
+
+describe("JB-12: an empty minute is cheap", () => {
+  it("nothing to do → one or two queries, and the time zone data is not touched", async () => {
+    const api2 = createTestApi({ MODE: "demo", DEV_TELEGRAM_ID: "1", DEFAULT_TIMEZONE: "Europe/Warsaw" }); // a zone no other test has loaded;
+    const at = Date.UTC(2026, 11, 15, 10, 1);
+    api2.t.sqlite.prepare("insert into daily_stats (day, errors, reported_at) values ('2026-12-14', 0, ?)").run(at - 3 * H);
+    const counter = { n: 0 };
+    const zone = vi.spyOn(Intl, "DateTimeFormat");
+    await runScheduled(api2.env, at, counter);
+    expect(counter.n).toBe(1);
+    await runScheduled(api2.env, at + 4 * MIN, (counter.n = 0, counter)); // every fifth minute looks for digests as well
+    expect(counter.n).toBe(2);
+    expect(zone).not.toHaveBeenCalled();
+    zone.mockRestore();
+  });
+
+  it("couldBe never says «no» when the exact clock says «yes»", () => {
+    for (const tz of ["Europe/Kyiv", "Asia/Kolkata", "America/New_York"])
+      for (const day of [Date.UTC(2026, 0, 15), Date.UTC(2026, 2, 29), Date.UTC(2026, 6, 15), Date.UTC(2026, 9, 25)])
+        for (let m = 0; m < 1440; m += 5) {
+          const now = day + m * MIN;
+          const { minute } = utcToLocal(now, tz);
+          for (const [from, to] of [[240, 420], [1195, 1320], [1430, 1560]] as const)
+            if ((minute >= from && minute < to) || (minute + 1440 >= from && minute + 1440 < to)) expect(couldBe(now, tz, from, to), `${tz} ${minute}`).toBe(true);
+        }
+    // Kyiv: noon is surely not the hour of the cleaning.
+    expect(couldBe(Date.UTC(2026, 11, 15, 10), "Europe/Kyiv", 240, 420)).toBe(false);
   });
 });

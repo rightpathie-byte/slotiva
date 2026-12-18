@@ -1,11 +1,12 @@
 // Demo (F-D2, F-D3): another niche, another style, the reset. The server answers with the new /me, so the theme and
 // the salon's name change after one request; every other answer in the cache is about the old salon and goes.
 import { useMutation } from "@tanstack/react-query";
+import { latestOnly } from "../lib/latestOnly";
 import type { MeDto, PresetId, ThemeId } from "../../../shared/types";
 import { toast } from "../components/Toast";
 import { resetDraft } from "../lib/draft";
 import { haptic } from "../lib/telegram";
-import { resetScheduleView } from "../screens/admin/Schedule";
+import { resetScheduleView } from "../lib/scheduleView";
 import { t } from "../texts";
 import { setSalonTheme } from "../theme/applyTelegramTheme";
 import { staffErrorToast } from "./admin";
@@ -34,23 +35,36 @@ export function useSetPreset() {
   });
 }
 
+/**
+ * The style repaints at once; the server hears only the last one chosen, one request at a time. Many quick taps do
+ * not race one another (an older answer would repaint back) and are not many requests (DM-10).
+ */
+const sendTheme = latestOnly(
+  (theme: ThemeId) => post<{ me: MeDto }>("/demo/theme", { theme }).then((r) => r.me),
+  (me) => {
+    queryClient.setQueryData(keys.me, me);
+    setSalonTheme(me.salon.theme);
+    return Promise.all([keys.salon, ["admin", "settings"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  },
+  (err) => {
+    const saved = queryClient.getQueryData<MeDto>(keys.me)?.salon.theme;
+    if (saved) setSalonTheme(saved);
+    staffErrorToast(err);
+  },
+);
+
+/** The style is saved once the taps stop: every save counts against the demo's daily allowance of changes. */
+const SETTLE_MS = 800;
+let settling: ReturnType<typeof setTimeout> | undefined;
+
 export function useSetDemoTheme() {
-  return useMutation({
-    mutationFn: (theme: ThemeId) => post<{ me: MeDto }>("/demo/theme", { theme }).then((r) => r.me),
-    onMutate: (theme) => {
-      const before = queryClient.getQueryData<MeDto>(keys.me)?.salon.theme;
+  return {
+    mutate: (theme: ThemeId) => {
       setSalonTheme(theme);
-      return before;
+      clearTimeout(settling);
+      settling = setTimeout(() => sendTheme(theme), SETTLE_MS);
     },
-    onSuccess: (me) => {
-      queryClient.setQueryData(keys.me, me);
-      return Promise.all([keys.salon, ["admin", "settings"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-    },
-    onError: (err, _theme, before) => {
-      if (before) setSalonTheme(before);
-      staffErrorToast(err);
-    },
-  });
+  };
 }
 
 export function useResetDemo() {

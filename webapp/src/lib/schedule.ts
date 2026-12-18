@@ -1,7 +1,8 @@
 // Pure schedule math for the admin and master screens (A-02, A-03): what to show on a day, free windows, load,
 // and which times the admin may pick. Working time and overlaps come from src/core/slots.ts — the same rules the
 // server applies.
-import { TIME_HOLDING_STATUSES, type AdminBookingDto, type AdminScheduleDto, type BookingStatus } from "../../../shared/types";
+import { TIME_HOLDING_STATUSES } from "../../../shared/constants";
+import type { AdminBookingDto, AdminScheduleDto, BookingStatus } from "../../../shared/types";
 import { adminTimeIssue, subtractRanges } from "../../../src/core/slots";
 import { addDays, DAY_MINUTES, localToUtc, MINUTE_MS, utcToLocal, weekday } from "../../../src/core/time";
 

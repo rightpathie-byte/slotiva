@@ -26,20 +26,21 @@ demoRoutes.use("*", async (c, next) => {
   await next();
 });
 
-demoRoutes.post("/preset", rateLimit("write"), async (c) => {
+demoRoutes.post("/preset", rateLimit("demo"), async (c) => {
   const { preset } = await readJson(c, demoPresetSchema);
   const { db, tenant, now } = c.var.ctx;
   return answer(c, preset === tenant.preset ? tenant : await refreshSandbox(db, c.env, tenant, now, { preset }));
 });
 
-demoRoutes.post("/theme", rateLimit("write"), async (c) => {
+// One row and nothing else: as many as a person can tap (DM-10).
+demoRoutes.post("/theme", rateLimit("screen"), async (c) => {
   const { theme } = await readJson(c, demoThemeSchema);
   const { db, tenant } = c.var.ctx;
   if (theme !== tenant.theme) await setSandboxTheme(db, tenant.id, theme);
   return answer(c, { ...tenant, theme });
 });
 
-demoRoutes.post("/reset", rateLimit("write"), async (c) => {
+demoRoutes.post("/reset", rateLimit("demo"), async (c) => {
   const { db, tenant, now } = c.var.ctx;
   return answer(c, await refreshSandbox(db, c.env, tenant, now));
 });

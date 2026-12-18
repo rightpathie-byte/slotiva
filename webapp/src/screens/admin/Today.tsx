@@ -26,7 +26,7 @@ import { useT } from "../../texts";
 import { AttentionSheet } from "./AttentionSheet";
 import { BookingSheet } from "./BookingSheet";
 import { presetNewBooking } from "./NewBooking";
-import { openDay } from "./Schedule";
+import { openDay } from "../../lib/scheduleView";
 
 /** Visits to come shown here; the rest is in «Увесь день». */
 const NEXT = 3;

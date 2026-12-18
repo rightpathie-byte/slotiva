@@ -4,10 +4,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { DEFAULT_SETTINGS } from "../../../shared/types";
 import { card, withMarker } from "../../bot/card";
 import { masterOpenKeyboard } from "../../bot/keyboards";
-import { digestMoment } from "../../core/digest";
+import { digestMoment, digestWindow } from "../../core/digest";
 import { formatDateFull, formatTime, servicesShort } from "../../core/format";
 import { pluralForm } from "../../core/plural";
-import { addDays, dayRangeUtc, HOUR_MS, localDate, MINUTE_MS } from "../../core/time";
+import { addDays, couldBe, dayRangeUtc, hm, HOUR_MS, localDate, MINUTE_MS } from "../../core/time";
 import { dataSourceFor } from "../../data/source";
 import { inIds, rawBatch } from "../../db/batch";
 import type { Db } from "../../db/client";
@@ -25,11 +25,18 @@ const MAX_TEXT = 3700;
 const DIGEST_TIME = sql`coalesce(json_extract(t.settings, '$.digestTime'), ${DEFAULT_SETTINGS.digestTime})`;
 const wanted = (now: number) => sql`(t.mode = 'production' or (t.mode = 'demo' and t.last_active_at >= ${now - DEMO_ACTIVE_MS}))`;
 
-export async function planDigests(db: Db, now: number): Promise<void> {
-  if (Math.floor(now / MINUTE_MS) % PLAN_EVERY_MIN !== 0) return;
+/** A cheap «surely not now», before the zone's own clock is asked. */
+const digestNear = (now: number, tz: string, at: string) => {
+  const { from, to } = digestWindow(hm(at));
+  return couldBe(now, tz, from, to);
+};
+
+/** true = some digests are planned now, perhaps already due. */
+export async function planDigests(db: Db, now: number): Promise<boolean> {
+  if (Math.floor(now / MINUTE_MS) % PLAN_EVERY_MIN !== 0) return false;
   const [groups] = await rawBatch(db, [sql`select distinct t.timezone as tz, ${DIGEST_TIME} as at from tenants t where ${wanted(now)}`]);
   const statements = ((groups?.results ?? []) as { tz: string; at: string }[]).flatMap(({ tz, at }) => {
-    const moment = digestMoment(now, tz, at);
+    const moment = digestNear(now, tz, at) ? digestMoment(now, tz, at) : null;
     if (moment === null) return [];
     return [
       sql`insert into scheduled_jobs (id, tenant_id, kind, ref_id, run_at, status, attempts)
@@ -42,7 +49,9 @@ export async function planDigests(db: Db, now: number): Promise<void> {
           where scheduled_jobs.run_at < excluded.run_at`,
     ];
   });
+  if (statements.length === 0) return false;
   await rawBatch(db, statements);
+  return true;
 }
 
 export interface DigestFor {

@@ -1,5 +1,5 @@
 // Free slots for one local day — docs/06-architecture.md §9.2, step by step. Pure function, no I/O.
-import { TIME_HOLDING_STATUSES, type BookingStatus } from "../../shared/types";
+import { TIME_HOLDING_STATUSES, type BookingStatus } from "../../shared/constants";
 import { addDays, diffDays, localDate, localToUtc, MINUTE_MS, utcToLocal } from "./time";
 
 export interface MinuteRange {

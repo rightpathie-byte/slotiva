@@ -6,6 +6,9 @@ const AHEAD_MS = 5 * MINUTE_MS;
 /** … and still worth sending this late, if the cron stood still. */
 const LATE_MS = 120 * MINUTE_MS;
 
+/** The local minutes in which `digestMoment` can answer; may run past midnight. */
+export const digestWindow = (at: number) => ({ from: at - AHEAD_MS / MINUTE_MS, to: at + LATE_MS / MINUTE_MS });
+
 /** The moment of the digest if it is due about now, else null. `digestTime`: "HH:MM" of the salon's day. */
 export function digestMoment(now: number, tz: string, digestTime: string): number | null {
   const today = localDate(now, tz);

@@ -3,7 +3,7 @@
 import { Search, UserPlus, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AdminClientDto } from "../../../../shared/types";
-import { MAX_SERVICES_PER_VISIT } from "../../../../shared/types";
+import { MAX_SERVICES_PER_VISIT } from "../../../../shared/constants";
 import { staffErrorToast, useAdminCreate, useAdminCreateVisit, useAdminWeek, useClientSearch } from "../../api/admin";
 import { useSalon } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";

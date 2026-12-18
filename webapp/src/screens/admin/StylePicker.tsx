@@ -1,7 +1,8 @@
 // «Стиль» (F-A12): three miniature home screens, each painted with the tokens of its own theme.
 // A tap repaints the whole app at once (≤ 250 ms), without a restart.
 import { Check } from "lucide-react";
-import { THEMES, type ThemeId } from "../../../../shared/types";
+import { THEMES } from "../../../../shared/constants";
+import type { ThemeId } from "../../../../shared/types";
 import { haptic } from "../../lib/telegram";
 import { useT } from "../../texts";
 import { useThemeId, useThemeMode } from "../../theme/useTheme";

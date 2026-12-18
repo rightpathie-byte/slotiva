@@ -124,3 +124,19 @@ describe("design system", () => {
     }
   });
 });
+
+describe("DS-06: what a client downloads", () => {
+  const imports = (f: string) =>
+    [...readFileSync(f, "utf8").matchAll(/^(?:import|export) (?!type\b)([^;]*?)from "([^"]+)";|import\("([^"]+)"\)/gm)].map((m) => ({ names: m[1] ?? "", from: m[2] ?? m[3] ?? "" }));
+
+  it("no zod in the Mini App: values come from shared/constants", () => {
+    const shared = files("src/core").filter((f) => /(time|slots|format|plural|phone|pricing)\.ts$/.test(f));
+    for (const f of [...code.filter((x) => !x.endsWith(".css")), ...shared])
+      for (const i of imports(f)) if (/shared\/types$|^zod/.test(i.from)) expect(i.names.replace(/type \w+,?|[{}\s]/g, ""), norm(f)).toBe("");
+  });
+
+  it("the salon's screens are reached only through StaffRoutes", () => {
+    const rest = code.filter((f) => !f.endsWith(".css") && !/screens\/(admin|master|StaffRoutes)/.test(norm(f)));
+    for (const f of rest) for (const i of imports(f)) expect(i.from, norm(f)).not.toMatch(/admin\/|master\/|screens\/admin|screens\/master/);
+  });
+});

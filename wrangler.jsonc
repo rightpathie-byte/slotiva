@@ -6,6 +6,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // A smaller script starts faster in a fresh isolate; source maps keep error traces readable.
+  "minify": true,
+  "upload_source_maps": true,
 
   // Mini App build, served by the same Worker. These paths hit the Worker code first;
   // everything else is static, with SPA fallback to index.html.

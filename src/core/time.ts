@@ -106,3 +106,18 @@ export function hm(value: string): number {
 export function minutesToHm(minute: number): string {
   return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
 }
+
+/** Offsets a zone can have, minutes. Others: anything on Earth. */
+const OFFSETS: Record<string, readonly [number, number]> = { "Europe/Kyiv": [120, 180] };
+
+/**
+ * Could the clock in `tz` show a time in [from, to) minutes now? false is certain, true is to be checked
+ * exactly. Needs no time zone data, which takes over 10 ms of CPU to load in a fresh isolate.
+ */
+export function couldBe(now: number, tz: string, from: number, to: number): boolean {
+  const [lo, hi] = OFFSETS[tz] ?? [-12 * 60, 14 * 60];
+  if (hi - lo + (to - from) >= DAY_MINUTES) return true;
+  const utc = Math.floor(now / MINUTE_MS) % DAY_MINUTES;
+  // Local time is somewhere in [utc + lo, utc + hi]; does it meet [from, to) on this day or a neighbouring one?
+  return [-DAY_MINUTES, 0, DAY_MINUTES].some((d) => utc + lo + d < to && utc + hi + d >= from);
+}

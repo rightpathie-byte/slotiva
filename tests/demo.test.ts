@@ -15,6 +15,7 @@ import { getPreset, presetCatalog } from "../src/presets";
 import { runScheduled } from "../src/scheduler";
 import { SUBREQUEST_BUDGET } from "../src/scheduler/budget";
 import { IDLE_MS, SANDBOXES_PER_RUN } from "../src/scheduler/jobs/demoCleanup";
+import { latestOnly } from "../webapp/src/lib/latestOnly";
 import { roleOf } from "../webapp/src/lib/role";
 import { bookingBody, call, createTestApi, H, idemKey, MIN, NOW, OKSANA, SVC, type Caller, type TestApi } from "./helpers/api";
 import { createTestDb } from "./helpers/d1";
@@ -373,6 +374,35 @@ describe("DM-07: another niche or style in one request", () => {
     expect((await guest("GET", "/api/salon")).body.salon.theme).toBe("sage");
     expect((await guest("POST", "/api/demo/preset", { preset: "clinic" })).body.me.salon.theme).toBe(getPreset("clinic").theme);
     expect((await guest("POST", "/api/demo/preset", { preset: "bakery" })).status).toBe(422);
+  });
+
+  it("DM-10: tapping the style many times in a row never blocks the other changes", async () => {
+    await open();
+    for (const theme of ["sage", "sand", "powder", "sage", "sand", "powder", "sage", "sand", "powder", "sage", "sand", "powder"])
+      expect((await guest("POST", "/api/demo/theme", { theme })).status).toBe(200);
+    expect((await guest("POST", "/api/demo/preset", { preset: "clinic" })).status).toBe(200);
+    // A booking or a reschedule still has its whole minute's allowance.
+    expect(api.limits.write.counts.get(`write:${GUEST.id}`) ?? 0).toBe(0);
+  });
+
+  it("DM-10: quick taps on the style → one request at a time, only the last choice is sent and shown", async () => {
+    const sent: string[] = [];
+    const shownThemes: string[] = [];
+    const waiting: (() => void)[] = [];
+    const tap = latestOnly(
+      (v: string) => new Promise<string>((done) => (sent.push(v), waiting.push(() => done(v)))),
+      (v) => void shownThemes.push(v),
+      () => {},
+    );
+    for (const v of ["sage", "sand", "powder", "sage"]) tap(v);
+    expect(sent).toEqual(["sage"]);
+    waiting.shift()!();
+    await new Promise((r) => setTimeout(r));
+    expect(sent).toEqual(["sage", "sage"]);
+    expect(shownThemes).toEqual([]); // the first answer was overtaken
+    waiting.shift()!();
+    await new Promise((r) => setTimeout(r));
+    expect(shownThemes).toEqual(["sage"]);
   });
 
   it("the route tells the role", () => {

@@ -1,7 +1,8 @@
 // Applies theme + light/dark mode to <html> and paints Telegram's chrome in the token colors.
 // The theme comes from the salon (/api/me → salon.theme); the last one is cached in localStorage so the
 // next start paints the right colors before the network answers.
-import { THEMES, type ThemeId } from "../../../shared/types";
+import { THEMES } from "../../../shared/constants";
+import type { ThemeId } from "../../../shared/types";
 import { colorScheme, paintTelegramChrome } from "../lib/telegram";
 
 const CACHE_KEY = "slotiva.theme";
@@ -68,15 +69,14 @@ export function applyTheme(): void {
   if (changed) listeners.forEach((l) => l());
 }
 
-/** The salon theme came from /api/me or was picked in the settings: remembers it and cross-fades (≤ 250 ms). */
+/**
+ * The salon theme came from /api/me or was picked in the settings: remembers it and repaints at once. No fade: a fade
+ * of the whole page also made an open sheet see-through for a moment (decision 127).
+ */
 export function setSalonTheme(theme: ThemeId): void {
   if (theme === salonTheme) return;
   salonTheme = theme;
   write(CACHE_KEY, theme);
-  const root = document.documentElement;
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    root.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
-  }
   applyTheme();
 }
 

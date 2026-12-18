@@ -2,7 +2,8 @@
 // Clients are told right away; the period becomes time off. If something changed meanwhile, the bookings that are
 // left stay on the screen.
 import { useEffect, useState } from "react";
-import { UNAVAILABLE_REASONS, type AffectedBookingDto, type UnavailableReason } from "../../../../shared/types";
+import { UNAVAILABLE_REASONS } from "../../../../shared/constants";
+import type { AffectedBookingDto, UnavailableReason } from "../../../../shared/types";
 import { useAffected, useApplyAway, useCatalog, type Decision } from "../../api/catalog";
 import { useSalon } from "../../api/queries";
 import { Button } from "../../components/Button";

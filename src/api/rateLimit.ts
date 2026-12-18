@@ -5,9 +5,10 @@ import type { Env } from "../env";
 import type { AppEnv } from "./context";
 import { fail } from "./errors";
 
-export type LimitKind = "write" | "read" | "admin" | "screen";
+/** `demo`: the demo switch counts apart, so that trying niches never blocks a booking (DM-10). */
+export type LimitKind = "write" | "read" | "admin" | "screen" | "demo";
 
-const BINDING = { write: "RL_WRITE", read: "RL_READ", admin: "RL_ADMIN", screen: "RL_ADMIN" } as const satisfies Record<LimitKind, keyof Env>;
+const BINDING = { write: "RL_WRITE", read: "RL_READ", admin: "RL_ADMIN", screen: "RL_ADMIN", demo: "RL_WRITE" } as const satisfies Record<LimitKind, keyof Env>;
 
 /** 429 RATE_LIMITED once the user goes over the limit of `kind`. Runs after authenticate (needs the tg id). */
 export function rateLimit(kind: LimitKind): MiddlewareHandler<AppEnv> {

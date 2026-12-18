@@ -1,38 +1,61 @@
 // Admin and master API hooks (06-architecture §7.3–7.4). Actions carry the version the screen showed: if somebody
 // changed the booking meanwhile, the screen is refreshed and says so (E21).
 import { keepPreviousData, useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import type { AdminBookingCardDto, AdminBookingDto, AdminClientDto, AdminScheduleDto, InviteDto, MasterScheduleDto, TimeOffDto, TimeOffKind } from "../../../shared/types";
+import type { AdminBookingCardDto, AdminBookingDto, AdminClientDto, AdminScheduleDto, InviteDto, MasterScheduleDto, MeDto, TimeOffDto, TimeOffKind } from "../../../shared/types";
 import { addDays } from "../../../src/core/time";
 import { toast } from "../components/Toast";
-import { timeRange } from "../lib/format";
-import { horizonRanges } from "../lib/schedule";
+import { timeRange, todayIn } from "../lib/format";
+import { horizonRanges, weekStart } from "../lib/schedule";
 import { getLang, plural, t } from "../texts";
 import { ApiError, del, get, post } from "./client";
 import { errorToast } from "./mutations";
-import { queryClient } from "./queries";
+import { queryClient, salonQuery } from "./queries";
 
 /** New bookings appear on an open schedule without a reload. */
 const REFRESH_MS = 60_000;
 const enc = encodeURIComponent;
 
+const adminWeekQuery = (monday: string | null) => ({
+  queryKey: ["admin", "schedule", monday],
+  queryFn: () => get<AdminScheduleDto>(`/admin/schedule?from=${monday}&to=${addDays(monday ?? "", 6)}`),
+});
+const aheadQuery = ({ from, to }: { from: string; to: string }) => ({
+  queryKey: ["admin", "schedule", "ahead", from, to],
+  queryFn: () => get<AdminScheduleDto>(`/admin/schedule?from=${from}&to=${to}`),
+});
+const masterWeekQuery = (monday: string | null) => ({
+  queryKey: ["master", "schedule", monday],
+  queryFn: () => get<MasterScheduleDto>(`/master/schedule?from=${monday}&to=${addDays(monday ?? "", 6)}`),
+});
+
+/**
+ * The data of the first screen of each staff role, asked for in the background: switching to the admin or the master
+ * then shows the day at once instead of a skeleton. Data fetched in the last 30 s is not asked for again.
+ */
+export async function prefetchStaff(me: MeDto): Promise<void> {
+  if (!me.roles.admin && me.roles.masterId === null) return;
+  const salon = await queryClient.ensureQueryData(salonQuery);
+  const today = todayIn(salon.timezone);
+  const monday = weekStart(today);
+  const fresh = { staleTime: 30_000 };
+  const jobs: Promise<void>[] = [];
+  if (me.roles.admin) {
+    jobs.push(queryClient.prefetchQuery({ ...adminWeekQuery(monday), ...fresh }));
+    for (const range of horizonRanges(today, salon.rules.horizonDays)) jobs.push(queryClient.prefetchQuery({ ...aheadQuery(range), ...fresh }));
+  }
+  if (me.roles.masterId !== null) jobs.push(queryClient.prefetchQuery({ ...masterWeekQuery(monday), ...fresh }));
+  await Promise.all(jobs);
+}
+
 /** Schedule of the week that starts on `monday`. */
 export function useAdminWeek(monday: string | null) {
-  return useQuery({
-    queryKey: ["admin", "schedule", monday],
-    queryFn: () => get<AdminScheduleDto>(`/admin/schedule?from=${monday}&to=${addDays(monday ?? "", 6)}`),
-    enabled: monday !== null,
-    refetchInterval: REFRESH_MS,
-  });
+  return useQuery({ ...adminWeekQuery(monday), enabled: monday !== null, refetchInterval: REFRESH_MS });
 }
 
 /** Every booking clients could have made from today to the horizon: the ones that wait may be weeks away. */
 export function useAdminAhead(today: string, horizonDays: number | undefined): AdminBookingDto[] {
   return useQueries({
-    queries: horizonDays === undefined ? [] : horizonRanges(today, horizonDays).map(({ from, to }) => ({
-      queryKey: ["admin", "schedule", "ahead", from, to],
-      queryFn: () => get<AdminScheduleDto>(`/admin/schedule?from=${from}&to=${to}`),
-      refetchInterval: REFRESH_MS,
-    })),
+    queries: horizonDays === undefined ? [] : horizonRanges(today, horizonDays).map((range) => ({ ...aheadQuery(range), refetchInterval: REFRESH_MS })),
     combine: (all) => all.flatMap((q) => q.data?.bookings ?? []),
   });
 }
@@ -58,12 +81,7 @@ export function useClientSearch(q: string, enabled: boolean) {
 }
 
 export function useMasterWeek(monday: string | null) {
-  return useQuery({
-    queryKey: ["master", "schedule", monday],
-    queryFn: () => get<MasterScheduleDto>(`/master/schedule?from=${monday}&to=${addDays(monday ?? "", 6)}`),
-    enabled: monday !== null,
-    refetchInterval: REFRESH_MS,
-  });
+  return useQuery({ ...masterWeekQuery(monday), enabled: monday !== null, refetchInterval: REFRESH_MS });
 }
 
 /** Everything a staff action may have changed, the client's own screens included (demo: the same person). */

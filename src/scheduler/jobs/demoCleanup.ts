@@ -2,7 +2,7 @@
 // from 04:00 to 07:00 Kyiv time, a few at a time: enough for a full day's limit of new ones, and no burst of writes.
 import { sql } from "drizzle-orm";
 import { logError } from "../../core/log";
-import { DAY_MINUTES, MINUTE_MS, utcToLocal } from "../../core/time";
+import { couldBe, DAY_MINUTES, MINUTE_MS, utcToLocal } from "../../core/time";
 import { rawBatch } from "../../db/batch";
 import type { Db } from "../../db/client";
 import { deleteSandbox } from "../../db/repos/demo";
@@ -17,6 +17,7 @@ const TO_MIN = 7 * 60;
 export const CLEANUP_COST = 1 + SANDBOXES_PER_RUN;
 
 export const cleanupTime = (now: number, tz: string): boolean => {
+  if (!couldBe(now, tz, FROM_MIN, TO_MIN)) return false;
   const { minute } = utcToLocal(now, tz);
   return minute >= FROM_MIN && minute < TO_MIN;
 };
