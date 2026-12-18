@@ -92,6 +92,14 @@
 /* Base rules live in the base layer, so Tailwind utilities (text-*, bg-*) always win over them. */
 @layer base {
 html,
+/* A long word without spaces (a name, a service) breaks instead of leaving the card; icons never shrink beside it. */
+body {
+  overflow-wrap: break-word;
+}
+svg {
+  flex-shrink: 0;
+}
+
 body {
   background: var(--bg);
   color: var(--text);

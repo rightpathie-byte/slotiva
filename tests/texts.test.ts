@@ -39,6 +39,26 @@ describe("texts", () => {
     }
   });
 
+  it("TX-05: a name never stands where Ukrainian needs another case («У Оксана Коваль…»)", () => {
+    // Fine: the start of a sentence or line, after punctuation, or after a word that keeps the name as it is.
+    const fine = /(^|[.!?:,(«—·>\n]\s*|(клієнта|майстер|прийме)\s)$/i;
+    // «Як вам візит до {master}?» waits for the author's decision (stage 13).
+    const waiting = new Set(["msg.review.text"]);
+    for (const set of sets) {
+      for (const [key, value] of Object.entries(set.uk)) {
+        if (waiting.has(key)) continue;
+        for (const m of value.matchAll(/\{(client|master|new_master|old_master|other_master)\}/g)) expect(value.slice(0, m.index), `${key}: «${value}»`).toMatch(fine);
+      }
+    }
+  });
+
+  it("TX-06: «{n} записи» only in texts with plural forms", () => {
+    const limited = new Set(["s.visit.days", "adm.b.visit"]); // {n} is 2 or 3 only
+    for (const set of sets) {
+      for (const [key, value] of Object.entries(set.uk)) if (!/\.(one|few|many)$/.test(key) && !limited.has(key)) expect(value, key).not.toMatch(/\{n\} (?!хв|год)[а-яіїєґ]{3,}/);
+    }
+  });
+
   it("no forbidden words (03-brand §4)", () => {
     const forbidden = /помилка сервера|невалідн|операці|користувач|шановн|lorem|\btest\b/i;
     for (const value of [...Object.values(uk), ...Object.values(en)]) expect(value).not.toMatch(forbidden);

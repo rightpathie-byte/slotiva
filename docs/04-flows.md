@@ -171,7 +171,7 @@
 | Плашка часового поясу | Час указано за {city}. У вас зараз {local_time}. | Times are in {city} time. It's {local_time} where you are. |
 | День без слотів | На цей день вільного часу немає. Найближчий — {date}. | No free time on this day. Nearest: {date}. |
 | Кнопка | Показати {date} | Show {date} |
-| Усе зайнято | Найближчі 30 днів усе зайнято. Напишіть салону — спробуємо знайти час. | Fully booked for the next 30 days. Message the salon and we'll try to find a time. |
+| Усе зайнято | Найближчим часом усе зайнято. Напишіть салону — спробуємо знайти час. | Fully booked for now. Message the salon and we'll try to find a time. |
 | Підсумок над кнопкою | {services_short} · до {time} · {price} | {services_short} · until {time} · {price} |
 | CTA після вибору слоту | Далі · {day}, {time} | Next · {day}, {time} |
 
@@ -389,20 +389,20 @@
 
 | ID | UA | EN | Кнопки |
 |---|---|---|---|
-| MSG-REVIEW-THANKS | Дякуємо! Якщо хочете, напишіть пару слів для {master} у відповідь. | Thank you! Feel free to reply with a few words for {master}. | `[Записатися знову]↗` · `[Пропустити]` |
-| MSG-REVIEW-SORRY | Шкода, що візит не був ідеальним. Розкажіть у відповідь, що сталося, — адміністратор прочитає особисто. | Sorry your visit wasn't perfect. Reply and tell us what happened — the manager will read it personally. | `[Пропустити]` |
+| MSG-REVIEW-THANKS | Дякуємо! Якщо хочете, напишіть у відповідь пару слів для майстра. | Thank you! Feel free to reply with a few words for your pro. | `[Записатися знову]↗` · `[Пропустити]` |
+| MSG-REVIEW-SORRY | Шкода, що візит не був ідеальним. Розкажіть у відповідь, що сталося, — адміністратор прочитає особисто. | Sorry your visit wasn't perfect. Reply and tell us what happened — the admin will read it personally. | `[Пропустити]` |
 | MSG-REVIEW-COMMENT-OK | Дякуємо, передали! | Thanks, we've passed it on! | `[Записатися знову]↗` |
 | MSG-REVIEW-SKIP | Добре! Дякуємо за оцінку. | Got it! Thanks for rating. | — |
 
 ### F-C7. Мова (C-12)
 
-`/lang` → **MSG-LANG**: «Оберіть мову / Choose language» `[🇺🇦 Українська]` `[🇬🇧 English]` → «Готово, тепер Українською.» / «Done, switched to English.». У Mini App — Профіль → Мова, перемикання без перезапуску.
+`/lang` → **MSG-LANG**: «Оберіть мову / Choose language» `[🇺🇦 Українська]` `[🇬🇧 English]` → «Готово, тепер українською.» / «Done, switched to English.». У Mini App — Профіль → Мова, перемикання без перезапуску.
 
 ### F-C8. Обмеження (C-13)
 
 | ID | Коли | UA | EN |
 |---|---|---|---|
-| T-LIMIT-ACTIVE | ліміт майбутніх записів | У вас уже {n} майбутні записи. Щоб додати новий, скасуйте один або дочекайтеся візиту. | You already have {n} upcoming bookings. Cancel one or wait until a visit has passed. |
+| T-LIMIT-ACTIVE | ліміт майбутніх записів | one: У вас уже {n} майбутній запис. Щоб додати новий, скасуйте його або дочекайтеся візиту. · few: У вас уже {n} майбутні записи. Щоб додати новий, скасуйте один або дочекайтеся візиту. · many: У вас уже {n} майбутніх записів. Щоб додати новий, скасуйте один або дочекайтеся візиту. | one: You already have {n} upcoming booking. Cancel it or wait until the visit has passed. · other: You already have {n} upcoming bookings. Cancel one or wait until a visit has passed. |
 | S-BLOCKED | клієнт заблокований (на S-SERVICES замість списку) | На жаль, онлайн-запис для вас недоступний. Зв'яжіться із салоном — ми все вирішимо. | Online booking isn't available for you. Please contact the salon and we'll sort it out. |
 | T-PREPAY-REQUIRED | лічильник ≥ порогу (на S-CONFIRM, опція «на місці» прихована) | Для вашого запису потрібна передоплата. Вона зараховується у вартість послуги. | A deposit is required for your booking. It counts toward the service price. |
 
@@ -440,7 +440,7 @@
 | Картка клієнта (перехід) | {visits} візитів · {no_shows} неявок · {late_cancels} пізніх скасувань | {visits} visits · {no_shows} no-shows · {late_cancels} late cancellations |
 | Дії (майбутній) | Перенести · Скасувати запис | Reschedule · Cancel booking |
 | Дії (почався/минув) | Прийшов · Не прийшов | Arrived · No-show |
-| D-ADM-CANCEL | Скасувати запис {client} на {date} {time}? Клієнт отримає повідомлення{, передоплату буде повернено}. · `[Скасувати запис]` `[Залишити]` | Cancel {client}'s booking on {date} {time}? The client will be notified{ and the deposit refunded}. |
+| D-ADM-CANCEL | Скасувати запис на {date} {time}? {client} отримає повідомлення{, передоплату буде повернено}. · `[Скасувати запис]` `[Залишити]` | Cancel {client}'s booking on {date} {time}? The client will be notified{ and the deposit refunded}. |
 | T-NOSHOW | Позначили неявку. У клієнта {n} неявок. | Marked as no-show. Client has {n} no-shows. |
 
 Клієнт при скасуванні адміном отримує **MSG-CANCELLED-BY-SALON**: заголовок «На жаль, салон скасував ваш запис» / «Unfortunately, the salon cancelled your booking», цитата {візит}, низ «Передоплату **{prepay}** повернемо.» (якщо була) і «Оберіть інший час — будемо раді вас бачити.» / «Your **{prepay}** deposit will be refunded.», «Pick another time — we'd love to see you.» `[Обрати інший час]↗`.
@@ -451,8 +451,8 @@
 |---|---|---|
 | Вигляди | Список · Сітка · Тиждень | List · Grid · Week |
 | Минулі візити в списку | Сьогодні вже було {n} візити | {n} visits earlier today |
-| Картка запису, під «Прийшов / Не прийшов» | Можна не відмічати: за годину після кінця візит сам стане «Відбувся». | No need to mark it: an hour after the end it becomes Completed. |
-| D-ADM-CANCEL, клієнт без Telegram | Скасувати запис {client} на {date} {time}? Клієнт записаний телефоном і повідомлення не отримає — попередьте його дзвінком. | Cancel {client}'s booking on {date} {time}? This client booked by phone and won't get a message — please call them. |
+| Картка запису, під «Прийшов / Не прийшов» | Можна не позначати: за годину після кінця візит сам стане «Відбувся». | No need to mark it: an hour after the end it becomes Completed. |
+| D-ADM-CANCEL, клієнт без Telegram | Скасувати запис на {date} {time}? {client} не отримає повідомлення, бо запис зроблено телефоном. Попередьте дзвінком. | Cancel {client}'s booking on {date} {time}? This client booked by phone and won't get a message — please call them. |
 | S-ADM-NEW, кнопка, поки не все вибрано (веде до потрібного місця) | Оберіть або додайте клієнта · Введіть ім'я клієнта · Введіть телефон клієнта · Оберіть послугу · Оберіть майстра · Оберіть час | Choose or add a client · Enter the client's name · Enter the client's phone · Choose a service · Choose a pro · Choose a time |
 | Немає візитів до кінця дня | На сьогодні візитів більше немає. | No more visits today. |
 | Порожній день | На цей день записів немає. | No bookings on this day. |
@@ -473,8 +473,8 @@
 | Новий клієнт | Ім'я · Телефон | Name · Phone |
 | Послуги / Майстер / Дата й час | як у клієнта, але адміну видно й зайнятий час (сірим) | |
 | CTA | Створити запис на {time} | Create booking for {time} |
-| Помилка перетину | Цей час перетинається із записом {client} ({time_range}). Оберіть інший. | This overlaps with {client}'s booking ({time_range}). Choose another time. |
-| Помилка поза графіком | У {master} цей час не робочий. | {master} isn't working at this time. |
+| Помилка перетину | Цей час перетинається з іншим записом: {client}, {time_range}. Оберіть інший. | This overlaps with {client}'s booking ({time_range}). Choose another time. |
+| Помилка поза графіком | {master} у цей час не працює. | {master} isn't working at this time. |
 | T-CREATED | Запис створено | Booking created |
 
 **Послуги роблять різні майстри** (рішення 124): замість майстра й часу — «Оберіть, як зручніше» з картками S-PLANS і `[Обрати самостійно]`. Вручну: «Час до кожного майстра», для кожної частини — майстер і час.
@@ -498,9 +498,9 @@
 
 Форма: Фото · Ім'я · Посада · Послуги (мультивибір) · Порядок · Видимий. `[Запросити майстра]` → **MSG/T-INVITE**: «Надішліть майстру це посилання. Після переходу він бачитиме свій розклад.» `{link}` `[Скопіювати]` / «Send this link to the pro. Once opened, they'll see their schedule.». Посилання одноразове, діє 7 днів.
 
-Майстер переходить за `inv_m_{token}` → бот: «Вітаємо, {master}! Тепер ви бачите свій розклад у {salon_name} і отримуватимете сповіщення про записи.» / «Welcome, {master}! You can now see your schedule at {salon_name} and will get booking notifications.» `[Мій розклад]↗` / `[My schedule]↗`. Прострочене/використане посилання: «Посилання вже не дійсне. Попросіть адміністратора надіслати нове.» / «This link is no longer valid. Ask the manager for a new one.».
+Майстер переходить за `inv_m_{token}` → бот: «Вітаємо, {master}! Тепер ви бачите свій розклад у {salon_name} і отримуватимете сповіщення про записи.» / «Welcome, {master}! You can now see your schedule at {salon_name} and will get booking notifications.» `[Мій розклад]↗` / `[My schedule]↗`. Прострочене/використане посилання: «Посилання вже недійсне. Попросіть адміністратора надіслати нове.» / «This link is no longer valid. Ask the admin for a new one.».
 
-Адмін переходить за `inv_a_{token}` (запрошення з «Налаштування → Адміни») → бот: «Вітаємо! Тепер ви адміністратор {salon_name}: розклад, записи й сповіщення про них.» / «Welcome! You're now a manager at {salon_name}: schedule, bookings and their notifications.» `[Адмінка]↗` / `[Admin]↗`.
+Адмін переходить за `inv_a_{token}` (запрошення з «Налаштування → Адміни») → бот: «Вітаємо! Тепер ви адміністратор {salon_name}: розклад, записи й сповіщення про них.» / «Welcome! You're now an admin at {salon_name}: schedule, bookings and their notifications.» `[Адмінка]↗` / `[Admin]↗`.
 
 ### F-A7. Графіки (A-07)
 
@@ -636,7 +636,7 @@
 | `adm.cl.unblock` | Розблокувати | Unblock |
 | `adm.cl.reset` | Скинути лічильник | Reset counter |
 | `d.cl.block` | Заблокувати клієнта {client}? Записуватися онлайн буде не можна. | Block {client}? They won't be able to book online. |
-| `d.cl.reset` | Скинути неявки й пізні скасування {client}? Передоплата через них більше не вимагатиметься. | Reset {client}'s no-shows and late cancellations? They will no longer trigger a deposit. |
+| `d.cl.reset` | {client}: скинути неявки й пізні скасування? Передоплата через них більше не вимагатиметься. | Reset {client}'s no-shows and late cancellations? They will no longer trigger a deposit. |
 | `d.keep` | Залишити як є | Keep as is |
 
 ### F-A9. Сповіщення адміну (A-08)
@@ -656,7 +656,7 @@
 | ↳ автоматичне повернення не вдалося | ⚠️ Не вдалося автоматично повернути {amount}<br>цитата та сама<br>Поверніть вручну в кабінеті monobank. | ⚠️ Couldn't refund {amount} automatically<br>…<br>Please refund it manually in your monobank account. |
 | ↳ надійшла не та сума | ⚠️ Надійшла неочікувана сума {amount}<br>цитата та сама<br>Запис не підтверджено. Перевірте оплату в кабінеті monobank. | ⚠️ Unexpected payment of {amount}<br>…<br>The booking is not confirmed. Check the payment in your monobank account. |
 | MSG-ADM-REVIEW-LOW | ⚠️ Відгук {stars}★: {client}<br>цитата: Майстер: {master}, «{comment}» | ⚠️ {stars}★ review: {client}<br>Pro: {master}, "{comment}" |
-| MSG-ADM-SHEETS-FAIL | Не вдалося оновити Google Sheets. Спробуємо ще раз автоматично. Перевірте доступ до таблиці в налаштуваннях. | Couldn't update Google Sheets. We'll retry automatically. Check table access in settings. |
+| MSG-ADM-SHEETS-FAIL | Не вдалося оновити Google Sheets. Спробуємо ще раз автоматично. Перевірте доступ до таблиці в налаштуваннях. | Couldn't update Google Sheets. We'll retry automatically. Check spreadsheet access in settings. |
 
 Відхилення pending-запису → клієнту: заголовок «На жаль, салон не зможе прийняти вас» / «Unfortunately, the salon can't see you», цитата {візит}, низ: речення про передоплату (якщо була) і «Оберіть інший час.» / «Please choose another time.» `[Обрати інший час]↗`.
 
@@ -685,7 +685,7 @@
 | `adm.st.was` | було {value} | was {value} |
 | `adm.st.per_day` | Записи за днями | Bookings per day |
 | `adm.st.bookings` | Записи | Bookings |
-| `adm.st.avg` | Середній чек | Average check |
+| `adm.st.avg` | Середній чек | Average bill |
 | `adm.st.cancelled` | Скасування | Cancellations |
 | `adm.st.no_shows` | Неявки | No-shows |
 | `adm.st.rating` | Рейтинг | Rating |
@@ -727,7 +727,7 @@
 | `sheet.col.client` | Клієнт | Client |
 | `sheet.col.phone` | Телефон | Phone |
 | `sheet.col.services` | Послуги | Services |
-| `sheet.col.master` | Майстер | Master |
+| `sheet.col.master` | Майстер | Pro |
 | `sheet.col.total` | Сума, грн | Total, UAH |
 | `sheet.col.paid` | Оплачено, грн | Paid, UAH |
 | `sheet.col.status` | Статус | Status |
@@ -744,7 +744,7 @@
 | `sheet.source.phone` | Телефон | Phone |
 | `sheet.anonymous` | Клієнт #{n} | Client #{n} |
 | `sheet.service` | Послуга | Service |
-| `sheet.master` | Майстер | Master |
+| `sheet.master` | Майстер | Pro |
 
 ### F-A12. Налаштування (A-11) і клієнти (A-12)
 
@@ -894,7 +894,7 @@
 | E13 | Запис менш ніж за 2 год | Жодного нагадування | — | Обидва прапорці одразу |
 | E14 | Перенесення після нагадувань | Нові нагадування для нового часу | — | Прапорці скидаються |
 | E15 | Перехід на літній/зимовий час | Слоти коректні, без «зниклої» чи подвійної години | — | Розрахунок у TZ салону: Київ — за правилом переведення годинників (рішення 128), інші міста — через бібліотеку з базою tz; тести |
-| E15а | «Перенести» зі старого повідомлення, коли дедлайн минув | Одразу тост «Перенести вже не можна: до візиту лишилось замало часу.» / «It's too late to reschedule: the visit is too soon.» і «Мої записи» | Нічого | Без змін |
+| E15а | «Перенести» зі старого повідомлення, коли дедлайн минув | Одразу тост «Перенести вже не можна: до візиту лишилося замало часу.» / «It's too late to reschedule: the visit is too soon.» і «Мої записи» | Нічого | Без змін |
 | E16 | Застарілий initData (Mini App відкрито > 24 год) | «Сесія застаріла. Закрийте й відкрийте застосунок ще раз.» / «Session expired. Close and reopen the app.» | — | `401 INIT_DATA_EXPIRED` |
 | E17 | Немає мережі | T «Не вдалося з'єднатися. Перевірте інтернет і спробуйте ще раз.» + `[Спробувати ще раз]`; оптимістична зміна відкочується | — | — |
 | E18 | Сервер недоступний / невідома помилка | «Щось пішло не так з нашого боку. Спробуйте за хвилину.» / «Something went wrong on our side. Please try again in a minute.» | — | Помилка логується з request ID |

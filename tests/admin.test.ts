@@ -265,7 +265,7 @@ describe("AC-07: invites", () => {
     expect((await api.as(NEW)("GET", "/api/me")).body.me.roles.masterId).toBe(MARYNA(tid));
 
     await startPayload(STRANGER, `/start ${payload}`);
-    expect(sentTexts(STRANGER.id).at(-1)).toBe("Посилання вже не дійсне. Попросіть адміністратора надіслати нове.");
+    expect(sentTexts(STRANGER.id).at(-1)).toBe("Посилання вже недійсне. Попросіть адміністратора надіслати нове.");
     expect((await api.as(STRANGER)("GET", "/api/me")).body.me.roles.masterId).toBe(null);
   });
 
@@ -275,7 +275,7 @@ describe("AC-07: invites", () => {
     expect(payload).toMatch(/^inv_a_/);
     clock.now = () => NOW + 7 * 24 * H + 1;
     await startPayload(STRANGER, `/start ${payload}`);
-    expect(sentTexts(STRANGER.id).at(-1)).toBe("Посилання вже не дійсне. Попросіть адміністратора надіслати нове.");
+    expect(sentTexts(STRANGER.id).at(-1)).toBe("Посилання вже недійсне. Попросіть адміністратора надіслати нове.");
     clock.now = () => NOW;
 
     const ok = await admin("POST", "/api/admin/admins/invite");
@@ -290,7 +290,7 @@ describe("AC-07: invites", () => {
     await owner("GET", "/api/me");
     const link = async () => new URL((await owner("POST", "/api/admin/admins/invite")).body.link).searchParams.get("start");
     await startPayload(STRANGER, `/start ${await link()}`);
-    expect(sentTexts(STRANGER.id).at(-1)).toMatch(/^This link is no longer valid|^Посилання вже не дійсне/);
+    expect(sentTexts(STRANGER.id).at(-1)).toMatch(/^This link is no longer valid|^Посилання вже недійсне/);
     await startPayload(ADMIN, `/start ${await link()}`);
     expect(sentTexts(ADMIN.id).at(-1)).toMatch(/^Welcome!|^Вітаємо!/);
   });

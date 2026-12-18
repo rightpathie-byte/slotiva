@@ -186,11 +186,11 @@ describe("invites", () => {
         { "X-Telegram-Bot-Api-Secret-Token": "s3cret" },
       );
     await start(ANNA, 1);
-    expect(texts(ANNA.id).at(-1)).toMatch(/^Посилання вже не дійсне/);
+    expect(texts(ANNA.id).at(-1)).toMatch(/^Посилання вже недійсне/);
     await start(ADMIN, 2);
     expect(texts(ADMIN.id).at(-1)).toMatch(/^Вітаємо!/);
     await start(ADMIN, 3);
-    expect(texts(ADMIN.id).at(-1)).toMatch(/^Посилання вже не дійсне/);
+    expect(texts(ADMIN.id).at(-1)).toMatch(/^Посилання вже недійсне/);
   });
 });
 

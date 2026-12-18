@@ -95,7 +95,7 @@ export function refused(err: unknown, t: T, upcoming: readonly BookingDto[] | un
   if (err.code === "SLOT_TAKEN") {
     for (const key of ["slots", "availability", "plans"]) queryClient.removeQueries({ queryKey: [key] });
     onTaken(err);
-  } else if (err.code === "LIMIT_ACTIVE") toast("error", t("t.limit_active", { n: upcoming ? groupVisits(upcoming).length : 3 }));
+  } else if (err.code === "LIMIT_ACTIVE") toast("error", t.plural("t.limit_active", upcoming ? groupVisits(upcoming).length : 3));
   else if (err.code === "CLIENT_BLOCKED") toast("error", t("s.blocked"));
   else if (err.code === "PREPAY_REQUIRED") {
     toast("error", t("t.prepay_required"));

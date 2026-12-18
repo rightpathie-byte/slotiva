@@ -113,7 +113,7 @@ export function ClientCard({ id }: { id: string }) {
                 <div key={r.id} className="flex flex-col gap-1 py-3">
                   <span className="t-footnote tnum flex items-center gap-1 text-text-muted">
                     <Star size={14} className="text-accent" aria-hidden="true" />
-                    {[r.rating, r.masterName, dateShort(r.createdAt, tz, lang)].filter(Boolean).join(" · ")}
+                    <span className="min-w-0">{[r.rating, r.masterName, dateShort(r.createdAt, tz, lang)].filter(Boolean).join(" · ")}</span>
                   </span>
                   {r.comment && <p className="t-callout [overflow-wrap:anywhere]">{r.comment}</p>}
                 </div>

@@ -316,7 +316,7 @@ describe("auto-status and reviews", () => {
   it("5★ → thanks, then one text message is the comment; the next one is ordinary text", async () => {
     const b = await visited();
     await tap(ANNA, `rv:${b.id}:5`);
-    expect(edits()[0]!.text).toMatch(/^Дякуємо! Якщо хочете, напишіть пару слів для /);
+    expect(edits()[0]!.text).toMatch(/^Дякуємо! Якщо хочете, напишіть у відповідь пару слів для майстра/);
     expect(edits()[0]!.buttons.map((x) => x.text)).toEqual(["Записатися знову", "Пропустити"]);
     await tap(ANNA, `rv:${b.id}:1`); // the second tap changes nothing
     await say(ANNA, "/help");

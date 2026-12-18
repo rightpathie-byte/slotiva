@@ -8,7 +8,7 @@ import { Avatar } from "./Avatar";
 /** 10:00–11:30 in the biggest size that fits: the English one with AM and PM is longer. */
 export function BigRange({ startAt, endAt, tz }: { startAt: number; endAt: number; tz: string }) {
   const range = timeRange(startAt, endAt, tz, useT().lang);
-  return <p className={`tnum whitespace-nowrap ${range.length > 11 ? "text-[32px] font-bold leading-[48px] tracking-[-0.02em]" : "t-hero"}`}>{range}</p>;
+  return <p className={`tnum whitespace-nowrap ${range.length > 11 ? "text-[32px] font-bold leading-[48px] tracking-[-0.02em]" : "t-hero max-[350px]:!text-[32px]"}`}>{range}</p>;
 }
 
 export function MasterAvatar({ salon, id, name = "", size }: { salon: SalonDto; id: string | null; name?: string; size: number }) {

@@ -9,7 +9,7 @@ export const barbershop: Preset = {
   short: "Brytva",
   tagline: { uk: "Стрижки й борода", en: "Haircuts and beards" },
   description: {
-    uk: "Барбершоп на Ярославовому Валу: чоловічі стрижки, борода, королівське гоління. Кава або чай поки чекаєте — за рахунок закладу.",
+    uk: "Барбершоп на Ярославовому Валу: чоловічі стрижки, борода, королівське гоління. Кава або чай, поки чекаєте, — за рахунок закладу.",
     en: "A barbershop on Yaroslaviv Val: men's haircuts, beard trims, royal shaves. Coffee or tea while you wait is on the house.",
   },
   address: { uk: "вул. Ярославів Вал, 22, Київ", en: "22 Yaroslaviv Val St, Kyiv" },
