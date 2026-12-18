@@ -34,7 +34,7 @@ export function Onboarding() {
   const me = useMe();
   const [i, setI] = useState(0);
   const reduce = useReducedMotion();
-  const demo = me.data?.mode !== "production";
+  const demo = me.data?.mode === "demo"; // not known yet → nothing about the demo
   const slides: Slide[] = [
     { icon: CalendarCheck, title: "s.onb.1.title", text: "s.onb.1.text" },
     { icon: BellRing, title: "s.onb.2.title", text: "s.onb.2.text" },

@@ -11,7 +11,7 @@ async function sendAbout(ctx: BotContext): Promise<void> {
   const { deps, lang } = ctx.state;
   const tenant = await tenantOf(ctx);
   const catalog = await dataSourceFor(deps.db, tenant, deps.now).catalog(tenant);
-  const lines = [t(lang, "msg.about.text", { salon_name: tenant.name, salon_description: lang === "uk" ? tenant.descriptionUk : tenant.descriptionEn })];
+  const lines = [t(lang, "msg.about.text", { salon_name: tenant.name, salon_description: lang === "uk" ? tenant.descriptionUk : tenant.descriptionEn }).trimEnd()]; // a new salon has no description yet
   const address = localAddress(tenant, lang);
   if (address) lines.push(t(lang, "msg.about.address", { address }));
   if (catalog.hours.length > 0) lines.push(t(lang, "msg.about.hours", { hours_summary: hoursSummary(catalog.hours, lang) }));
@@ -30,7 +30,7 @@ export function registerCallbacks(bot: Bot<BotContext>): void {
   });
   bot.callbackQuery(CB.dev, async (ctx) => {
     await ctx.answerCallbackQuery();
-    await sendDev(ctx);
+    if (ctx.state.deps.env.MODE === "demo") await sendDev(ctx);
   });
   bot.callbackQuery(/^lang:(uk|en)$/, async (ctx) => {
     const done = await chooseLang(ctx, ctx.match[1] as Lang);
