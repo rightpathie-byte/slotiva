@@ -1,4 +1,4 @@
-// GET /media/tg/:fileId — a master's photo kept by Telegram (06-architecture §7.6). Telegram's own file address
+// GET /media/tg/:fileId — a master's photo or the salon's cover, kept by Telegram (06-architecture §7.6). Telegram's own file address
 // contains the bot token, so the Worker fetches the picture itself and the address never leaves it, logs included.
 import type { Handler } from "hono";
 import { logError } from "../core/log";
@@ -32,13 +32,14 @@ export const telegramPhoto: Handler<{ Bindings: Env }> = async (c) => {
   const key = new URL(c.req.url).origin + `/media/tg/${fileId}`;
   const hit = await cache?.match(key);
   if (hit) return hit;
-  // Only photos of this salon's masters: the address must not open other files people send to the bot.
+  // Only the cover and the masters' photos of this salon: the address must not open other files people send to the bot.
   const db = getDb(c.env.DB);
   const salon = await findProductionTenant(db);
-  if (!salon || !(await hasMasterPhoto(db, salon.id, `tg:${fileId}`))) return c.text("not found", 404);
+  const photo = `tg:${fileId}`;
+  if (!salon || (salon.cover !== photo && !(await hasMasterPhoto(db, salon.id, photo)))) return c.text("not found", 404);
   const file = await fromTelegram(c.env, fileId);
   if (!file) {
-    logError("worker", new Error("Telegram did not give a master's photo"), { kind: "GET /media/tg" });
+    logError("worker", new Error("Telegram did not give a photo"), { kind: "GET /media/tg" });
     return c.text("unavailable", 502, { "Cache-Control": "no-store" });
   }
   // Telegram keeps every photo as JPEG, but sends it as a nameless file.

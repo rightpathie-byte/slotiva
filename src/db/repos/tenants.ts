@@ -82,7 +82,7 @@ export async function updateTenantSettings(db: Db, tenantId: string, settings: S
 }
 
 export type TenantPatch = Partial<
-  Pick<Tenant, "name" | "descriptionUk" | "descriptionEn" | "address" | "addressEn" | "lat" | "lng" | "phone" | "instagram" | "timezone" | "defaultLang" | "theme" | "sheetsId">
+  Pick<Tenant, "name" | "descriptionUk" | "descriptionEn" | "address" | "addressEn" | "lat" | "lng" | "phone" | "instagram" | "timezone" | "defaultLang" | "theme" | "sheetsId" | "cover">
 >;
 
 /** Changes the given columns and merges `rules` into the settings JSON in one statement (no read-modify-write). */

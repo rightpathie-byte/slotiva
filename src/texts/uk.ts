@@ -162,7 +162,10 @@ export const uk = {
   // Invites (F-A6, A-12)
   "msg.invite-m.text": "Вітаємо, {master}! Тепер ви бачите свій розклад у {salon_name} і отримуватимете сповіщення про записи.",
   "msg.invite-m.button": "Мій розклад",
-  "msg.master-photo.text": "Фото отримано. Хто на ньому?",
+  "msg.master-photo.text": "Фото отримано. Куди його поставити?",
+  "msg.master-photo.cover": "Обкладинка салону",
+  "msg.master-photo.cover-ok": "Обкладинку збережено.",
+  "msg.master-photo.cover-removed": "Обкладинку прибрано. Клієнти знову бачать типове фото.",
   "msg.master-photo.cancel": "Скасувати",
   "msg.master-photo.cancelled": "Добре, фото не збережено.",
   "msg.master-photo.ok": "Фото збережено. Майстер: <b>{master}</b>",

@@ -168,10 +168,11 @@ function SalonCard({ s }: { s: SalonDto | undefined }) {
   const lang = t.lang;
   const r = s ? salonRating(s) : null;
   const route = s ? mapsUrl(s) : null;
+  const [broken, setBroken] = useState<string | null>(null); // the salon's own cover comes from Telegram and may fail
   return (
     <div className="relative overflow-hidden rounded-lg bg-surface">
-      {s?.cover ? (
-        <img src={s.cover} alt="" className="h-[138px] w-full bg-tint object-cover object-[50%_70%] [filter:var(--cover-dim)]" />
+      {s?.cover && s.cover !== broken ? (
+        <img src={s.cover} alt="" onError={() => setBroken(s.cover)} className="h-[138px] w-full bg-tint object-cover object-[50%_70%] [filter:var(--cover-dim)]" />
       ) : (
         <div className={`h-[138px] bg-tint ${s ? "" : "skeleton"}`} />
       )}

@@ -603,6 +603,7 @@ export const uk = {
   "adm.set.style": "Стиль",
   "adm.set.salon": "Салон",
   "adm.set.name": "Назва",
+  "adm.set.cover_hint": "Щоб змінити обкладинку, надішліть фото боту в чат.",
   "adm.set.about_uk": "Опис українською",
   "adm.set.about_en": "Опис англійською",
   "adm.set.address": "Адреса",

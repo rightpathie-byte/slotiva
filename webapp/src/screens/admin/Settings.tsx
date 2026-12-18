@@ -139,6 +139,7 @@ function SectionBody({ s, open }: { s: AdminSettingsDto; open: Section }) {
     case "salon":
       return (
         <Card className={BLOCK}>
+          {!demo && <p className="t-footnote text-text-muted">{t("adm.set.cover_hint")}</p>}
           <SavedText label={t("adm.set.name")} value={s.salon.name} max={60} required onSave={(name) => salon({ name })} />
           <SavedText area label={t("adm.set.about_uk")} value={s.salon.descriptionUk} max={500} onSave={(descriptionUk) => salon({ descriptionUk })} />
           <SavedText area label={t("adm.set.about_en")} value={s.salon.descriptionEn} max={500} onSave={(descriptionEn) => salon({ descriptionEn })} />

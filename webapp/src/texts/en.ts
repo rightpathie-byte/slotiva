@@ -592,6 +592,7 @@ export const en: Record<TextKey, string> = {
   "adm.set.style": "Style",
   "adm.set.salon": "Salon",
   "adm.set.name": "Name",
+  "adm.set.cover_hint": "To change the cover, send a photo to the bot in the chat.",
   "adm.set.about_uk": "Description in Ukrainian",
   "adm.set.about_en": "Description in English",
   "adm.set.address": "Address",

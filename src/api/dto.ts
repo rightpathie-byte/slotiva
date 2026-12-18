@@ -92,7 +92,7 @@ export function salonDto(ctx: ApiCtx, catalog: Catalog, ratings: readonly Master
     lng: tenant.lng,
     phone: tenant.phone,
     instagram: tenant.instagram,
-    cover: getPreset(tenant.preset).cover ?? null,
+    cover: tenant.cover ? `/media/tg/${tenant.cover.slice(3)}` : (getPreset(tenant.preset).cover ?? null),
     timezone: tenant.timezone,
     theme: tenant.theme,
     rules: {

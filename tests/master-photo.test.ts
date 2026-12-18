@@ -2,9 +2,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pickSize } from "../src/bot/handlers/masterPhoto";
 import { setMasterPhoto, softDeleteMaster } from "../src/db/repos/catalogEdit";
+import { patchTenant } from "../src/db/repos/tenants";
 import { t } from "../src/texts/i18n";
 import { photoAddress } from "../webapp/src/lib/photo";
-import { BOT_TOKEN, call, createTestApi, makeMember, NOW, OKSANA, productionSalon, type TestApi } from "./helpers/api";
+import { BOT_TOKEN, bookingBody, call, createTestApi, kyiv, makeMember, NOW, OKSANA, productionSalon, type TestApi } from "./helpers/api";
 import { startFakeTelegram, type ApiCall, type FakeTelegram } from "./helpers/fakeTelegram";
 
 let tg: FakeTelegram;
@@ -73,6 +74,40 @@ describe("MP-01: the admin sends a photo and taps whose it is", () => {
     expect(pickSize(PHOTO)?.file_id).toBe(FILE);
     expect(pickSize(PHOTO.slice(0, 2))?.width).toBe(256);
     expect(pickSize([])).toBeUndefined();
+  });
+});
+
+describe("MP-04: the salon's own cover", () => {
+  const COVER = "AgACAgIAAxkBAAIB-photo_1280";
+  const cover = async () => (await api.as(CLIENT)("GET", "/api/salon")).body.salon.cover;
+
+  it("the stock photo until the admin sends one; then the app and the confirmation show it; it can be removed", async () => {
+    expect(await cover()).toBe("/media/salon/cover.webp");
+    const ask = (await photo(ADMIN)).find((c) => c.method === "sendMessage")!;
+    expect(JSON.stringify(ask.body.reply_markup)).toContain('"callback_data":"cv"');
+
+    expect(edited(await tap(ADMIN, "cv"))).toBe(t("uk", "msg.master-photo.cover-ok"));
+    expect(await cover()).toBe(`/media/tg/${COVER}`);
+    const from = tg.calls.length;
+    const r = await api.as(CLIENT)("POST", "/api/bookings", bookingBody("prod", kyiv("2026-12-15", "10:00"), { master: ID }));
+    expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+    expect(tg.calls.slice(from).find((c) => c.method === "sendPhoto" && c.body.chat_id === CLIENT.id)?.body.photo).toBe(COVER);
+
+    expect(edited(await tap(ADMIN, "cvx"))).toBe(t("uk", "msg.master-photo.cover-removed"));
+    expect(await cover()).toBe("/media/salon/cover.webp");
+  });
+
+  it("the photo is gone from the chat → says so; a client's forged tap changes nothing", async () => {
+    expect(edited(await tap(ADMIN, "cv", false))).toBe(t("uk", "msg.master-photo.failed"));
+    await tap(CLIENT, "cv");
+    expect(await cover()).toBe("/media/salon/cover.webp");
+  });
+
+  it("its address works only while it is the cover", async () => {
+    vi.stubGlobal("fetch", async (url: string) => (String(url).includes("/getFile") ? Response.json({ ok: true, result: { file_path: "photos/c.jpg" } }) : new Response("JPEG")));
+    expect((await call(api.env, "GET", `/media/tg/${COVER}`)).status).toBe(404);
+    await patchTenant(api.t.db, "prod", { cover: `tg:${COVER}` });
+    expect((await call(api.env, "GET", `/media/tg/${COVER}`)).status).toBe(200);
   });
 });
 

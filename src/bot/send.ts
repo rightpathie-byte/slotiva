@@ -36,14 +36,14 @@ export async function sendMessage(deps: SendDeps, chatId: number, text: string, 
 }
 
 /**
- * A photo by its address with the text under it. Telegram refused the photo (it could not load it, the text is over
+ * A photo by its address or Telegram file id with the text under it. Telegram refused the photo (it could not load it, the text is over
  * 1024 characters) → the same text goes without one: the confirmation matters more than its look. After a broken
  * connection nothing is repeated, the message may have arrived.
  */
-export async function sendPhoto(deps: SendDeps, chatId: number, photoUrl: string, text: string, options: Pick<NonNullable<SendOptions>, "reply_markup"> = {}): Promise<SendResult> {
+export async function sendPhoto(deps: SendDeps, chatId: number, photo: string, text: string, options: Pick<NonNullable<SendOptions>, "reply_markup"> = {}): Promise<SendResult> {
   let refused = false;
   const res = await attempt(deps, chatId, "sendPhoto", () =>
-    deps.api.sendPhoto(chatId, photoUrl, { caption: text, parse_mode: "HTML", ...options }).catch((e: unknown) => {
+    deps.api.sendPhoto(chatId, photo, { caption: text, parse_mode: "HTML", ...options }).catch((e: unknown) => {
       refused = e instanceof GrammyError && e.error_code !== 403 && e.error_code !== 429;
       throw e;
     }),

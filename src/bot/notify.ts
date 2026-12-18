@@ -183,8 +183,9 @@ function clientName(v: View): string {
   return v.client?.name ?? "";
 }
 
-/** The salon's cover as JPEG: photos by address must be JPEG to be safe. `npm run media` makes both. */
-function coverUrl(env: Env, tenant: Tenant): string | undefined {
+/** The salon's own cover by its Telegram file id, else the niche's one as JPEG: photos by address must be JPEG to be safe. `npm run media` makes both. */
+function coverPhoto(env: Env, tenant: Tenant): string | undefined {
+  if (tenant.cover) return tenant.cover.slice(3);
   const cover = getPreset(tenant.preset).cover;
   return cover ? `${env.PUBLIC_URL.replace(/\/+$/, "")}${cover.replace(/\.webp$/, ".jpg")}` : undefined;
 }
@@ -219,7 +220,7 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
 
   const booked: Outgoing = {
     audience: { to: "client" },
-    photo: coverUrl(env, tenant),
+    photo: coverPhoto(env, tenant),
     async build(lang) {
       const kb = new InlineKeyboard().webApp(t(lang, "msg.booked.my"), webAppUrl(env, "/my"));
       const maps = directionsUrl(tenant);

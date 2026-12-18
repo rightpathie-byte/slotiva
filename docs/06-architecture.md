@@ -174,6 +174,7 @@
 | demo_day | text | `YYYY-MM-DD` останнього скидання |
 | demo_changes | integer | Демо: витрачений за демо-день запас змін (DM-08) |
 | sheets_id | text null | ID Google-таблиці |
+| cover | text null | Своя обкладинка: `tg:<file_id>`; порожньо = типове фото ніші (рішення 135) |
 | last_active_at, created_at | integer | idx (mode, last_active_at) — для прибирання |
 
 **users** — людина Telegram (глобально)
@@ -338,7 +339,7 @@ idx (status, created_at) — звірка.
 
 ### 7.6 Медіа
 
-`GET /media/tg/:fileId` — фото майстрів, завантажені адміном через бота (продакшн): Worker бере файл через `getFile` і кешує в Cache API та браузері на 30 днів. Віддає лише фото майстрів цього салону, у демо — 404 (рішення 134); адреса файлу в Telegram містить токен, тому назовні не виходить. Без R2 — не потрібна платіжна картка в Cloudflare. Демо-фото — статика `/media/<preset>/*.webp`.
+`GET /media/tg/:fileId` — фото майстрів, завантажені адміном через бота (продакшн): Worker бере файл через `getFile` і кешує в Cache API та браузері на 30 днів. Віддає лише фото майстрів і обкладинку цього салону, у демо — 404 (рішення 134); адреса файлу в Telegram містить токен, тому назовні не виходить. Без R2 — не потрібна платіжна картка в Cloudflare. Демо-фото — статика `/media/<preset>/*.webp`.
 
 ## 8. Бот, вебхуки, cron
 
@@ -355,7 +356,7 @@ idx (status, created_at) — звірка.
 
 ### 8.2 Бот (grammY)
 
-Обробники: `/start` (+ payload `inv_m_`, `inv_a_`, `rebook_`, …), `/book`, `/my`, `/lang`, `/help`, `/admin` (demo), `message:contact`, `message:photo` (фото майстра, лише адмін у production), callback-кнопки (`r:confirm:<id>`, `r:cancel:<id>`, `rv:<id>:<1-5>`, `adm:approve:<id>`, …), текст (коментар відгуку, якщо `bot_state.awaiting`, інакше E19). Усі надсилання — через `bot/send.ts`: 403 → `users.bot_blocked = 1`.
+Обробники: `/start` (+ payload `inv_m_`, `inv_a_`, `rebook_`, …), `/book`, `/my`, `/lang`, `/help`, `/admin` (demo), `message:contact`, `message:photo` (фото майстра або обкладинка, лише адмін у production), callback-кнопки (`r:confirm:<id>`, `r:cancel:<id>`, `rv:<id>:<1-5>`, `adm:approve:<id>`, …), текст (коментар відгуку, якщо `bot_state.awaiting`, інакше E19). Усі надсилання — через `bot/send.ts`: 403 → `users.bot_blocked = 1`.
 
 ### 8.3 Cron — один `* * * * *`
 
