@@ -6,7 +6,7 @@ import { getPreset } from "../../presets";
 import type { Preset } from "../../presets/types";
 import { presetItemId } from "../ids";
 import { uah } from "../money";
-import { addDays, DAY_MINUTES, hm, HOUR_MS, localToUtc, MINUTE_MS, weekday } from "../time";
+import { DAY_MINUTES, hm, HOUR_MS, localDays, localToUtc, MINUTE_MS, type LocalDay } from "../time";
 import { clientName, POOL } from "./names";
 
 export interface SyntheticBooking {
@@ -21,7 +21,8 @@ export interface SyntheticBooking {
   status: BookingStatus;
   source: BookingSource;
   totalMinor: number;
-  services: { id: string; name: { uk: string; en: string }; priceMinor: number; durationMin: number }[];
+  /** Shared between requests: read only. */
+  services: readonly { readonly id: string; readonly name: { uk: string; en: string }; readonly priceMinor: number; readonly durationMin: number }[];
   review?: { rating: number; createdAt: number };
 }
 
@@ -116,10 +117,12 @@ function planOf(preset: Preset): PlanMaster[] {
 /** Services for one free span: together about `load` of it. */
 function fill(services: PlanMaster["services"], length: number, load: number, rng: Rng): PlanMaster["services"] {
   const out: PlanMaster["services"] = [];
+  const fits: PlanMaster["services"] = [];
   let left = Math.round(length * load);
   for (;;) {
+    fits.length = 0;
     // A quick job closes a gap once, not over and over: otherwise it would head the salon's «Топ послуг».
-    const fits = services.filter((s) => s.durationMin <= left && (s.durationMin > QUICK_MIN || !out.includes(s)));
+    for (const s of services) if (s.durationMin <= left && (s.durationMin > QUICK_MIN || !out.includes(s))) fits.push(s);
     if (fits.length === 0) return out;
     const s = pick(fits, rng);
     out.push(s);
@@ -152,58 +155,117 @@ function ratingOf(r: number): number {
   return r < 0.8 ? 5 : r < 0.96 ? 4 : 3;
 }
 
-function generateDay(req: SyntheticRequest, plan: PlanMaster[], date: string, out: SyntheticBooking[]): void {
-  const rng = mulberry32(hash(`${req.seed}:${req.preset}:${date}`));
-  const wd = weekday(date);
-  const midnight = localToUtc(date, 0, req.tz);
+/** A visit as drawn: everything except what depends on the moment it is looked at. */
+interface Drawn {
+  id: string;
+  masterId: string;
+  clientId: string;
+  clientName: string;
+  startAt: number;
+  endAt: number;
+  fate: number;
+  byClient: boolean;
+  source: BookingSource;
+  totalMinor: number;
+  services: SyntheticBooking["services"];
+  /** The client's stars, if they leave a review. */
+  stars: number | null;
+  reviewAt: number;
+}
+
+/**
+ * Days already drawn by this Worker instance: several screens in a row need the same ones. Not a state: without it the
+ * result is the same, only slower. The oldest go first.
+ */
+const drawn = new Map<string, readonly Drawn[]>();
+/** About two visitors' statistics; a day is ~10 KB. */
+const MAX_DRAWN_DAYS = 250;
+
+function drawDay(req: SyntheticRequest, plan: PlanMaster[], day: LocalDay): readonly Drawn[] {
+  const key = `${req.tenantId}|${req.seed}|${req.preset}|${req.tz}|${day.date}`;
+  const known = drawn.get(key);
+  if (known) return known;
+
+  const out: Drawn[] = [];
+  const rng = mulberry32(hash(`${req.seed}:${req.preset}:${day.date}`));
   // On the two days a year when the clock changes, every time is converted on its own.
-  const plain = localToUtc(date, DAY_MINUTES, req.tz) - midnight === DAY_MINUTES * MINUTE_MS;
-  const utc = (min: number) => (plain ? midnight + min * MINUTE_MS : localToUtc(date, min, req.tz));
-  const seen = new Set<string>();
-  let n = 0;
+  const plain = day.to - day.from === DAY_MINUTES * MINUTE_MS;
+  const women = WOMEN_SHARE[req.preset];
+  const seen: boolean[] = [];
   for (const master of plan) {
-    for (const [from, to] of master.spans[wd] as [number, number][]) {
+    const masterId = presetItemId(req.tenantId, "m", master.key);
+    for (const [from, to] of master.spans[day.weekday] as [number, number][]) {
       if (rng() < EMPTY_SPAN) continue;
       const chosen = fill(master.services, to - from, LOAD_MIN + rng() * (LOAD_MAX - LOAD_MIN), rng);
       const busy = chosen.reduce((sum, s) => sum + s.durationMin, 0);
       const pauses = gaps(to - from - busy, chosen.length + 1, rng);
       let at = from;
-      chosen.forEach((s, i) => {
+      for (let i = 0; i < chosen.length; i++) {
+        const s = chosen[i] as PlanMaster["services"][number];
         at += pauses[i] ?? 0;
-        const startAt = utc(at);
+        const startAt = plain ? day.from + at * MINUTE_MS : localToUtc(day.date, at, req.tz);
         const endAt = startAt + s.durationMin * MINUTE_MS;
         at += s.durationMin;
 
-        const woman = rng() < WOMEN_SHARE[req.preset];
+        const woman = rng() < women;
+        const first = woman ? POOL : 0;
         let no = Math.floor(rng() * POOL);
-        while (seen.has(`${woman}${no}`)) no = (no + 1) % POOL; // nobody comes twice a day
-        seen.add(`${woman}${no}`);
-        const [fate, side, phone, reviewed, stars, delay] = [rng(), rng(), rng(), rng(), rng(), rng()];
-        const status = statusAt(fate, side < 0.75, startAt, endAt, req.now);
-        const b: SyntheticBooking = {
-          id: `syn_${date}_${n++}`,
-          masterId: presetItemId(req.tenantId, "m", master.key),
+        while (seen[first + no]) no = (no + 1) % POOL; // nobody comes twice a day
+        seen[first + no] = true;
+        // The order of the draws is part of the result.
+        const fate = rng();
+        const byClient = rng() < 0.75;
+        const source = rng() < 0.25 ? "phone" : "telegram";
+        const reviewed = rng() < REVIEWED;
+        const stars = rng();
+        const delay = rng();
+        out.push({
+          id: `syn_${day.date}_${out.length}`,
+          masterId,
           clientId: `${SYN_CLIENT_PREFIX}${woman ? "w" : "m"}${no}`,
           clientName: clientName(woman, no),
           startAt,
           endAt,
-          status,
-          source: phone < 0.25 ? "phone" : "telegram",
+          fate,
+          byClient,
+          source,
           totalMinor: s.priceMinor,
           services: [{ id: presetItemId(req.tenantId, "svc", s.key), name: s.name, priceMinor: s.priceMinor, durationMin: s.durationMin }],
-        };
-        const reviewAt = endAt + 2 * HOUR_MS + Math.floor(delay * 20 * 60) * MINUTE_MS;
-        if (status === "completed" && reviewed < REVIEWED && reviewAt <= req.now) b.review = { rating: ratingOf(stars), createdAt: reviewAt };
-        out.push(b);
-      });
+          stars: reviewed ? ratingOf(stars) : null,
+          reviewAt: endAt + 2 * HOUR_MS + Math.floor(delay * 20 * 60) * MINUTE_MS,
+        });
+      }
     }
   }
+
+  if (drawn.size >= MAX_DRAWN_DAYS) drawn.delete(drawn.keys().next().value as string);
+  drawn.set(key, out);
+  return out;
+}
+
+/** The visit as it looks at `now`. Always a new object: the drawn one is shared between requests. */
+function reveal(d: Drawn, now: number): SyntheticBooking {
+  const status = statusAt(d.fate, d.byClient, d.startAt, d.endAt, now);
+  const b: SyntheticBooking = {
+    id: d.id,
+    masterId: d.masterId,
+    clientId: d.clientId,
+    clientName: d.clientName,
+    startAt: d.startAt,
+    endAt: d.endAt,
+    status,
+    source: d.source,
+    totalMinor: d.totalMinor,
+    services: d.services,
+  };
+  if (status === "completed" && d.stars !== null && d.reviewAt <= now) b.review = { rating: d.stars, createdAt: d.reviewAt };
+  return b;
 }
 
 /** Same input → same output. */
 export function generateDemoBookings(req: SyntheticRequest): SyntheticBooking[] {
   const plan = planOf(getPreset(req.preset));
   const out: SyntheticBooking[] = [];
-  for (let d = req.fromDate; d <= req.toDate; d = addDays(d, 1)) generateDay(req, plan, d, out);
+  for (const day of localDays(req.fromDate, req.toDate, req.tz)) for (const d of drawDay(req, plan, day)) out.push(reveal(d, req.now));
   return out;
 }

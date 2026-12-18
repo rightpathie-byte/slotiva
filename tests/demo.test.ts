@@ -51,6 +51,20 @@ describe("Synthetic bookings", () => {
     for (const b of generateDemoBookings(request())) if (b.startAt > NOW) expect(b.status).toBe("confirmed");
   });
 
+  it("DM-12: days already drawn are reused, yet every answer is its own and follows `now`", () => {
+    const first = generateDemoBookings(request());
+    const copy = structuredClone(first);
+    for (const b of first) b.status = "expired"; // what one request does to its rows…
+    expect(generateDemoBookings(request())).toEqual(copy); // …the next one never sees
+    const later = generateDemoBookings(request({ now: NOW + 10 * DAY }));
+    expect(later.some((b) => b.status === "completed")).toBe(true);
+    expect(generateDemoBookings(request())).toEqual(copy);
+    // Another salon with the same seed gets its own ids; a long range pushes the first days out and changes nothing.
+    expect(generateDemoBookings(request({ tenantId: "ten2" }))[0]!.masterId).toMatch(/^ten2:/);
+    generateDemoBookings(request({ fromDate: "2027-01-01", toDate: "2027-12-31" }));
+    expect(generateDemoBookings(request())).toEqual(copy);
+  });
+
   it.each(PRESETS)("DM-02: %s — 50–70% of the working time, inside the hours, no overlaps", (preset) => {
     const catalog = presetCatalog(preset, "ten1");
     for (const seed of [1, 7, 42, 2_000_000_000]) {
@@ -218,6 +232,15 @@ describe("A living salon from the first minute (D-01, D-02)", () => {
     const salon = (await guest("GET", "/api/salon")).body.salon;
     expect(salon.masters.reduce((n: number, m: { rating: { count: number } | null }) => n + (m.rating?.count ?? 0), 0)).toBeGreaterThan(20);
     for (const t of ["bookings", "clients", "reviews", "services", "masters", "demo_overrides", "scheduled_jobs"]) expect(count(t), t).toBe(0);
+  });
+
+  it("DM-13: no screen sorts by the language tables: loading them takes over half of the CPU limit", async () => {
+    await open();
+    const compare = vi.spyOn(String.prototype, "localeCompare");
+    for (const path of ["/api/salon", "/api/admin/stats?from=2026-11-14&to=2026-12-13", "/api/admin/clients?q=", "/api/admin/schedule?from=2026-12-14&to=2026-12-20"])
+      expect((await guest("GET", path)).status, path).toBe(200);
+    expect(compare).not.toHaveBeenCalled();
+    compare.mockRestore();
   });
 
   it("made-up clients: the list, the search, the card; they can't be blocked", async () => {

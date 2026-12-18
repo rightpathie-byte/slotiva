@@ -140,31 +140,27 @@ export class DemoSource extends ProductionSource {
   }
 
   override async statsInputs(tenant: Tenant, window: TimeWindow): Promise<StatsInputs> {
-    const stored = await super.statsInputs(tenant, window);
-    const synthetic = (await this.synthetics(tenant, window)).filter((s) => s.startAt >= window.from && s.startAt < window.to);
-    return {
-      bookings: [
-        ...stored.bookings,
-        ...synthetic.map((s) => ({
-          id: s.id,
-          synthetic: true,
-          masterId: s.masterId,
-          clientId: s.clientId,
-          startAt: s.startAt,
-          endAt: s.endAt,
-          status: s.status,
-          holdUntil: null,
-          source: s.source,
-          totalMinor: s.totalMinor,
-          paidMinor: 0,
-          services: s.services.map((x) => ({ id: x.id, name: x.name })),
-        })),
-      ],
-      reviews: [
-        ...stored.reviews,
-        ...synthetic.flatMap((s) => (s.review ? [{ masterId: s.masterId, rating: s.review.rating, createdAt: s.review.createdAt }] : [])),
-      ],
-    };
+    const { bookings, reviews } = await super.statsInputs(tenant, window);
+    // Two months of visits: one plain pass, no copies on the way (CPU time).
+    for (const s of await this.synthetics(tenant, window)) {
+      if (s.startAt < window.from || s.startAt >= window.to) continue;
+      bookings.push({
+        id: s.id,
+        synthetic: true,
+        masterId: s.masterId,
+        clientId: s.clientId,
+        startAt: s.startAt,
+        endAt: s.endAt,
+        status: s.status,
+        holdUntil: null,
+        source: s.source,
+        totalMinor: s.totalMinor,
+        paidMinor: 0,
+        services: s.services,
+      });
+      if (s.review) reviews.push({ masterId: s.masterId, rating: s.review.rating, createdAt: s.review.createdAt });
+    }
+    return { bookings, reviews };
   }
 
   override async masterRatings(tenant: Tenant, now: number): Promise<MasterRating[]> {
@@ -196,9 +192,12 @@ export class DemoSource extends ProductionSource {
       c.bookings.unshift({ id: s.id, startAt: s.startAt, status: s.status, masterId: s.masterId, totalMinor: s.totalMinor, services: s.services.map((x) => x.name) });
       if (s.review) c.reviews.unshift({ id: s.id, rating: s.review.rating, createdAt: s.review.createdAt, masterId: s.masterId });
     }
-    const last = (c: SyntheticClient) => Math.max(...c.bookings.map((b) => (b.startAt <= this.now ? b.startAt : 0)));
-    for (const c of byId.values()) c.bookings.sort((a, b) => b.startAt - a.startAt);
-    return [...byId.values()].sort((a, b) => last(b) - last(a));
+    const last = new Map<string, number>();
+    for (const c of byId.values()) {
+      c.bookings.sort((a, b) => b.startAt - a.startAt);
+      last.set(c.id, c.bookings.find((b) => b.startAt <= this.now)?.startAt ?? 0);
+    }
+    return [...byId.values()].sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0));
   }
 
   /** Borrowed from the made-up diary, one day at a time: no D1 reads or writes, and little CPU. */

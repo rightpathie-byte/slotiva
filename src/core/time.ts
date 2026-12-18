@@ -29,6 +29,15 @@ function lastSunday(year: number, month: number): number {
   return Date.UTC(year, month, 31 - new Date(Date.UTC(year, month, 31)).getUTCDay(), 1);
 }
 
+/** [start, end) of Kyiv summer time by year: asked for on every conversion. */
+const kyivSummer = new Map<number, readonly [number, number]>();
+
+function summerOf(year: number): readonly [number, number] {
+  let s = kyivSummer.get(year);
+  if (!s) kyivSummer.set(year, (s = [lastSunday(year, 2), lastSunday(year, 9)]));
+  return s;
+}
+
 /**
  * UTC offset of `tz` at moment `ms`, in minutes (Kyiv winter = 120, summer = 180).
  * Kyiv goes by the EU rule instead of the time zone data, which takes over 10 ms of CPU to load in a fresh isolate
@@ -37,7 +46,10 @@ function lastSunday(year: number, month: number): number {
 export function offsetMin(ms: number, tz: string): number {
   if (tz === "Europe/Kyiv") {
     const year = new Date(ms).getUTCFullYear();
-    if (year >= 2000 && year <= 2037) return ms >= lastSunday(year, 2) && ms < lastSunday(year, 9) ? 180 : 120;
+    if (year >= 2000 && year <= 2037) {
+      const [start, end] = summerOf(year);
+      return ms >= start && ms < end ? 180 : 120;
+    }
   }
   return tzOffset(tz, new Date(ms));
 }
@@ -69,7 +81,11 @@ export function weekday(date: string): number {
  */
 export function localToUtc(date: string, minute: number, tz: string): number {
   const { y, m, d } = parseDate(date);
-  const guess = Date.UTC(y, m - 1, d, 0, minute);
+  return wallToUtc(Date.UTC(y, m - 1, d, 0, minute), tz);
+}
+
+/** `guess` is the wall time written as if it were UTC. */
+function wallToUtc(guess: number, tz: string): number {
   const first = offsetMin(guess, tz);
   let ms = guess - first * MINUTE_MS;
   const second = offsetMin(ms, tz);
@@ -104,6 +120,31 @@ export function localDate(ms: number, tz: string): string {
 /** UTC bounds of a local day: [start of `date`, start of the next day). 23 or 25 hours on DST days. */
 export function dayRangeUtc(date: string, tz: string): { from: number; to: number } {
   return { from: localToUtc(date, 0, tz), to: localToUtc(addDays(date, 1), 0, tz) };
+}
+
+export interface LocalDay {
+  date: string;
+  /** 0 = Monday … 6 = Sunday. */
+  weekday: number;
+  /** UTC ms: [start of the day, start of the next one). */
+  from: number;
+  to: number;
+}
+
+/** Every local day of [from, to], inclusive. Much cheaper than addDays + dayRangeUtc for each of them. */
+export function localDays(from: string, to: string, tz: string): LocalDay[] {
+  const { y, m, d } = parseDate(from);
+  const out: LocalDay[] = [];
+  let utc = Date.UTC(y, m - 1, d);
+  let start = wallToUtc(utc, tz);
+  for (let date = formatUtcDate(utc); date <= to; date = formatUtcDate(utc)) {
+    const wd = (new Date(utc).getUTCDay() + 6) % 7;
+    utc += DAY_MINUTES * MINUTE_MS;
+    const end = wallToUtc(utc, tz);
+    out.push({ date, weekday: wd, from: start, to: end });
+    start = end;
+  }
+  return out;
 }
 
 /** "HH:MM" → minutes from midnight ("24:00" → 1440). */

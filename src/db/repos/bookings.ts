@@ -289,7 +289,7 @@ export async function statsRows(db: Db, tenantId: string, window: TimeWindow): P
       .where(and(inWindow, eq(payments.status, "success")))
       .groupBy(bookings.id),
   ]);
-  const servicesOf = new Map<string, StatsBooking["services"]>();
+  const servicesOf = new Map<string, StatsBooking["services"][number][]>();
   for (const i of items) {
     const list = servicesOf.get(i.bookingId) ?? [];
     list.push({ id: i.serviceId, name: { uk: i.nameUk, en: i.nameEn } });

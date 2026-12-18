@@ -6,8 +6,9 @@
 // - no-shows  = share among visits that are already over;
 // - load      = booked minutes / working minutes (hours − breaks − time off).
 import type { BookingStatus, Localized } from "../../shared/types";
+import { byId as byIdOrder } from "./ids";
 import { occupiesTime, subtractRanges } from "./slots";
-import { addDays, dayRangeUtc, diffDays, localToUtc, MINUTE_MS, weekday } from "./time";
+import { addDays, DAY_MINUTES, diffDays, localDays, localToUtc, MINUTE_MS } from "./time";
 
 export interface StatsBookingInput {
   masterId: string;
@@ -18,7 +19,7 @@ export interface StatsBookingInput {
   totalMinor: number;
   /** Paid online minus refunds. */
   paidMinor: number;
-  services: { id: string; name: Localized }[];
+  services: readonly { readonly id: string; readonly name: Localized }[];
 }
 
 export interface DayRangeInput {
@@ -94,17 +95,20 @@ export function figures(bookings: readonly StatsBookingInput[], ratings: readonl
   };
 }
 
-/** Visits per local day. Day borders are computed once per day, not once per booking (time-zone math is slow). */
+/** Visits per local day. The day is guessed from the time passed since the first one, then checked against its borders. */
 export function dailyCounts(bookings: readonly StatsBookingInput[], from: string, to: string, tz: string, now: number): { date: string; count: number }[] {
-  const days: { date: string; count: number; end: number }[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) days.push({ date: d, count: 0, end: dayRangeUtc(d, tz).to });
-  const start = dayRangeUtc(from, tz).from;
+  const days = localDays(from, to, tz);
+  const counts = days.map(({ date }) => ({ date, count: 0 }));
+  const start = days[0]?.from ?? Infinity;
   for (const b of bookings) {
     if (b.startAt < start || !isVisit(b, now)) continue;
-    const day = days.find((d) => b.startAt < d.end);
+    // An hour less: days are 23 or 25 hours long when the clock changes, so the guess is never too late.
+    let i = Math.max(0, Math.floor((b.startAt - start) / (DAY_MINUTES * MINUTE_MS) - 1 / 23));
+    while (i < days.length && b.startAt >= (days[i]?.to ?? Infinity)) i++;
+    const day = counts[i];
     if (day) day.count++;
   }
-  return days.map(({ date, count }) => ({ date, count }));
+  return counts;
 }
 
 /** Most booked services: how many visits had each one and its share of all visits. */
@@ -121,7 +125,7 @@ export function topServices(bookings: readonly StatsBookingInput[], now: number)
     }
   }
   return [...byId.values()]
-    .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id))
+    .sort((a, b) => b.count - a.count || byIdOrder(a, b))
     .slice(0, TOP_SERVICES)
     .map((s) => ({ ...s, pct: pct(s.count, visits) ?? 0 }));
 }
@@ -145,8 +149,8 @@ export function workMinutes(masterId: string, from: string, to: string, tz: stri
   );
   const off = w.timeOff.filter((o) => o.masterId === masterId);
   let total = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)) {
-    const spans = week[weekday(d)] ?? [];
+  for (const { date: d, weekday } of localDays(from, to, tz)) {
+    const spans = week[weekday] ?? [];
     if (off.length === 0) {
       total += spans.reduce((sum, [a, b]) => sum + b - a, 0);
       continue;

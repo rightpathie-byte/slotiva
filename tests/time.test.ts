@@ -1,6 +1,6 @@
 import { tzOffset } from "@date-fns/tz";
 import { describe, expect, it, vi } from "vitest";
-import { addDays, dayRangeUtc, diffDays, hm, localDate, localToUtc, minutesToHm, offsetMin, utcToLocal, weekday, HOUR_MS, MINUTE_MS } from "../src/core/time";
+import { addDays, dayRangeUtc, diffDays, hm, HOUR_MS, localDate, localDays, localToUtc, MINUTE_MS, minutesToHm, offsetMin, utcToLocal, weekday } from "../src/core/time";
 
 const KYIV = "Europe/Kyiv";
 
@@ -69,5 +69,16 @@ describe("time", () => {
     expect(hm("24:00")).toBe(1440);
     expect(() => hm("25:00")).toThrow();
     expect(minutesToHm(570)).toBe("09:30");
+  });
+});
+
+describe("localDays", () => {
+  it.each(["Europe/Kyiv", "Europe/Warsaw"])("%s: the same days as addDays + dayRangeUtc, clock changes included", (tz) => {
+    for (const [from, to] of [["2026-03-27", "2026-04-01"], ["2026-10-23", "2026-10-28"], ["2026-12-30", "2027-01-02"]] as const) {
+      const want = [];
+      for (let d: string = from; d <= to; d = addDays(d, 1)) want.push({ date: d, weekday: weekday(d), ...dayRangeUtc(d, tz) });
+      expect(localDays(from, to, tz)).toEqual(want);
+    }
+    expect(localDays("2026-12-02", "2026-12-01", tz)).toEqual([]);
   });
 });

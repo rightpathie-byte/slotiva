@@ -1,5 +1,6 @@
 // The salon catalog as the rest of the code sees it — the same shape whether it comes from D1 or from a preset.
 import type { BookingSource, BookingStatus, Localized, ServicePaymentMode } from "../../shared/types";
+import { byId } from "../core/ids";
 
 export interface CatalogLocation {
   id: string;
@@ -72,7 +73,7 @@ export function masterNameOf(c: Catalog, masterId: string): string {
 export function normalizeCatalog(c: Catalog): Catalog {
   const masterOrder = new Map(c.masters.map((m) => [m.id, m.sort]));
   const serviceOrder = new Map(c.services.map((s) => [s.id, s.sort]));
-  const bySort = <T extends { sort: number; id: string }>(a: T, b: T) => a.sort - b.sort || a.id.localeCompare(b.id);
+  const bySort = <T extends { sort: number; id: string }>(a: T, b: T) => a.sort - b.sort || byId(a, b);
   const byDay = (a: CatalogDayRange, b: CatalogDayRange) =>
     (masterOrder.get(a.masterId) ?? 0) - (masterOrder.get(b.masterId) ?? 0) || a.weekday - b.weekday || a.startMin - b.startMin;
   return {
@@ -143,7 +144,7 @@ export interface StatsBooking {
   totalMinor: number;
   /** Paid online minus refunds. */
   paidMinor: number;
-  services: { id: string; name: Localized }[];
+  services: readonly { readonly id: string; readonly name: Localized }[];
 }
 
 export interface StatsReview {

@@ -25,6 +25,12 @@ statsRoutes.get("/stats", async (c) => {
   const current = inputs.bookings.filter((b) => b.startAt >= start);
   const before = inputs.bookings.filter((b) => b.startAt < start);
   const ratings = (after: boolean) => inputs.reviews.filter((r) => r.createdAt >= start === after).map((r) => r.rating);
+  const ofMaster = new Map<string, typeof current>();
+  for (const b of current) {
+    const list = ofMaster.get(b.masterId);
+    if (list) list.push(b);
+    else ofMaster.set(b.masterId, [b]);
+  }
   const out: StatsDto = {
     from,
     to,
@@ -33,7 +39,7 @@ statsRoutes.get("/stats", async (c) => {
     days: dailyCounts(current, from, to, tz, now),
     topServices: topServices(current, now),
     masters: catalog.masters
-      .map((m) => ({ id: m.id, name: m.name, visible: m.visible, loadPct: loadPct(current, m.id, workMinutes(m.id, from, to, tz, { hours: catalog.hours, breaks: catalog.breaks, timeOff }), now) }))
+      .map((m) => ({ id: m.id, name: m.name, visible: m.visible, loadPct: loadPct(ofMaster.get(m.id) ?? [], m.id, workMinutes(m.id, from, to, tz, { hours: catalog.hours, breaks: catalog.breaks, timeOff }), now) }))
       .filter((m) => m.visible || m.loadPct > 0)
       .sort((a, b) => b.loadPct - a.loadPct)
       .map(({ id, name, loadPct: pct }) => ({ id, name, loadPct: pct })),
