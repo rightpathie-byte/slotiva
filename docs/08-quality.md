@@ -183,6 +183,7 @@ ID використовуються в чек-листах етапів збір
 | TP-01…05 | Поради часу (рішення 104): найраніше, після обіду, вихідний або наступний тиждень, без повторів, порожньо (`tests/tips.test.ts`) |
 | DS-03 | Контраст ключових пар токенів ≥ 4,5:1 (розрахунок у тесті) |
 | DS-06 | Клієнт не завантажує zod і екрани адміна й майстра; у головному файлі лише перші екрани клієнта |
+| SC-01 | Заголовки безпеки Mini App: однакова CSP на `/` і `/index.html`, фрейм лише для Telegram Web, хеш вбудованого скрипта збігається — `tests/deploy.test.ts` |
 
 ### 2.9а Адмінка — `tests/admin.test.ts`, `admin-catalog.test.ts`, `schedule.test.ts`, `new-booking.test.ts`, `catalog-form.test.ts`
 
@@ -298,7 +299,8 @@ Cloudflare Workers Rate Limiting binding (`ratelimits` у `wrangler.jsonc`): п�
 ### 3.5 Заголовки й Mini App
 
 - API лише same-origin, без CORS-заголовків.
-- Mini App: `Content-Security-Policy` з `script-src 'self' https://telegram.org`, `frame-ancestors https://web.telegram.org` (Telegram Web відкриває Mini App у фреймі), `img-src 'self' data:`.
+- Mini App: `Content-Security-Policy` з `script-src 'self' https://telegram.org`, `frame-ancestors https://web.telegram.org` (Telegram Web відкриває Mini App у фреймі), `img-src 'self' data:`, решта — `default-src 'none'`. Заголовки — у `webapp/public/_headers`. Вбудований скрипт-захист у `index.html` дозволено за хешем: після його зміни новий хеш показує тест SC-01. Вбудовані стилі дозволено: їх додає скрипт Telegram у Telegram Web.
+- `X-Content-Type-Options: nosniff` і `Referrer-Policy: no-referrer` — для всіх файлів Mini App.
 - Обробник помилок повертає `{error:{code:"INTERNAL"}}` + `requestId`; деталі — лише в лог.
 - `npm audit` у CI; залежності оновлювати раз на місяць.
 
