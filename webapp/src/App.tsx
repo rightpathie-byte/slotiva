@@ -8,30 +8,24 @@ import { useHashLocation } from "wouter/use-hash-location";
 import type { MeDto } from "../../shared/types";
 import { prefetchStaff } from "./api/admin";
 import { ApiError, setSessionExpiredHandler } from "./api/client";
-import { queryClient, useMe } from "./api/queries";
+import { queryClient, salonQuery, useMe } from "./api/queries";
 import { DevLinks } from "./components/DevLinks";
 import { EmptyState } from "./components/EmptyState";
 import { OfflineBanner } from "./components/OfflineBanner";
+import { Skeleton } from "./components/Skeleton";
 import { Toaster } from "./components/Toast";
 import { jump } from "./lib/nav";
 import { useOnboarded } from "./lib/onboarding";
 import { startParam } from "./lib/telegram";
 import { warmUp } from "./lib/warmUp";
-import { Confirm } from "./screens/client/Confirm";
-import { Contact } from "./screens/client/Contact";
-import { Go } from "./screens/client/Go";
 import { Home } from "./screens/client/Home";
-import { MyBookings } from "./screens/client/MyBookings";
 import { Onboarding } from "./screens/client/Onboarding";
-import { Parts } from "./screens/client/Parts";
-import { PayWait } from "./screens/client/PayWait";
-import { Profile } from "./screens/client/Profile";
-import { Review } from "./screens/client/Review";
-import { Services } from "./screens/client/Services";
-import { Success } from "./screens/client/Success";
-import { Time } from "./screens/client/Time";
 import { setLang, useT } from "./texts";
 import { setSalonTheme } from "./theme/applyTelegramTheme";
+
+/** Every client screen after the first one: the first drawing does not wait for them. */
+const loadClient = () => import("./screens/ClientRoutes");
+const ClientRoutes = lazy(() => loadClient().then((m) => ({ default: m.ClientRoutes })));
 
 /** The salon's side is a separate file: clients never download it. */
 const loadStaff = () => import("./screens/StaffRoutes");
@@ -82,6 +76,18 @@ function MeSync() {
     setSalonTheme(me.data.salon.theme);
     setLang(me.data.lang);
   }, [me.data]);
+  // While the first screen (or the onboarding) is being read: the salon with its cover, then the next screens.
+  const known = !!me.data;
+  useEffect(() => {
+    if (!known) return;
+    void queryClient
+      .ensureQueryData(salonQuery)
+      .then((s) => {
+        if (s.cover) new Image().src = s.cover;
+      })
+      .catch(() => {}) // the home screen shows the error itself
+      .then(() => warmUp(loadClient));
+  }, [known]);
   // An admin or a master gets their part in the background, so that switching to it does not wait.
   const staff = !!me.data && (me.data.roles.admin || me.data.roles.masterId !== null);
   useEffect(() => {
@@ -115,30 +121,32 @@ function DemoGate({ children }: { children: ReactNode }) {
   );
 }
 
+/** A tap before the next screens have arrived: their outline, not a blank page (05-design §8). */
+function ScreenLoading() {
+  return (
+    <main className="pt-safe flex flex-col gap-2.5 px-3">
+      <Skeleton className="mt-3 h-10 w-2/3" />
+      <Skeleton className="h-28" />
+      <Skeleton className="h-28" />
+      <Skeleton className="h-28" />
+    </main>
+  );
+}
+
 function Routes() {
   return (
     <Switch>
       <Route path="/" component={Start} />
-      <Route path="/book/services" component={Services} />
-      {/* The master is chosen on S-TIME now; a draft saved before that may still point here. */}
-      <Route path="/book/master" component={Time} />
-      <Route path="/book/time" component={Time} />
-      <Route path="/book/parts" component={Parts} />
-      <Route path="/book/contact" component={Contact} />
-      <Route path="/book/confirm" component={Confirm} />
-      <Route path="/book/success/:id" component={Success} />
-      <Route path="/pay/:id" component={PayWait} />
-      <Route path="/my" component={MyBookings} />
-      <Route path="/review/:id" component={Review} />
-      <Route path="/profile" component={Profile} />
-      <Route path="/go/:payload" component={Go} />
       <Route path={/^\/(?:admin|master)(?:\/|$)/}>
         <Suspense fallback={null}>
           <StaffRoutes otherwise={<Start />} />
         </Suspense>
       </Route>
-      {/* Unknown route (old link, a screen of a later stage) → home. */}
-      <Route component={Start} />
+      <Route>
+        <Suspense fallback={<ScreenLoading />}>
+          <ClientRoutes otherwise={<Start />} />
+        </Suspense>
+      </Route>
     </Switch>
   );
 }

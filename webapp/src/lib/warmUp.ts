@@ -2,18 +2,19 @@
 // not reload a page the person is using. When the file is really needed, it is loaded again in the usual way.
 declare global {
   interface Window {
-    slotivaWarming?: boolean;
+    /** How many files are being loaded ahead right now. */
+    slotivaWarming?: number;
   }
 }
 
 export async function warmUp(load: () => Promise<unknown>): Promise<void> {
   if (!navigator.onLine) return;
-  window.slotivaWarming = true;
+  window.slotivaWarming = (window.slotivaWarming ?? 0) + 1;
   try {
     await load();
   } catch {
     // later
   } finally {
-    window.slotivaWarming = false;
+    window.slotivaWarming--;
   }
 }

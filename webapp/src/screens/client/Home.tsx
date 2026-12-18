@@ -170,7 +170,7 @@ function SalonCard({ s }: { s: SalonDto | undefined }) {
   return (
     <div className="relative overflow-hidden rounded-lg bg-surface">
       {s?.cover ? (
-        <img src={s.cover} alt="" className="h-[138px] w-full object-cover object-[50%_70%] [filter:var(--cover-dim)]" />
+        <img src={s.cover} alt="" className="h-[138px] w-full bg-tint object-cover object-[50%_70%] [filter:var(--cover-dim)]" />
       ) : (
         <div className={`h-[138px] bg-tint ${s ? "" : "skeleton"}`} />
       )}

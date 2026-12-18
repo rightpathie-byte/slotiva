@@ -2,7 +2,7 @@
 // TX-03: no Cyrillic text in Mini App code outside texts/.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { THEMES } from "../shared/types";
 
 const WEBAPP = "webapp/src";
@@ -138,6 +138,31 @@ describe("DS-06: what a client downloads", () => {
   it("the salon's screens are reached only through StaffRoutes", () => {
     const rest = code.filter((f) => !f.endsWith(".css") && !/screens\/(admin|master|StaffRoutes)/.test(norm(f)));
     for (const f of rest) for (const i of imports(f)) expect(i.from, norm(f)).not.toMatch(/admin\/|master\/|screens\/admin|screens\/master/);
+  });
+
+  it("the main file has only the first client screens; the others come through ClientRoutes", () => {
+    const rest = code.filter((f) => !f.endsWith(".css") && !/screens\/(client|ClientRoutes)/.test(norm(f)));
+    const direct = rest.flatMap((f) => imports(f).map((i) => i.from)).filter((x) => /screens\/client\/|^\.\/client\//.test(x));
+    expect(direct.sort()).toEqual(["./screens/client/Home", "./screens/client/Onboarding"]);
+    for (const f of ["Home", "Onboarding"])
+      for (const i of imports(`webapp/src/screens/client/${f}.tsx`)) expect(i.from, f).not.toMatch(/^\.\//);
+  });
+
+  it("two files loaded ahead at once: the guard stays off until both are done", async () => {
+    // By a variable path: the tests are type-checked without the browser types this file needs.
+    const path = "../webapp/src/lib/warmUp";
+    const { warmUp } = (await import(path)) as { warmUp: (load: () => Promise<unknown>) => Promise<void> };
+    const w: { slotivaWarming?: number } = {};
+    vi.stubGlobal("window", w);
+    vi.stubGlobal("navigator", { onLine: true });
+    let finish = () => {};
+    const slow = warmUp(() => new Promise<void>((ok) => (finish = ok)));
+    await warmUp(() => Promise.reject(new Error("offline")));
+    expect(w.slotivaWarming).toBe(1);
+    finish();
+    await slow;
+    expect(w.slotivaWarming).toBe(0);
+    vi.unstubAllGlobals();
   });
 
   it("the stale-build guard: a failed background load never reloads the page, a really needed file does", () => {
