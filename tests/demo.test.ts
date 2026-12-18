@@ -385,24 +385,71 @@ describe("DM-07: another niche or style in one request", () => {
     expect(api.limits.write.counts.get(`write:${GUEST.id}`) ?? 0).toBe(0);
   });
 
-  it("DM-10: quick taps on the style → one request at a time, only the last choice is sent and shown", async () => {
-    const sent: string[] = [];
-    const shownThemes: string[] = [];
-    const waiting: (() => void)[] = [];
-    const tap = latestOnly(
-      (v: string) => new Promise<string>((done) => (sent.push(v), waiting.push(() => done(v)))),
-      (v) => void shownThemes.push(v),
-      () => {},
-    );
-    for (const v of ["sage", "sand", "powder", "sage"]) tap(v);
-    expect(sent).toEqual(["sage"]);
-    waiting.shift()!();
-    await new Promise((r) => setTimeout(r));
-    expect(sent).toEqual(["sage", "sage"]);
-    expect(shownThemes).toEqual([]); // the first answer was overtaken
-    waiting.shift()!();
-    await new Promise((r) => setTimeout(r));
-    expect(shownThemes).toEqual(["sage"]);
+  describe("DM-10: saving the style", () => {
+    const WAIT = 800;
+    function picker() {
+      const sent: string[] = [];
+      const shown: string[] = [];
+      const errors: unknown[] = [];
+      const answers: { ok: () => void; fail: () => void }[] = [];
+      const saver = latestOnly(
+        (v: string) => new Promise<string>((ok, no) => (sent.push(v), answers.push({ ok: () => ok(v), fail: () => no(new Error(v)) }))),
+        (v) => void shown.push(v),
+        (e) => void errors.push(e),
+        WAIT,
+      );
+      return { sent, shown, errors, answers, saver };
+    }
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it("quick taps → one request with the last choice", async () => {
+      const p = picker();
+      for (const v of ["sage", "sand", "powder", "sage"]) p.saver.choose(v);
+      expect(p.sent).toEqual([]);
+      await vi.advanceTimersByTimeAsync(WAIT);
+      p.answers[0]!.ok();
+      await vi.advanceTimersByTimeAsync(WAIT);
+      expect([p.sent, p.shown]).toEqual([["sage"], ["sage"]]);
+    });
+
+    it("a tap while the previous choice is being saved: its answer does not paint back, requests do not overlap", async () => {
+      const p = picker();
+      p.saver.choose("sage");
+      await vi.advanceTimersByTimeAsync(WAIT);
+      p.saver.choose("sand"); // waits for its own 0.8 s
+      p.answers[0]!.ok();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([p.sent, p.shown]).toEqual([["sage"], []]);
+      await vi.advanceTimersByTimeAsync(WAIT);
+      expect(p.sent).toEqual(["sage", "sand"]);
+      p.saver.choose("powder");
+      await vi.advanceTimersByTimeAsync(WAIT * 2); // the second request is still on its way
+      expect(p.sent).toHaveLength(2);
+      p.answers[1]!.fail(); // overtaken: nobody needs to know
+      await vi.advanceTimersByTimeAsync(0);
+      p.answers[2]!.ok();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([p.sent.at(-1), p.shown, p.errors]).toEqual(["powder", ["powder"], []]);
+    });
+
+    it("a new niche right after a style: the style is not sent, or its request ends first", async () => {
+      const p = picker();
+      p.saver.choose("sage");
+      await p.saver.cancel();
+      await vi.advanceTimersByTimeAsync(WAIT * 2);
+      expect(p.sent).toEqual([]);
+
+      p.saver.choose("sand");
+      await vi.advanceTimersByTimeAsync(WAIT);
+      let free = false;
+      void p.saver.cancel().then(() => (free = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(free).toBe(false);
+      p.answers[0]!.ok();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([free, p.shown]).toEqual([true, []]);
+    });
   });
 
   it("the route tells the role", () => {

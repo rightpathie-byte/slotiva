@@ -20,6 +20,9 @@
           function (e) {
             if (window.slotivaWarming) return; // loading ahead of time may fail quietly
             var t = e.target;
+            // Only a hint to the browser, and its error comes after the warming has ended. A module that is really
+            // needed and fails is reported by vite:preloadError below.
+            if (t && t.rel === "modulepreload") return;
             var url = (t && (t.src || t.href)) || "";
             if ((t.tagName === "SCRIPT" || t.tagName === "LINK") && url.indexOf("/assets/") > -1) reloadOnce();
           },

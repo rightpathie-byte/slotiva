@@ -13,6 +13,40 @@ import { staffErrorToast } from "./admin";
 import { post } from "./client";
 import { keys, queryClient } from "./queries";
 
+/** Every saving counts against the demo's daily allowance of changes, so the style is saved once the taps stop. */
+const SETTLE_MS = 800;
+
+/** Paints the style the server has: the saving failed, or it was cancelled and the next change failed. */
+function restoreTheme(): void {
+  const saved = queryClient.getQueryData<MeDto>(keys.me)?.salon.theme;
+  if (saved) setSalonTheme(saved);
+  // An overtaken saving may have reached the server: /me tells the truth.
+  void queryClient.invalidateQueries({ queryKey: keys.me });
+}
+
+/** The style repaints at once; the server hears only the last one chosen (DM-10). */
+const themeSaver = latestOnly(
+  (theme: ThemeId) => post<{ me: MeDto }>("/demo/theme", { theme }).then((r) => r.me),
+  (me) => {
+    queryClient.setQueryData(keys.me, me);
+    for (const queryKey of [keys.salon, ["admin", "settings"]]) void queryClient.invalidateQueries({ queryKey });
+  },
+  (err) => {
+    restoreTheme();
+    staffErrorToast(err);
+  },
+  SETTLE_MS,
+);
+
+export function useSetDemoTheme() {
+  return {
+    mutate: (theme: ThemeId) => {
+      setSalonTheme(theme);
+      themeSaver.choose(theme);
+    },
+  };
+}
+
 async function startOver(me: MeDto): Promise<void> {
   resetDraft();
   resetScheduleView();
@@ -23,57 +57,37 @@ async function startOver(me: MeDto): Promise<void> {
   await queryClient.resetQueries({ predicate: (q) => q.queryKey[0] !== keys.me[0] });
 }
 
+/** A new niche and the reset bring their own style: one chosen a moment before must not land on top of it. */
+async function afterTheme(send: () => Promise<{ me: MeDto }>): Promise<MeDto> {
+  await themeSaver.cancel();
+  return (await send()).me;
+}
+
 export function useSetPreset() {
   return useMutation({
-    mutationFn: (preset: PresetId) => post<{ me: MeDto }>("/demo/preset", { preset }).then((r) => r.me),
+    mutationFn: (preset: PresetId) => afterTheme(() => post<{ me: MeDto }>("/demo/preset", { preset })),
     onSuccess: (me) => {
       haptic.medium();
       toast("success", t("t.niche", { salon_name: me.salon.name }));
       return startOver(me);
     },
-    onError: (err) => staffErrorToast(err),
-  });
-}
-
-/**
- * The style repaints at once; the server hears only the last one chosen, one request at a time. Many quick taps do
- * not race one another (an older answer would repaint back) and are not many requests (DM-10).
- */
-const sendTheme = latestOnly(
-  (theme: ThemeId) => post<{ me: MeDto }>("/demo/theme", { theme }).then((r) => r.me),
-  (me) => {
-    queryClient.setQueryData(keys.me, me);
-    setSalonTheme(me.salon.theme);
-    return Promise.all([keys.salon, ["admin", "settings"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-  },
-  (err) => {
-    const saved = queryClient.getQueryData<MeDto>(keys.me)?.salon.theme;
-    if (saved) setSalonTheme(saved);
-    staffErrorToast(err);
-  },
-);
-
-/** The style is saved once the taps stop: every save counts against the demo's daily allowance of changes. */
-const SETTLE_MS = 800;
-let settling: ReturnType<typeof setTimeout> | undefined;
-
-export function useSetDemoTheme() {
-  return {
-    mutate: (theme: ThemeId) => {
-      setSalonTheme(theme);
-      clearTimeout(settling);
-      settling = setTimeout(() => sendTheme(theme), SETTLE_MS);
+    onError: (err) => {
+      restoreTheme();
+      staffErrorToast(err);
     },
-  };
+  });
 }
 
 export function useResetDemo() {
   return useMutation({
-    mutationFn: () => post<{ me: MeDto }>("/demo/reset").then((r) => r.me),
+    mutationFn: () => afterTheme(() => post<{ me: MeDto }>("/demo/reset")),
     onSuccess: (me) => {
       toast("success", t("t.reset"));
       return startOver(me);
     },
-    onError: (err) => staffErrorToast(err),
+    onError: (err) => {
+      restoreTheme();
+      staffErrorToast(err);
+    },
   });
 }

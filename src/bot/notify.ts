@@ -324,7 +324,8 @@ function compose(deps: NotifyDeps, event: NotifyEvent, v: View): Outgoing[] {
       for (const m of moves) {
         const r = m.booking;
         if (m.before.masterId !== r.masterId) out.push(masterCancel(r, m.before.masterId, m.before), masterNew(r));
-        else out.push({ audience: { to: "master", masterId: r.masterId }, build: (lang) => ({ text: card(t(lang, "msg.m.resch", client), [was(lang, [m]), ...own(lang, r)]), kb: masterOpen(lang) }) });
+        // The visit moved, but not this master's part: nothing changed for them (NT-11).
+        else if (m.before.startAt !== r.startAt || m.before.endAt !== r.endAt) out.push({ audience: { to: "master", masterId: r.masterId }, build: (lang) => ({ text: card(t(lang, "msg.m.resch", client), [was(lang, [m]), ...own(lang, r)]), kb: masterOpen(lang) }) });
       }
       return out;
     }

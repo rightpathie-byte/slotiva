@@ -139,4 +139,27 @@ describe("DS-06: what a client downloads", () => {
     const rest = code.filter((f) => !f.endsWith(".css") && !/screens\/(admin|master|StaffRoutes)/.test(norm(f)));
     for (const f of rest) for (const i of imports(f)) expect(i.from, norm(f)).not.toMatch(/admin\/|master\/|screens\/admin|screens\/master/);
   });
+
+  it("the stale-build guard: a failed background load never reloads the page, a really needed file does", () => {
+    const script = /<script>([\s\S]*?)<\/script>/.exec(readFileSync("webapp/index.html", "utf8"))![1]!;
+    const reloads = (warming: boolean, type: string, target?: object) => {
+      const on: Record<string, (e: unknown) => void> = {};
+      let n = 0;
+      const store = new Map<string, string>();
+      new Function("window", "addEventListener", "location", "sessionStorage", script)(
+        { slotivaWarming: warming },
+        (t: string, f: (e: unknown) => void) => (on[t] = f),
+        { pathname: "/", hash: "", replace: () => n++ },
+        { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) },
+      );
+      on[type]!({ target });
+      return n;
+    };
+    const hint = { tagName: "LINK", rel: "modulepreload", href: "https://x/assets/StaffRoutes-1.js" };
+    expect(reloads(false, "error", hint)).toBe(0); // its error event comes after the warming has ended
+    expect(reloads(true, "vite:preloadError")).toBe(0);
+    expect(reloads(false, "vite:preloadError")).toBe(1);
+    expect(reloads(false, "error", { tagName: "SCRIPT", src: "https://x/assets/index-1.js" })).toBe(1);
+    expect(reloads(false, "error", { tagName: "LINK", rel: "stylesheet", href: "https://x/assets/index-1.css" })).toBe(1);
+  });
 });

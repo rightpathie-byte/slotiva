@@ -242,6 +242,17 @@ describe("moving and cancelling", () => {
     expect(api.t.sqlite.prepare("select count(*) n from scheduled_jobs where kind = 'reminder24' and status = 'pending'").get()).toEqual({ n: 3 });
   });
 
+  it("NT-11: a move of the whole visit leaves a master's part where it was → no «Перенесено» for them", async () => {
+    const list = await visit();
+    const move = (shift: (b: { masterId: string }) => number) =>
+      anna("POST", `/api/visits/${list[0]!.id}/reschedule`, { parts: list.map((b) => ({ bookingId: b.id, startAt: b.startAt + shift(b) })) });
+    quiet();
+    expect((await move((b) => (b.masterId === M("alina") ? 30 * MIN : 0))).status).toBe(200);
+    expect(texts(OKSANA_TG.id)).toEqual([]);
+    expect(texts(ANNA.id)).toHaveLength(1);
+    expect(texts(ADMIN.id)).toHaveLength(1);
+  });
+
   it("MV-21: one new time is taken → nothing moves; a part left out → refused", async () => {
     const list = await visit();
     expect((await api.as(IRA)("POST", "/api/bookings", bookingBody(tid, kyiv(THU, "13:00"), { services: [svc("haircut-women")], master: M("alina") }))).status).toBe(201);

@@ -1,23 +1,51 @@
-// Many quick choices, one request at a time, and only the latest one counts: while a request is on its way, newer
-// choices wait and only the last of them is sent next. Answers to choices that were already overtaken are dropped.
-export function latestOnly<T, R>(send: (value: T) => Promise<R>, onDone: (result: R) => unknown, onError: (err: unknown) => void): (value: T) => void {
-  let busy = false;
-  let next: { value: T } | null = null;
+// Many quick choices, one saving: a choice is sent once the taps stop for `waitMs`, one request at a time. An answer to
+// a choice that was already overtaken by a newer one (waiting or not) is dropped, so nothing on the screen jumps back.
+export interface LatestOnly<T> {
+  choose: (value: T) => void;
+  /** Forgets the choice that is not sent yet; resolves when the request already on its way has ended. */
+  cancel: () => Promise<void>;
+}
+
+export function latestOnly<T, R>(send: (value: T) => Promise<R>, onDone: (result: R) => void, onError: (err: unknown) => void, waitMs = 0): LatestOnly<T> {
+  let version = 0;
+  let waiting: { value: T } | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let running: Promise<void> | null = null;
+
   const run = async (value: T): Promise<void> => {
-    busy = true;
+    const mine = version;
     try {
       const result = await send(value);
-      if (!next) await onDone(result);
+      if (mine === version) onDone(result);
     } catch (err) {
-      if (!next) onError(err);
+      if (mine === version) onError(err);
     }
-    busy = false;
-    const later = next;
-    next = null;
-    if (later) await run(later.value);
   };
-  return (value) => {
-    if (busy) next = { value };
-    else void run(value);
+  const flush = (): void => {
+    if (running || timer !== undefined || !waiting) return;
+    const { value } = waiting;
+    waiting = null;
+    running = run(value).then(() => {
+      running = null;
+      flush();
+    });
+  };
+  return {
+    choose(value) {
+      version++;
+      waiting = { value };
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = undefined;
+        flush();
+      }, waitMs);
+    },
+    async cancel() {
+      version++;
+      waiting = null;
+      clearTimeout(timer);
+      timer = undefined;
+      await running;
+    },
   };
 }
