@@ -475,7 +475,7 @@ INSERT INTO scheduled_jobs (...) SELECT ... WHERE EXISTS (SELECT 1 FROM bookings
 | `BOT_USERNAME` | var | `slotiva_bot` |
 | `DEFAULT_TIMEZONE` | var | `Europe/Kyiv` |
 | `CONTACT_LINKS` | secret (JSON) | `[{"label":"Telegram","url":"https://t.me/…"},…]` — вводить автор. Секрет, бо репозиторій публічний; не дублювати у `vars` |
-| `INITIAL_ADMIN_IDS` | var | продакшн: Telegram ID власника(ів) |
+| `INITIAL_ADMIN_IDS` | var | продакшн: запасний вхід адміністратора за Telegram ID, без сповіщень; основних додає `init-tenant` (рішення 133) |
 | `PAYMENT_PROVIDER` | var | `mono` |
 | `DEV_TELEGRAM_ID` | secret | Telegram ID розробника для щоденного звіту (`04-flows.md` F-D6); порожньо = вимкнено. Секрет, бо репозиторій публічний |
 | `CF_ACCOUNT_ID` | var | той самий, що `account_id`: чиї ліміти D1 показує звіт |

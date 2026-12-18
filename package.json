@@ -15,6 +15,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply slotiva-db --remote",
     "deploy": "npm run build:webapp && wrangler deploy",
     "setup:bot": "tsx scripts/setup-bot.ts",
+    "init-tenant": "tsx scripts/init-tenant.ts",
     "media": "tsx scripts/optimize-media.ts"
   },
   "dependencies": {

@@ -3,10 +3,9 @@
 // Files with "-draft" in the name and README files are skipped. Raw assets/ never go to the repo.
 import { mkdir, readdir, stat } from "node:fs/promises";
 import { extname, join, parse } from "node:path";
-import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+const root = join(import.meta.dirname, "..");
 const SRC = join(root, "assets", "demo");
 const OUT = join(root, "webapp", "public", "media");
 const IMAGE = new Set([".jpg", ".jpeg", ".png", ".webp"]);
