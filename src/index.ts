@@ -5,6 +5,7 @@ import { BotError, webhookCallback } from "grammy";
 import { api, handleApiError } from "./api";
 import { clock } from "./api/context";
 import { icsHandler } from "./api/ics";
+import { telegramPhoto } from "./api/media";
 import { createBot } from "./bot";
 import { safeEqual } from "./core/crypto";
 import { logError } from "./core/log";
@@ -41,6 +42,7 @@ app.post("/bot/webhook", async (c) => {
 // Mini App API (06-architecture §7) and the signed "Add to calendar" file.
 app.route("/api", api);
 app.get("/ics/:id", icsHandler);
+app.get("/media/tg/:fileId", telegramPhoto);
 
 // plata by mono: the signed webhook and the page the bank returns the client to (07-payments §6, §10).
 app.post("/pay/:provider/webhook", payWebhook);

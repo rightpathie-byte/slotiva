@@ -12,6 +12,6 @@ export default defineConfig({
   },
   server: {
     // `npm run dev:webapp` + `wrangler dev` side by side: API calls go to the local Worker.
-    proxy: { "/api": "http://localhost:8787" },
+    proxy: { "/api": "http://localhost:8787", "/media/tg": "http://localhost:8787" },
   },
 });

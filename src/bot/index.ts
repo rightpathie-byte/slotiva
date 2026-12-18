@@ -8,6 +8,7 @@ import { clock, loadState, reply, type BotContext, type BotDeps } from "./contex
 import { devKeyboard } from "./keyboards";
 import { registerAdmin } from "./handlers/admin";
 import { registerMasterChanged } from "./handlers/masterChanged";
+import { registerMasterPhoto } from "./handlers/masterPhoto";
 import { registerCallbacks } from "./handlers/callbacks";
 import { registerContact } from "./handlers/contact";
 import { registerFallback } from "./handlers/fallback";
@@ -69,6 +70,7 @@ export function createBot(env: Env, over: Partial<Omit<BotDeps, "env">> = {}): B
   registerPayments(bot);
   registerReminders(bot);
   registerReview(bot);
+  registerMasterPhoto(bot);
   registerCallbacks(bot);
   registerFallback(bot); // last
 

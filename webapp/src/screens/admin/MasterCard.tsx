@@ -3,6 +3,7 @@ import { CalendarClock, CircleSlash, UserPlus } from "lucide-react";
 import { useState } from "react";
 import type { AdminCatalogDto, AdminMasterDto } from "../../../../shared/types";
 import { useCatalog, useSaveItem, useUpcoming, type MasterBody } from "../../api/catalog";
+import { useMe } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
@@ -49,6 +50,7 @@ export function MasterCard({ id }: { id: string }) {
 function MasterForm({ master, catalog }: { master: AdminMasterDto | null; catalog: AdminCatalogDto }) {
   const t = useT();
   const lang = t.lang;
+  const real = useMe().data?.mode === "production";
   const save = useSaveItem<MasterBody>("masters");
   const [name, setName] = useState(master?.name ?? "");
   const [titleUk, setTitleUk] = useState(master?.title.uk ?? "");
@@ -84,6 +86,7 @@ function MasterForm({ master, catalog }: { master: AdminMasterDto | null; catalo
         {master && <Avatar name={master.name} photo={master.photo} size={56} index={catalog.masters.indexOf(master)} />}
         <h1 className="t-display min-w-0 [overflow-wrap:anywhere]">{master?.name ?? t("adm.ms.new")}</h1>
       </header>
+      {master && real && <p className="t-footnote px-2 text-text-muted">{t("adm.ms.photo_hint")}</p>}
 
       {master && (
         <Card className="divide-y divide-border px-4">

@@ -99,6 +99,28 @@ export async function updateMaster(db: Db, tenantId: string, id: string, v: Mast
   await rawBatch(db, statements);
 }
 
+/** `photo`: "tg:<file_id>" or null. Returns the master's name, null when there is no such master. */
+export async function setMasterPhoto(db: Db, tenantId: string, id: string, photo: string | null): Promise<string | null> {
+  const row = await db
+    .update(masters)
+    .set({ photo })
+    .where(and(eq(masters.tenantId, tenantId), eq(masters.id, id), isNull(masters.deletedAt)))
+    .returning({ name: masters.name })
+    .get();
+  return row?.name ?? null;
+}
+
+/** Is this the photo of one of the salon's masters, hidden ones included? */
+export async function hasMasterPhoto(db: Db, tenantId: string, photo: string): Promise<boolean> {
+  const row = await db
+    .select({ id: masters.id })
+    .from(masters)
+    .where(and(eq(masters.tenantId, tenantId), eq(masters.photo, photo), isNull(masters.deletedAt)))
+    .limit(1)
+    .get();
+  return row !== undefined;
+}
+
 /** Soft delete; whoever had access as this master loses it, unused invites stop working. */
 export async function softDeleteMaster(db: Db, tenantId: string, id: string, now: number): Promise<void> {
   await rawBatch(db, [

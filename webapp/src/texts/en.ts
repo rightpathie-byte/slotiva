@@ -482,6 +482,7 @@ export const en: Record<TextKey, string> = {
   "adm.ms.hidden": "Hidden",
   "adm.ms.hours": "Working hours",
   "adm.ms.away": "Pro unavailable",
+  "adm.ms.photo_hint": "To add or change the photo, send it to the bot in the chat.",
   "adm.ms.no_services": "Choose at least one service, or clients won't be able to book.",
   "t.ms.created": "Pro added. Now set the working hours.",
 
