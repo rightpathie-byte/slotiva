@@ -30,7 +30,7 @@
 | Бот | **grammY**, webhook, `webhookCallback(bot, "std/http")` | як RPath; помилки → лог + 200 |
 | БД | **D1 + Drizzle ORM**, міграції `drizzle-kit generate` → `wrangler d1 migrations apply` | як RPath |
 | Валідація API | **zod** (v4) | у RPath — власний `validation.ts` (35 КБ); zod компактніший і дає типи DTO в `shared/` |
-| Час | `date-fns` + `@date-fns/tz` | як RPath; лише через `src/core/time.ts` |
+| Час | `date-fns` + `@date-fns/tz` | як RPath; лише через `src/core/time.ts`. Київ рахується за правилом, без бази tz (рішення 128) |
 | Mini App | React 19 + Vite + Tailwind 4 + `@tailwindcss/vite` | як RPath |
 | Дані в Mini App | **TanStack Query v5** | кеш + оптимістичні оновлення з відкатом (вимога «відгук ≤ 1 с») |
 | Роутинг Mini App | **wouter** | 2 КБ, хеш-маршрути, підходить для `startapp`-параметрів |
@@ -404,7 +404,7 @@ computeSlots({
 1. **Межі.** Якщо `date` < сьогодні або > сьогодні + `horizonDays` → `[]`.
 2. **Для кожного майстра:**
    1. Робочі інтервали дня = `hours` мінус `breaks` (у хвилинах доби).
-   2. Перевести в UTC: `localToUtc(date, minute, tz)` — через `@date-fns/tz`, коректно для днів переходу часу (E15).
+   2. Перевести в UTC: `localToUtc(date, minute, tz)` — через `src/core/time.ts` (Київ — за правилом, інші пояси — `@date-fns/tz`), коректно для днів переходу часу (E15).
    3. Відняти `timeOff`.
    4. Зайнятість кожного запису: `[startAt, endAt + bufferMs)`.
    5. Кандидати: від початку кожного робочого інтервалу з кроком `stepMin`, вирівняні до сітки від локальної півночі (`xx:00, xx:15…`).

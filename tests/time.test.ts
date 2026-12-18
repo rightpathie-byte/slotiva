@@ -1,7 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { addDays, dayRangeUtc, diffDays, hm, localDate, localToUtc, minutesToHm, utcToLocal, weekday, HOUR_MS } from "../src/core/time";
+import { tzOffset } from "@date-fns/tz";
+import { describe, expect, it, vi } from "vitest";
+import { addDays, dayRangeUtc, diffDays, hm, localDate, localToUtc, minutesToHm, offsetMin, utcToLocal, weekday, HOUR_MS, MINUTE_MS } from "../src/core/time";
 
 const KYIV = "Europe/Kyiv";
+
+describe("SL-16: the Kyiv clock without time zone data", () => {
+  // Must stay first in this file: once anything has loaded the Kyiv data, the library keeps it and the spy sees nothing.
+  it("Kyiv does not load the time zone data (over 10 ms of CPU in a fresh isolate), other zones do", () => {
+    const zone = vi.spyOn(Intl, "DateTimeFormat");
+    utcToLocal(Date.UTC(2026, 6, 15), KYIV);
+    dayRangeUtc("2026-10-25", KYIV);
+    expect(zone).not.toHaveBeenCalled();
+    expect(offsetMin(Date.UTC(2026, 6, 15), "Europe/Warsaw")).toBe(120);
+    expect(zone).toHaveBeenCalled();
+    zone.mockRestore();
+  });
+
+  it("gives the same offsets as the time zone data, 1999–2039, to the minute around every change", () => {
+    const different: string[] = [];
+    const check = (ms: number) => {
+      if (offsetMin(ms, KYIV) !== tzOffset(KYIV, new Date(ms))) different.push(new Date(ms).toISOString());
+    };
+    for (let ms = Date.UTC(1999, 0, 1); ms < Date.UTC(2040, 0, 1); ms += 6 * HOUR_MS) check(ms);
+    for (let y = 2000; y <= 2037; y++)
+      for (const month of [2, 9])
+        for (let day = 25; day <= 31; day++) for (let m = -2; m <= 2; m++) check(Date.UTC(y, month, day, 1) + m * MINUTE_MS);
+    expect(different).toEqual([]);
+  });
+});
 
 describe("time", () => {
   it("localToUtc: Kyiv winter (+2) and summer (+3)", () => {

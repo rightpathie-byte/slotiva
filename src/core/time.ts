@@ -24,8 +24,21 @@ function formatUtcDate(ms: number): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
-/** UTC offset of `tz` at moment `ms`, in minutes (Kyiv winter = 120, summer = 180). */
+/** 01:00 UTC on the last Sunday of a 31-day month (0-based): when EU clocks change. */
+function lastSunday(year: number, month: number): number {
+  return Date.UTC(year, month, 31 - new Date(Date.UTC(year, month, 31)).getUTCDay(), 1);
+}
+
+/**
+ * UTC offset of `tz` at moment `ms`, in minutes (Kyiv winter = 120, summer = 180).
+ * Kyiv goes by the EU rule instead of the time zone data, which takes over 10 ms of CPU to load in a fresh isolate
+ * (decision 128). If Ukraine stops changing its clocks, change the rule here; SL-16 compares it with the data.
+ */
 export function offsetMin(ms: number, tz: string): number {
+  if (tz === "Europe/Kyiv") {
+    const year = new Date(ms).getUTCFullYear();
+    if (year >= 2000 && year <= 2037) return ms >= lastSunday(year, 2) && ms < lastSunday(year, 9) ? 180 : 120;
+  }
   return tzOffset(tz, new Date(ms));
 }
 
