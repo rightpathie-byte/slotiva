@@ -101,6 +101,13 @@ export const en: Record<TextKey, string> = {
   "msg.m.digest.empty": "No bookings tomorrow. Have a nice evening!",
 
   // The developer's daily report (F-D6)
+  "msg.visitor.title": "👀 Someone new in the demo",
+  "msg.visitor.source": "From: {source}",
+  "msg.visitor.no-source": "From: a link without a label",
+  "msg.visitor.lang-uk": "Language: Ukrainian",
+  "msg.visitor.lang-en": "Language: English",
+  "msg.visitor.count": "Today: {today}, total: {total}",
+  "msg.visitor.last": "This is the last alert for today. The morning report will count the rest.",
   "msg.report.title": "📊 Slotiva, {date}",
   "msg.report.sandboxes": "New sandboxes: {n}",
   "msg.report.bookings": "Bookings: {n}",

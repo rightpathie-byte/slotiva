@@ -3,6 +3,7 @@
 import { Hono } from "hono";
 import { BotError, webhookCallback } from "grammy";
 import { api, handleApiError } from "./api";
+import { inBackground } from "./api/background";
 import { clock } from "./api/context";
 import { icsHandler } from "./api/ics";
 import { telegramPhoto } from "./api/media";
@@ -23,7 +24,7 @@ app.post("/bot/webhook", async (c) => {
   if (!c.env.WEBHOOK_SECRET || !safeEqual(secret, c.env.WEBHOOK_SECRET)) {
     return c.text("unauthorized", 401);
   }
-  const bot = createBot(c.env);
+  const bot = createBot(c.env, { later: (task) => inBackground(c, task) });
   try {
     return await webhookCallback(bot, "std/http")(c.req.raw);
   } catch (e) {

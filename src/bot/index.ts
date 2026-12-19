@@ -48,7 +48,7 @@ export function createBot(env: Env, over: Partial<Omit<BotDeps, "env">> = {}): B
   });
 
   bot.use(async (ctx, next) => {
-    const deps: BotDeps = { env, db: over.db ?? getDb(env.DB), now: over.now ?? clock.now(), sleep: over.sleep };
+    const deps: BotDeps = { env, db: over.db ?? getDb(env.DB), now: over.now ?? clock.now(), sleep: over.sleep, later: over.later };
     const state = await loadState(ctx, deps);
     if (!state) return; // not a private chat with a person
     ctx.state = state;

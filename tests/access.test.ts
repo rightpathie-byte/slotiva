@@ -26,7 +26,7 @@ const TENANT_RESOLVERS = new Set([
 ]);
 
 /** users.ts: the GLOBAL users table (one row per Telegram user, no tenant_id) — keyed by tgId instead. */
-const GLOBAL_FNS = new Set(["getUser", "syncUser", "setUserLang", "setBotBlocked", "setUserPhone",
+const GLOBAL_FNS = new Set(["getUser", "syncUser", "countUsers", "setUserLang", "setBotBlocked", "setUserPhone",
   // payment_events: ids of webhooks already handled, no tenant data in it.
   "rememberEvent", "forgetEvent",
   // bot_state: what the bot waits for from a person, keyed by tgId; the booking in it is then read within the tenant.

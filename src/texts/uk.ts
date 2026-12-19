@@ -110,6 +110,13 @@ export const uk = {
   "msg.m.digest.empty": "Завтра записів немає. Гарного вечора!",
 
   // The developer's daily report (F-D6)
+  "msg.visitor.title": "👀 Нова людина в демо",
+  "msg.visitor.source": "Звідки: {source}",
+  "msg.visitor.no-source": "Звідки: посилання без мітки",
+  "msg.visitor.lang-uk": "Мова: українська",
+  "msg.visitor.lang-en": "Мова: англійська",
+  "msg.visitor.count": "Сьогодні: {today}, усього: {total}",
+  "msg.visitor.last": "На сьогодні це останнє сповіщення. Решту порахує ранковий звіт.",
   "msg.report.title": "📊 Slotiva, {date}",
   "msg.report.sandboxes": "Нові пісочниці: {n}",
   "msg.report.bookings": "Записи: {n}",

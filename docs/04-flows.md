@@ -62,6 +62,7 @@
 | `bk_{bookingId}` | Картка запису (клієнта чи адміна — за роллю) |
 | `inv_m_{token}` | Прив'язка майстра |
 | `inv_a_{token}` | Додавання адміна |
+| `from_{label}` | Головне меню; мітка сайту для F-D7 (латиниця, цифри, дефіс, до 24 символів) |
 
 Бот на `?start=book` / `my` / `admin` відповідає так само, як на `/book` / `/my` / `/admin`. На `rebook_…`, `resch_…` (MSG-BOOK) і `bk_…` (MSG-MY) кнопка відкриває Mini App на маршруті `#/go/{payload}`. Невідомий параметр → MSG-START.
 
@@ -880,6 +881,20 @@
 | Ліміти | D1: записано {written} з {written_max} ({written_pct}%), прочитано {read} з {read_max} ({read_pct}%) | D1: {written} of {written_max} rows written ({written_pct}%), {read} of {read_max} read ({read_pct}%) |
 | ↳ немає токена | D1: ліміти не підключено | D1: usage is not connected |
 | ↳ Cloudflare не відповів | D1: аналітика Cloudflare не відповіла | D1: Cloudflare analytics didn't respond |
+
+### F-D7. Нова людина в демо (MSG-VISITOR)
+
+Лише в demo, одразу після першого входу людини (бот або застосунок), на `DEV_TELEGRAM_ID`. Без імені, юзернейма, ID і фото. Про одну людину — один раз; про самого розробника — ні. Після 50 за добу сповіщення зупиняються до наступного дня.
+
+| Рядок | UA | EN |
+|---|---|---|
+| Заголовок | 👀 Нова людина в демо | 👀 Someone new in the demo |
+| Звідки | Звідки: {source} | From: {source} |
+| ↳ немає мітки | Звідки: посилання без мітки | From: a link without a label |
+| Мова (українська) | Мова: українська | Language: Ukrainian |
+| Мова (будь-яка інша) | Мова: англійська | Language: English |
+| Лічильник | Сьогодні: {today}, усього: {total} | Today: {today}, total: {total} |
+| ↳ 50-те за добу | На сьогодні це останнє сповіщення. Решту порахує ранковий звіт. | This is the last alert for today. The morning report will count the rest. |
 
 ## 6. Граничні випадки
 

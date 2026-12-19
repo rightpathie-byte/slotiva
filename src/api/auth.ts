@@ -9,6 +9,8 @@ import { getUser, syncUser } from "../db/repos/users";
 import type { Tenant } from "../db/schema";
 import type { Env } from "../env";
 import { langFromTelegram } from "../texts/i18n";
+import { sourceOf, tellNewVisitor } from "../bot/visitor";
+import { inBackground } from "./background";
 import { clock, type AppEnv, type Roles } from "./context";
 import { parseContactLinks } from "../bot/keyboards";
 import { ApiError, fail } from "./errors";
@@ -17,7 +19,7 @@ import { verifyInitData, type TelegramWebAppUser } from "./initData";
 /** Header: `Authorization: tma <initData>`. */
 const TMA_RE = /^tma (.+)$/;
 
-async function verifiedTgUser(header: string | undefined, botToken: string, now: number): Promise<TelegramWebAppUser> {
+async function verifiedTgUser(header: string | undefined, botToken: string, now: number): Promise<{ tgUser: TelegramWebAppUser; startParam: string | null }> {
   const m = TMA_RE.exec(header ?? "");
   if (!m?.[1]) fail("UNAUTHORIZED");
   let res: Awaited<ReturnType<typeof verifyInitData>>;
@@ -28,7 +30,7 @@ async function verifiedTgUser(header: string | undefined, botToken: string, now:
   }
   if (!res.ok) fail(res.reason === "expired" ? "INIT_DATA_EXPIRED" : "UNAUTHORIZED");
   if (!Number.isSafeInteger(res.user.id) || typeof res.user.first_name !== "string") fail("UNAUTHORIZED");
-  return res.user;
+  return { tgUser: res.user, startParam: res.startParam };
 }
 
 function initialAdmins(env: Pick<Env, "INITIAL_ADMIN_IDS">): Set<number> {
@@ -51,7 +53,7 @@ export async function resolveRoles(db: Db, env: Pick<Env, "INITIAL_ADMIN_IDS">, 
 export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
   const now = clock.now();
   const env = c.env;
-  const tgUser = await verifiedTgUser(c.req.header("Authorization"), env.BOT_TOKEN, now);
+  const { tgUser, startParam } = await verifiedTgUser(c.req.header("Authorization"), env.BOT_TOKEN, now);
   const db = getDb(env.DB);
 
   // User and (demo) sandbox lookups are independent: run them together.
@@ -59,6 +61,7 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
     getUser(db, tgUser.id),
     env.MODE === "demo" ? findDemoTenantByOwner(db, tgUser.id) : Promise.resolve(null),
   ]);
+  let isNewUser = false;
   const user = await syncUser(
     db,
     {
@@ -70,7 +73,9 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
     },
     existingUser,
     now,
+    () => (isNewUser = true),
   );
+  if (isNewUser) await inBackground(c, tellNewVisitor(env, db, user, sourceOf(startParam), now));
 
   let tenant: Tenant;
   try {

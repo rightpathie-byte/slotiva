@@ -25,11 +25,12 @@ export interface TgUser {
 }
 
 /** initData exactly as Telegram signs it (core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app). */
-export async function signInitData(user: TgUser | null, authDateSec: number, botToken = BOT_TOKEN): Promise<string> {
+export async function signInitData(user: TgUser | null, authDateSec: number, botToken = BOT_TOKEN, startParam?: string): Promise<string> {
   const params = new URLSearchParams();
   params.set("auth_date", String(authDateSec));
   params.set("query_id", "AAE-test");
   if (user) params.set("user", JSON.stringify(user));
+  if (startParam) params.set("start_param", startParam);
   const check = [...params.entries()]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([k, v]) => `${k}=${v}`)
@@ -73,7 +74,7 @@ export interface TestApi {
   hooks: D1Hooks;
   limits: { write: FakeRateLimit; read: FakeRateLimit; admin: FakeRateLimit };
   /** Calls the app as this Telegram user. */
-  as(user: TgUser, opts?: { authDateSec?: number }): Caller;
+  as(user: TgUser, opts?: { authDateSec?: number; startParam?: string }): Caller;
 }
 
 export interface Reply {
@@ -116,7 +117,7 @@ export function createTestApi(over: Partial<Env> = {}): TestApi {
     limits,
     as(user, opts = {}) {
       return async (method, path, body, headers = {}) => {
-        const initData = await signInitData(user, opts.authDateSec ?? Math.floor(clock.now() / 1000) - 60);
+        const initData = await signInitData(user, opts.authDateSec ?? Math.floor(clock.now() / 1000) - 60, BOT_TOKEN, opts.startParam);
         return call(env, method, path, body, { Authorization: `tma ${initData}`, ...headers });
       };
     },

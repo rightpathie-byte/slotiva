@@ -1,6 +1,6 @@
 // Telegram users. GLOBAL table (no tenant_id, 06-architecture §6.1): one row per person across all salons,
 // so these functions take the user's tgId instead of a tenantId (listed in tests/access.test.ts).
-import { eq } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import type { Lang } from "../../../shared/types";
 import type { Db } from "../client";
 import { botState, users, type User } from "../schema";
@@ -21,10 +21,11 @@ export async function getUser(db: Db, tgId: number): Promise<User | null> {
 /**
  * The user row for this Telegram profile. Writes only when the row is missing or the Telegram name changed —
  * every write costs D1 rows (06-architecture §5). `existing` = the row read earlier in the request, if any.
+ * `onNew` runs for the one request that really created the row, also when several came at once.
  */
-export async function syncUser(db: Db, profile: TgProfile, existing: User | null, now: number): Promise<User> {
+export async function syncUser(db: Db, profile: TgProfile, existing: User | null, now: number, onNew?: () => void): Promise<User> {
   if (!existing) {
-    await db
+    const created = await db
       .insert(users)
       .values({
         tgId: profile.tgId,
@@ -36,7 +37,9 @@ export async function syncUser(db: Db, profile: TgProfile, existing: User | null
         botBlocked: false,
         createdAt: now,
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ tgId: users.tgId });
+    if (created.length) onNew?.();
     return (await getUser(db, profile.tgId)) ?? fallback(profile, now);
   }
   if (existing.firstName !== profile.firstName || existing.lastName !== profile.lastName || existing.username !== profile.username) {
@@ -51,6 +54,12 @@ export async function syncUser(db: Db, profile: TgProfile, existing: User | null
 
 function fallback(profile: TgProfile, now: number): User {
   return { ...profile, phone: null, botBlocked: false, createdAt: now };
+}
+
+/** Everyone the bot knows, and those first seen since `from`. */
+export async function countUsers(db: Db, from: number): Promise<{ total: number; today: number }> {
+  const row = await db.select({ total: count(), today: sql<number>`coalesce(sum(${users.createdAt} >= ${from}), 0)` }).from(users).get();
+  return { total: row?.total ?? 0, today: Number(row?.today ?? 0) };
 }
 
 export async function setUserLang(db: Db, tgId: number, lang: Lang): Promise<void> {

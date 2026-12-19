@@ -16,7 +16,7 @@ export interface TelegramWebAppUser {
 }
 
 export type InitDataResult =
-  | { ok: true; user: TelegramWebAppUser; authDate: number }
+  | { ok: true; user: TelegramWebAppUser; authDate: number; startParam: string | null }
   | { ok: false; reason: "missing_hash" | "bad_hash" | "expired" | "no_user" };
 
 export async function verifyInitData(
@@ -47,5 +47,5 @@ export async function verifyInitData(
   const user = JSON.parse(userRaw) as TelegramWebAppUser;
   if (typeof user.id !== "number") return { ok: false, reason: "no_user" };
 
-  return { ok: true, user, authDate };
+  return { ok: true, user, authDate, startParam: params.get("start_param") };
 }
