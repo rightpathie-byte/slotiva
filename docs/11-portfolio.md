@@ -24,7 +24,7 @@
 Slotiva — Telegram-бот онлайн-запису з Mini App, передоплатою та адмінкою (живе демо)
 
 **Опис:**
-Бот для салонів краси, барбершопів, СТО і клінік: клієнт записується за 30 секунд у зручному календарі прямо в Telegram, оплачує передоплату й отримує нагадування з кнопками «Підтверджую / Перенести / Скасувати». Власник керує розкладом, послугами й майстрами з телефона і бачить статистику доходу й завантаженості. Передоплата з автоматичним поверненням при вчасному скасуванні зменшує кількість неявок. Демо можна спробувати самому за 2 хвилини — як клієнт, адміністратор і майстер, у будь-якій із чотирьох ніш. Код і дані належать замовнику, без абонплати.
+Бот для салонів краси, барбершопів, СТО і клінік: клієнт записується за 30 секунд у зручному календарі прямо в Telegram, оплачує передоплату й отримує нагадування з кнопками «Підтверджую / Перенести / Скасувати». Власник керує розкладом, послугами й майстрами з телефона і бачить статистику доходу й завантаженості. Передоплата з автоматичним поверненням при вчасному скасуванні зменшує кількість неявок. Демо можна спробувати самому за 2 хвилини — як клієнт, адміністратор і майстер, у будь-якій із чотирьох ніш. Код і дані належать замовнику, без абонплати розробнику.
 
 **Функції:**
 - Запис у Telegram Mini App: послуга (до 3 за візит) → майстер або «будь-який» → дата → вільний час
@@ -40,7 +40,7 @@ Slotiva — Telegram-бот онлайн-запису з Mini App, передо�
 - Експорт записів у Google Sheets
 - 3 стилі оформлення, світла й темна тема, українська та англійська
 
-**Стек:** TypeScript, Cloudflare Workers, Hono, grammY, D1 + Drizzle ORM, React, Tailwind CSS, Vitest. Працює на безкоштовному плані Cloudflare.
+**Стек:** TypeScript, Cloudflare Workers, Hono, grammY, D1 + Drizzle ORM, React, Tailwind CSS, Vitest. Демо працює на безкоштовному плані Cloudflare.
 
 **Посилання:** демо — `t.me/slotiva_bot` · код — GitHub `slotiva`.
 
@@ -50,11 +50,11 @@ Slotiva — Telegram-бот онлайн-запису з Mini App, передо�
 Slotiva — Telegram Booking Bot with Mini App, Deposits & Admin Panel (Live Demo)
 
 **Description:**
-A booking bot for beauty salons, barbershops, car services and clinics. Clients book in 30 seconds inside Telegram with a clear calendar, pay a deposit online and get reminders with "Confirm / Reschedule / Cancel" buttons. Owners manage the schedule, services and staff from their phone and see revenue and occupancy stats. Deposits with automatic refunds on timely cancellation cut no-shows. Try the live demo yourself in 2 minutes — as a client, an admin and a staff member, in any of four niches. You own the code and data, no subscription.
+A booking bot for beauty salons, barbershops, car services and clinics. Clients book in 30 seconds inside Telegram with a clear calendar, pay a deposit online and get reminders with "Confirm / Reschedule / Cancel" buttons. Owners manage the schedule, services and staff from their phone and see revenue and occupancy stats. Deposits with automatic refunds on timely cancellation cut no-shows. Try the live demo yourself in 2 minutes — as a client, an admin and a staff member, in any of four niches. You own the code and data, with no subscription to me.
 
 **Features:** Telegram Mini App booking (service → pro or "any available" → date → free time) · smart free slots (duration, breaks, buffers, staff hours) · online deposits or full payment with auto-refunds · 24h and 2h reminders with action buttons · reviews and one-tap rebooking · admin panel: per-staff day/week schedule, manual bookings, services, hours, days off · "staff member is sick" flow · stats: bookings, revenue, cancellations, no-shows, top services, staff load · no-show protection · staff mode with next-day digest · Google Sheets export · 3 visual styles, light and dark mode, Ukrainian and English.
 
-**Stack:** TypeScript, Cloudflare Workers, Hono, grammY, D1 + Drizzle ORM, React, Tailwind CSS, Vitest. Runs on Cloudflare's free plan.
+**Stack:** TypeScript, Cloudflare Workers, Hono, grammY, D1 + Drizzle ORM, React, Tailwind CSS, Vitest. The demo runs on Cloudflare's free plan.
 
 ## 3. Скріншоти
 
@@ -124,10 +124,10 @@ Only you can see your demo salon; data is cleared automatically.
 Додається на початок відгуку на проєкт, потім — 1–2 речення саме про ТЗ замовника (ніша, особливі вимоги, терміни).
 
 **UA (Freelancehunt)**
-> Добрий день! У мене є готовий бот запису з Mini App, передоплатою, нагадуваннями й адмінкою — спробуйте його самі за 2 хвилини: t.me/slotiva_bot (оберіть нішу «{барбершоп/СТО/клініка}» у перемикачі). Налаштую його під ваш бізнес — ваші послуги, майстрів, графіки й оплату — за {N} днів, код і дані залишаться вашими, без абонплати.
+> Добрий день! У мене є готовий бот запису з Mini App, передоплатою, нагадуваннями й адмінкою — спробуйте його самі за 2 хвилини: t.me/slotiva_bot (оберіть нішу «{барбершоп/СТО/клініка}» у перемикачі). Налаштую його під ваш бізнес — ваші послуги, майстрів, графіки й оплату — за {N} днів, код і дані залишаться вашими, без абонплати мені (хостинг — від $5 на місяць напряму Cloudflare).
 
 **EN (Upwork)**
-> Hi! I have a ready-made Telegram booking bot with a Mini App, online deposits, reminders and an admin panel — you can try it yourself in 2 minutes: t.me/slotiva_bot (switch the niche to "{barbershop/car service/clinic}"). I'll tailor it to your business — your services, staff, hours and payments — in {N} days. You own the code and data, no subscription.
+> Hi! I have a ready-made Telegram booking bot with a Mini App, online deposits, reminders and an admin panel — you can try it yourself in 2 minutes: t.me/slotiva_bot (switch the niche to "{barbershop/car service/clinic}"). I'll tailor it to your business — your services, staff, hours and payments — in {N} days. You own the code and data, with no subscription to me (hosting is from $5 a month, paid directly to Cloudflare).
 
 **Як персоналізувати (обов'язково):**
 - Назвати 1–2 пункти з їхнього ТЗ і як вони вже закриті в демо («нагадування за добу з кнопкою підтвердження — є, натисніть "Надіслати нагадування зараз" в адмінці»).
@@ -143,14 +143,15 @@ Only you can see your demo salon; data is cleared automatically.
 | Пакет | Що входить | Freelancehunt | Upwork / Fiverr | Термін |
 |---|---|---|---|---|
 | **Базовий** | Mini App запису, вільні слоти, нагадування 24/2 год, «Мої записи», сповіщення адміну в Telegram, Google Sheets; послуги й майстрів налаштовую я | 6 000–8 000 грн | $200 | 3 дні |
-| **З оплатою** | Базовий + передоплата або повна оплата онлайн (mono / LiqPay / WayForPay), автоповернення, захист від неявок | 10 000–12 000 грн | $350 | 4–5 днів |
+| **З оплатою** | Базовий + передоплата або повна оплата онлайн через plata by mono, автоповернення, захист від неявок | 10 000–12 000 грн | $350 | 4–5 днів |
 | **Повний (з адмінкою)** | З оплатою + адмінка в Mini App (розклад, ручні записи, послуги, графіки, «майстер захворів»), статистика, режим майстра, відгуки, вибір стилю | 15 000–20 000 грн | $500–700 | 5–7 днів |
 | **Підтримка, місяць** | Моніторинг, оновлення, дрібні правки до 2 год на місяць, допомога з налаштуваннями | 1 500–2 500 грн | $50 | — |
 | Доробки поза пакетом | Лист очікування, групові заняття, абонементи, розсилки, кілька філій | від 2 000 грн / $60 за функцію | | |
+| Інша платіжна система | LiqPay, WayForPay: у боті ще немає, робиться під замовника | оцінюється окремо | | |
 
 **Тактика старту:** перші 2–3 замовлення — знижка 20–30% в обмін на чесний відгук. Після 3–5 відгуків — ціни з таблиці; після 10+ — верхня межа діапазонів.
 
-**Що прописувати в пропозиції:** ціна не включає договір еквайрингу (замовник оформлює сам, потрібен ФОП/юрособа) і платний план Cloudflare (потрібен лише при дуже великому трафіку, $5/міс).
+**Що прописувати в пропозиції:** ціна не включає договір еквайрингу (замовник оформлює сам, потрібен ФОП/юрособа) і хостинг: для справжнього салону радимо платний план Cloudflare, від $5/міс (частина екранів перевищує ліміт процесора безкоштовного плану, заміри — в `CHANGELOG.md`).
 
 ## 8. Профіль (коротко)
 
